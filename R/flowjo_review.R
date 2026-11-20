@@ -20,8 +20,11 @@
 #     out at most 1% of the parent's events within its band on the other
 #     axis separates nothing there, and the gate becomes 1dsep on the other
 #     axis.
-#   scatter shapes: "cells", keeping the debris side when most drawn events
-#     lie below the debris cut.
+#   scatter shapes: "cells".  The side kept comes from the drawn shape: the
+#     debris side only when its upper edge on the forward-scatter axis lies
+#     below the density peak.  The debris cut method (debris.method) is
+#     "fsc" when its rectangle agrees with the drawn shape by at least 0.95,
+#     else whichever of "fsc", "ssc" and "falloff" agrees best.
 #
 # Agreement of a candidate is the mean over the drawn populations of the
 # events in both the drawn and the calculated population divided by the
@@ -35,7 +38,7 @@
 
 fj.review <- list( centred.below.zero = 0.40, spans.zero.below = 0.05, replicate.positive = 0.40,
                    separates.min = 0.01, fit.max.events = 10000L, evidence.min.events = 50L,
-                   score.min.positive = 0.02,
+                   score.min.positive = 0.02, debris.good = 0.95,
                    overlap.limit = 0.5, overlap.min.events = 20L, overlap.same.as.ancestor = 0.9 )
 
 fj.fit.candidates <- list(
@@ -351,11 +354,26 @@ fj.conversion.evidence <- function( gate.def, gate.defs, data, result, zeros, an
     if ( identical( gate.def$gate.type, "free" ) ) {
         chans <- shape.channels( gate.def )
         if ( length( chans ) == 2L && length( drawn ) ) {
-            col <- parent[ , chans[ if ( identical( gp$debris.axis, "y" ) ) 2L else 1L ] ]
-            cut <- debris.cut( col, gp )
-            inside <- Reduce( `|`, drawn )
-            if ( any( inside ) )
-                ev$cell.side <- if ( mean( col[ inside ] < cut ) > 0.5 ) "debris" else "cells"
+            d <- if ( identical( gp$debris.axis, "y" ) ) 2L else 1L
+            col <- parent[ , chans[ d ] ]
+            upper <- max( vapply( gate.def$template, function( e ) max( e$boundary[ , d ] ), numeric( 1 ) ) )
+            ev$cell.side <- if ( upper < kde.mode( col ) ) "debris" else "cells"
+            if ( identical( gate.def$proposed.algorithm, "cells" ) ) {
+                g <- gate.def
+                g$algorithm <- "cells"
+                pop <- names( g$populations )[ 1L ]
+                scores <- vapply( c( fsc = "fsc", ssc = "ssc", falloff = "falloff" ), function( m ) {
+                    g$gate.param <- gp
+                    g$gate.param$debris.method <- m
+                    g$gate.param$cell.side <- ev$cell.side
+                    b <- tryCatch( calc.cells( parent, g, ctx, pop ), error = function( e ) list() )
+                    if ( length( b ) == 0L ) return( 0 )
+                    fj.agreement( drawn, population.masks( g, b, parent ) ) %||% 0
+                }, numeric( 1 ) )
+                ev$debris.scores <- scores
+                ev$debris.method <- if ( scores[[ "fsc" ]] >= fj.review$debris.good ) "fsc"
+                                    else names( scores )[ which.max( scores ) ]
+            }
         }
         return( ev )
     }
@@ -523,6 +541,11 @@ fj.proposed.definition <- function( gate.def, ev ) {
     }
     if ( !is.null( ev$cell.side ) && identical( base$gate.type, "free" ) && is.null( gp$cell.side ) )
         gp$cell.side <- ev$cell.side
+    if ( !is.null( ev$debris.method ) && identical( base$gate.type, "free" ) && is.null( gp$debris.method ) ) {
+        gp$debris.method <- ev$debris.method
+        reasons[ "x" ] <- sprintf( "debris cut %s (agreement: %s)", ev$debris.method,
+            paste( sprintf( "%s %.3f", names( ev$debris.scores ), ev$debris.scores ), collapse = ", " ) )
+    }
     out$gate.param <- json.object( gp )
     list( definition = out, reasons = reasons )
 }
