@@ -4,15 +4,12 @@
 \alias{debris.cut}
 \title{Debris Cut}
 \usage{
-debris.cut(x, gate.param = list(), y = NULL)
+debris.cut(x, gate.param = list())
 }
 \arguments{
 \item{x}{Forward-scatter values.}
 
 \item{gate.param}{Gate parameters.}
-
-\item{y}{Values of the other scatter axis, same events (needed by
-"ssc"; without them "ssc" uses the fall-off).}
 }
 \value{
 Numeric cut.
@@ -20,24 +17,22 @@ Numeric cut.
 \description{
 Forward-scatter value separating debris and dead cells from the cells,
 before any threshold factor.  A saturated pile is left out and the rest
-quantile-trimmed.  \code{debris.method} (default "fsc") chooses how:
-\describe{
-\item{"fsc"}{The gate's \code{debris.algorithm} (default "mixture")
-on the forward-scatter values, cropped to the
-\code{axis.lo}/\code{axis.hi} window, with the gate's own
-parameters.  The cut is kept only when it lies in a dip: below the
-density peak, where the density is at most \code{debris.max.density}
-(default 0.25) of the peak.  Otherwise there is no debris population
-to separate (e.g. after singlet gating) and the fall-off is used.}
-\item{"ssc"}{A two-component Gaussian mixture on the other scatter axis
-(\code{y}) splits the events into two groups; the group with the
-lower median forward scatter is the debris.  The cut is where the two
-groups' forward-scatter densities, each weighted by its size, cross
-between the debris median and the cells' density peak (the last
-crossing below the peak).  Falls back to the fall-off when they do
-not cross there.}
-\item{"falloff"}{The lower point where the density falls to
-\code{edge.density} (default 0.002) of its peak.}
+quantile-trimmed; the density used below leaves out the top 1\\% of the
+values (off-scale events would otherwise stretch its grid).  Then, in
+order:
+\enumerate{
+\item the density minimum between the two highest density peaks, when
+it is a dip (density at most \code{debris.valley.max}, default 0.5,
+of the lower peak) with at least half of the events above it (debris
+and cells as two peaks, e.g. adipose tissue);
+\item else the gate's \code{debris.algorithm} (default "mixture") on
+the values cropped to the \code{axis.lo}/\code{axis.hi} window, with
+the gate's own parameters, when the cut lies below the density peak
+where the density is at most \code{debris.max.density} (default 0.25)
+of the peak;
+\item else the lower point where the density falls to
+\code{edge.density} (default 0.002) of its peak: there is no debris
+population to separate (e.g. spleen after singlet gating).
 }
 }
 \details{

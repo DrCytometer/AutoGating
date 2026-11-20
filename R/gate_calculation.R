@@ -443,7 +443,7 @@ calc.cells <- function( data, gate.def, ctx, pop ) {
     if ( nrow( xy ) < 50L )
         return( list() )
     d <- if ( identical( gp[[ "debris.axis" ]], "y" ) ) 2L else 1L
-    cut <- scaled.threshold( ctx, debris.cut( xy[ , d ], gp, xy[ , 3L - d ] ), gp, "", chans[ d ] )
+    cut <- scaled.threshold( ctx, debris.cut( xy[ , d ], gp ), gp, "", chans[ d ] )
     debris <- identical( gp[[ "cell.side" ]], "debris" )
     kept <- if ( debris ) xy[ xy[ , d ] < cut, , drop = FALSE ] else xy[ xy[ , d ] >= cut, , drop = FALSE ]
     if ( nrow( kept ) < 50L ) kept <- xy
@@ -473,51 +473,48 @@ calc.cells <- function( data, gate.def, ctx, pop ) {
 #' @description
 #' Forward-scatter value separating debris and dead cells from the cells,
 #' before any threshold factor.  A saturated pile is left out and the rest
-#' quantile-trimmed.  \code{debris.method} (default "fsc") chooses how:
-#' \describe{
-#'   \item{"fsc"}{The gate's \code{debris.algorithm} (default "mixture")
-#'     on the forward-scatter values, cropped to the
-#'     \code{axis.lo}/\code{axis.hi} window, with the gate's own
-#'     parameters.  The cut is kept only when it lies in a dip: below the
-#'     density peak, where the density is at most \code{debris.max.density}
-#'     (default 0.25) of the peak.  Otherwise there is no debris population
-#'     to separate (e.g. after singlet gating) and the fall-off is used.}
-#'   \item{"ssc"}{A two-component Gaussian mixture on the other scatter axis
-#'     (\code{y}) splits the events into two groups; the group with the
-#'     lower median forward scatter is the debris.  The cut is where the two
-#'     groups' forward-scatter densities, each weighted by its size, cross
-#'     between the debris median and the cells' density peak (the last
-#'     crossing below the peak).  Falls back to the fall-off when they do
-#'     not cross there.}
-#'   \item{"falloff"}{The lower point where the density falls to
-#'     \code{edge.density} (default 0.002) of its peak.}
+#' quantile-trimmed; the density used below leaves out the top 1\% of the
+#' values (off-scale events would otherwise stretch its grid).  Then, in
+#' order:
+#' \enumerate{
+#'   \item the density minimum between the two highest density peaks, when
+#'     it is a dip (density at most \code{debris.valley.max}, default 0.5,
+#'     of the lower peak) with at least half of the events above it (debris
+#'     and cells as two peaks, e.g. adipose tissue);
+#'   \item else the gate's \code{debris.algorithm} (default "mixture") on
+#'     the values cropped to the \code{axis.lo}/\code{axis.hi} window, with
+#'     the gate's own parameters, when the cut lies below the density peak
+#'     where the density is at most \code{debris.max.density} (default 0.25)
+#'     of the peak;
+#'   \item else the lower point where the density falls to
+#'     \code{edge.density} (default 0.002) of its peak: there is no debris
+#'     population to separate (e.g. spleen after singlet gating).
 #' }
 #'
 #' @param x Forward-scatter values.
 #' @param gate.param Gate parameters.
-#' @param y Values of the other scatter axis, same events (needed by
-#'   "ssc"; without them "ssc" uses the fall-off).
 #'
 #' @return Numeric cut.
 #'
 #' @keywords internal
-debris.cut <- function( x, gate.param = list(), y = NULL ) {
+debris.cut <- function( x, gate.param = list() ) {
     gp <- gate.param
     x <- as.numeric( x )
     pile <- saturation.cut( x, as.numeric( gp[[ "saturation.fraction" ]] %||% 5e-4 ) )
-    ok <- if ( is.null( pile ) ) rep( TRUE, length( x ) ) else x < pile
-    q <- as.numeric( gp[[ "quantile.trim" ]] %||% ag.defaults$quantile.trim )
-    col <- trim.events( x[ ok ], q )
+    if ( !is.null( pile ) ) x <- x[ x < pile ]
+    col <- trim.events( x, as.numeric( gp[[ "quantile.trim" ]] %||% ag.defaults$quantile.trim ) )
     if ( length( col ) < ag.defaults$min.events )
         return( if ( length( col ) ) min( col ) else 0 )
-    falloff <- kde.extent( col, as.numeric( gp[[ "edge.density" ]] %||% ag.defaults$edge.density ) )[ 1L ]
-    method <- gp[[ "debris.method" ]] %||% ag.defaults$debris.method
-    if ( identical( method, "falloff" ) )
-        return( falloff )
-    if ( identical( method, "ssc" ) ) {
-        t <- if ( is.null( y ) ) NA_real_ else debris.cut.other.axis( x[ ok ], as.numeric( y )[ ok ], q )
-        return( if ( is.na( t ) ) falloff else t )
+    k <- kde.grid( col[ col <= stats::quantile( col, 0.99, names = FALSE ) ] )
+    peaks <- find.peaks( k$density )
+    if ( length( peaks ) >= 2L ) {
+        top <- sort( peaks[ order( k$density[ peaks ], decreasing = TRUE ) ][ 1:2 ] )
+        v <- top[ 1L ] + which.min( k$density[ top[ 1L ]:top[ 2L ] ] ) - 1L
+        valley.max <- as.numeric( gp[[ "debris.valley.max" ]] %||% ag.defaults$debris.valley.max )
+        if ( k$density[ v ] <= valley.max * min( k$density[ top ] ) && mean( col > k$grid[ v ] ) >= 0.5 )
+            return( k$grid[ v ] )
     }
+    falloff <- kde.extent( col, as.numeric( gp[[ "edge.density" ]] %||% ag.defaults$edge.density ) )[ 1L ]
     algo <- gp[[ "debris.algorithm" ]]
     if ( !has.value( algo ) || !( algo %in% ag.threshold.algorithms ) )
         algo <- ag.defaults$debris.algorithm
@@ -526,69 +523,10 @@ debris.cut <- function( x, gate.param = list(), y = NULL ) {
         as.numeric( gp[[ "axis.hi" ]] %||% ag.defaults$axis.hi ) )
     if ( length( calc ) < ag.defaults$min.events ) calc <- col
     t <- compute.threshold( calc, algo, gp )
-    k <- kde.grid( col )
     peak <- k$grid[ which.max( k$density ) ]
     rel <- stats::approx( k$grid, k$density, t, rule = 2 )$y / max( k$density )
     max.density <- as.numeric( gp[[ "debris.max.density" ]] %||% ag.defaults$debris.max.density )
     if ( t < peak && rel <= max.density ) t else falloff
-}
-
-
-#' Debris cut from a mixture on the other scatter axis
-#'
-#' @title Debris Cut from the Other Axis
-#'
-#' @description
-#' The "ssc" method of \code{\link{debris.cut}}: a two-component mixture on
-#' \code{y} assigns each event to the component with the larger weighted
-#' density; the group with the lower median \code{x} is the debris.  On a
-#' common grid, the debris and cell densities of \code{x}, each multiplied
-#' by the group's size, are compared between the debris median and the
-#' cells' density peak; the cut is the last point where the debris density
-#' falls below the cells'.
-#'
-#' @param x Forward-scatter values.
-#' @param y Other scatter axis, same events.
-#' @param q Quantile trim of each axis.
-#'
-#' @return Numeric cut, or \code{NA} when there is none.
-#'
-#' @keywords internal
-debris.cut.other.axis <- function( x, y, q = ag.defaults$quantile.trim ) {
-    xy <- trim.events( cbind( x, y ), q )
-    if ( nrow( xy ) < 2L * ag.defaults$min.events )
-        return( NA_real_ )
-    x <- xy[ , 1L ]
-    y <- xy[ , 2L ]
-    fit <- fit.mixture( y, 2L )
-    dens <- vapply( 1:2, function( j ) fit$weight[ j ] * stats::dnorm( y, fit$mean[ j ], fit$sd[ j ] ),
-                    numeric( length( y ) ) )
-    g <- max.col( dens, ties.method = "first" )
-    if ( any( tabulate( g, 2L ) < ag.defaults$min.events ) )
-        return( NA_real_ )
-    med <- vapply( 1:2, function( j ) stats::median( x[ g == j ] ), numeric( 1 ) )
-    deb <- which.min( med )
-    grid <- seq( min( x ), max( x ), length.out = 512L )
-    on.grid <- function( v ) {
-        d <- if ( length( v ) > ag.defaults$kde.exact.max.events )
-            binned.kde( v, grid, stats::sd( v ) * length( v )^( -0.2 ) ) else NULL
-        if ( is.null( d ) ) {
-            bw <- stats::sd( v ) * length( v )^( -0.2 )
-            d <- colSums( exp( -0.5 * ( outer( v, grid, "-" ) / bw )^2 ) ) / ( length( v ) * bw * sqrt( 2 * pi ) )
-        }
-        d * length( v )
-    }
-    d.deb <- on.grid( x[ g == deb ] )
-    d.cell <- on.grid( x[ g != deb ] )
-    peak <- grid[ which.max( d.cell ) ]
-    span <- which( grid >= med[ deb ] & grid <= peak )
-    if ( length( span ) < 2L )
-        return( NA_real_ )
-    above <- d.deb[ span ] > d.cell[ span ]
-    flips <- which( above[ -length( above ) ] & !above[ -1L ] )
-    if ( length( flips ) == 0L )
-        return( NA_real_ )
-    grid[ span[ flips[ length( flips ) ] + 1L ] ]
 }
 
 
