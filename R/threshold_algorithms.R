@@ -306,7 +306,7 @@ threshold.otsu <- function( x, n.bins = 256L ) {
     idx[ dec ] <- idx[ dec ] - 1L
     inc <- x >= edges[ idx + 2L ] & idx != n.bins - 1L
     idx[ inc ] <- idx[ inc ] + 1L
-    h <- tabulate( idx + 1L, n.bins )
+    h <- as.numeric( tabulate( idx + 1L, n.bins ) )
     centres <- ( edges[ -1L ] + edges[ -( n.bins + 1L ) ] ) / 2
     hc <- h * centres
     w0 <- cumsum( h )
