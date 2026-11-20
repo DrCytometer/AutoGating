@@ -9,7 +9,8 @@ fj.group.siblings(pieces, merge)
 \arguments{
 \item{pieces}{List of pieces with one parent.}
 
-\item{merge}{Merge siblings drawn on the same channels.}
+\item{merge}{Merge siblings drawn on the same channels, in either axis
+order (a piece drawn the other way round is transposed to match).}
 }
 \value{
 List of groups (lists of pieces).
