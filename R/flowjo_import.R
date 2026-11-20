@@ -15,7 +15,9 @@
 #   - shapes drawn only on scatter parameters -> "free", proposed "cells"
 #     (a debris cut on forward scatter);
 #   - sibling gates drawn on the same parameters, with at least one
-#     fluorescence parameter, become one gate with one population each;
+#     fluorescence parameter, become one gate with one population each
+#     (also when one is drawn with the axes the other way round: its axes
+#     are swapped to match the first);
 #     shapes on two fluorescence parameters take the quadrant layout that
 #     best reproduces them, and a parameter separating no two shapes is
 #     dropped (1dsep on the other);
@@ -455,10 +457,40 @@ fj.quadrant.layout <- function( grp ) {
 }
 
 
+#' Piece with its two axes swapped
+#' @title FlowJo Transposed Piece
+#' @description
+#' The same shape with x and y exchanged: channels, shape channels, boundary
+#' columns, extents and sides, and the FlowJo parameters, bounds and
+#' vertices of the population's gate, so that a piece drawn with the axes
+#' the other way round can join its siblings.
+#' @param p Piece on two channels (\code{fj.piece}).
+#' @return Piece.
+#' @keywords internal
+fj.transpose.piece <- function( p ) {
+    swap <- function( m ) if ( is.matrix( m ) ) m[ , 2:1, drop = FALSE ] else m
+    p$channels <- rev( p$channels )
+    p$shape$shape.channels <- rev( p$shape$shape.channels )
+    p$shape$boundary <- swap( p$shape$boundary )
+    p$extent <- rev( p$extent )
+    p$signs <- rev( p$signs )
+    g <- p$pop$gate
+    g$channels <- rev( g$channels )
+    if ( !is.null( g$bounds ) ) g$bounds <- rev( g$bounds )
+    for ( k in c( "vertices", "foci", "edge" ) )
+        if ( !is.null( g[[ k ]] ) ) g[[ k ]] <- swap( g[[ k ]] )
+    p$pop$gate <- g
+    p$notes <- c( p$notes, sprintf( "'%s' was drawn with %s on x and %s on y; axes swapped to join its siblings.",
+                                     p$pop$name, p$channels[ 2L ], p$channels[ 1L ] ) )
+    p
+}
+
+
 #' Group sibling pieces into gates
 #' @title FlowJo Sibling Groups
 #' @param pieces List of pieces with one parent.
-#' @param merge Merge siblings drawn on the same channels.
+#' @param merge Merge siblings drawn on the same channels, in either axis
+#'   order (a piece drawn the other way round is transposed to match).
 #' @return List of groups (lists of pieces).
 #' @keywords internal
 fj.group.siblings <- function( pieces, merge ) {
@@ -468,10 +500,15 @@ fj.group.siblings <- function( pieces, merge ) {
         if ( merge && !p$singlets && any( !is.na( p$signs ) ) ) {
             for ( gi in seq_along( groups ) ) {
                 q <- groups[[ gi ]][[ 1L ]]
-                if ( !identical( q$channels, p$channels ) || q$singlets ) next
-                regions <- fj.plan.gate( c( groups[[ gi ]], list( p ) ) )$regions
+                if ( q$singlets ) next
+                cand <- p
+                if ( !identical( q$channels, p$channels ) ) {
+                    if ( length( p$channels ) != 2L || !identical( q$channels, rev( p$channels ) ) ) next
+                    cand <- fj.transpose.piece( p )
+                }
+                regions <- fj.plan.gate( c( groups[[ gi ]], list( cand ) ) )$regions
                 if ( !anyDuplicated( regions ) ) {
-                    groups[[ gi ]] <- c( groups[[ gi ]], list( p ) )
+                    groups[[ gi ]] <- c( groups[[ gi ]], list( cand ) )
                     placed <- TRUE
                     break
                 }
