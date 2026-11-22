@@ -10,9 +10,9 @@ fj.plan.messages(plan)
 \item{plan}{Result of \code{fj.plan.import}.}
 }
 \value{
-One line per dropped branch.
+One line per dropped branch, then one per skipped gate.
 }
 \description{
-Messages about dropped populations
+Messages about dropped and skipped populations
 }
 \keyword{internal}

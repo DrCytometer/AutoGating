@@ -16,8 +16,8 @@ fj.experiment(panel, transforms = list(), singlet.pair = NULL)
 antigens, e.g. \code{ap$singlet.scatter.parameter}.}
 }
 \value{
-List with channels, dyes, fluorescence, scatter, transforms and
-singlet.pair.
+List with channels, dyes, fluorescence, scatter, time,
+transforms and singlet.pair.
 }
 \description{
 Channels are the panel antigens (the data's column names); each has its

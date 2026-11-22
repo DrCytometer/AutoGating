@@ -21,6 +21,8 @@ parameter list (see \code{\link{make.transform}}).}
 "scatter", \code{expr.min}/\code{expr.max} for fluorescence.}
 \item{\code{figure.*}}{Size, resolution, point and label sizes of
 gate figures (see \code{\link{gate.figure}}).}
+\item{\code{time.qc.param}}{Settings of \code{\link{qc.time}}.}
+\item{\code{sample.qc.param}}{Settings of \code{\link{sample.qc}}.}
 }
 }
 \description{

@@ -22,6 +22,9 @@ get.autogating.param(
   population.statistics.filename = "population_statistics.csv",
   median.statistics.filename = "population_medians.csv",
   status.filename = "gating_status.csv",
+  time.qc = FALSE,
+  time.qc.filename = "time_qc.csv",
+  sample.qc.filename = "sample_qc.csv",
   seed = 20180101L,
   worker.n = 1L
 )
@@ -92,6 +95,20 @@ population.  Default \code{"population_medians.csv"}.}
 \item{status.filename}{Character.  Filename (within
 \code{statistics.dir}) for the per-sample, per-gate gating status.
 Default \code{"gating_status.csv"}.}
+
+\item{time.qc}{Logical.  Remove the events acquired while the flow was
+disturbed from every sample before gating (\code{\link{qc.time}}, with
+the settings in \code{ap$time.qc.param}); downstream frequencies are
+then of the events kept.  Default \code{FALSE}.}
+
+\item{time.qc.filename}{Character.  Filename (within
+\code{statistics.dir}) for the time QC of each sample, written by
+\code{\link{run.autogating}} when \code{time.qc} is on.  Default
+\code{"time_qc.csv"}.}
+
+\item{sample.qc.filename}{Character.  Filename (within
+\code{statistics.dir}) for the QC of each sample written by
+\code{\link{sample.qc}}.  Default \code{"sample_qc.csv"}.}
 
 \item{seed}{Integer.  Random seed of the training subsample.
 Default \code{20180101L}.}

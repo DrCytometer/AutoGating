@@ -438,8 +438,8 @@ fj.parameter.stem <- function( name, affixes = NULL ) {
 #' @param singlet.pair Character \code{c(area, height)} of dyes or
 #'   antigens, e.g. \code{ap$singlet.scatter.parameter}.
 #'
-#' @return List with channels, dyes, fluorescence, scatter, transforms and
-#'   singlet.pair.
+#' @return List with channels, dyes, fluorescence, scatter, time,
+#'   transforms and singlet.pair.
 #'
 #' @keywords internal
 fj.experiment <- function( panel, transforms = list(), singlet.pair = NULL ) {
@@ -451,6 +451,7 @@ fj.experiment <- function( panel, transforms = list(), singlet.pair = NULL ) {
         dyes         = stats::setNames( panel$dye, panel$antigen ),
         fluorescence = panel$antigen[ type %in% c( "lineage", "activation" ) ],
         scatter      = panel$antigen[ type == "scatter" ],
+        time         = panel$antigen[ type == "time" ],
         transforms   = transforms,
         singlet.pair = if ( !is.null( pair ) && all( pair %in% panel$antigen ) ) pair else NULL )
 }
@@ -605,19 +606,31 @@ autospectral.database <- function( file ) {
 #' A population is dropped when its gate type is not supported (Boolean
 #' gates, gates selecting the outside of a shape, incomplete shapes) or a
 #' parameter it uses maps to no channel; every population below it is
-#' dropped with it.
+#' dropped with it.  A gate on time (a parameter mapped to a time channel,
+#' or an unmapped parameter named "Time") is skipped instead: AutoGating
+#' does not gate on time, so the populations below it are imported and
+#' start from its parent.
 #'
 #' @param source Gating source.
 #' @param mapping Named character vector FlowJo parameter -> channel
 #'   (\code{NA}: none).
+#' @param time Time channels of the experiment.
 #'
-#' @return List with \code{keep} (population keys) and \code{dropped}
-#'   (named character vector key -> reason).
+#' @return List with \code{keep} (population keys), \code{dropped} and
+#'   \code{skipped} (named character vectors key -> reason).
 #'
 #' @keywords internal
-fj.plan.import <- function( source, mapping ) {
+fj.plan.import <- function( source, mapping, time = character( 0 ) ) {
     keep <- character( 0 )
     dropped <- character( 0 )
+    skipped <- character( 0 )
+    on.time <- function( pop ) {
+        if ( pop$node.type != "Population" || is.null( pop$gate ) ) return( FALSE )
+        any( vapply( pop$gate$channels, function( ch ) {
+            m <- if ( ch %in% names( mapping ) ) mapping[[ ch ]] else NA_character_
+            if ( is.na( m ) ) grepl( "^time$", ch, ignore.case = TRUE ) else m %in% time
+        }, logical( 1 ) ) )
+    }
     unsupported <- function( pop ) {
         if ( pop$node.type != "Population" )
             return( sprintf( "Boolean gates (%s) are not imported.", sub( "Node$", "", pop$node.type ) ) )
@@ -635,6 +648,11 @@ fj.plan.import <- function( source, mapping ) {
         NULL
     }
     visit <- function( pop, parent.dropped ) {
+        if ( is.null( parent.dropped ) && on.time( pop ) ) {
+            skipped[ pop$key ] <<- "AutoGating does not gate on time; the populations below it start from its parent."
+            for ( k in pop$children ) visit( k, NULL )
+            return( invisible( NULL ) )
+        }
         reason <- if ( !is.null( parent.dropped ) ) sprintf( "its parent '%s' was dropped.", parent.dropped )
                   else unsupported( pop )
         if ( is.null( reason ) ) {
@@ -653,22 +671,24 @@ fj.plan.import <- function( source, mapping ) {
         }
     }
     for ( r in source$roots ) visit( r, NULL )
-    list( keep = keep, dropped = dropped )
+    list( keep = keep, dropped = dropped, skipped = skipped )
 }
 
 
-#' Messages about dropped populations
+#' Messages about dropped and skipped populations
 #' @title FlowJo Import Messages
 #' @param plan Result of \code{fj.plan.import}.
-#' @return One line per dropped branch.
+#' @return One line per dropped branch, then one per skipped gate.
 #' @keywords internal
 fj.plan.messages <- function( plan ) {
     keys <- names( plan$dropped )
     tops <- keys[ !vapply( keys, function( k ) any( startsWith( k, paste0( setdiff( keys, k ), "/" ) ) ),
                            logical( 1 ) ) ]
-    vapply( tops, function( k ) {
+    c( vapply( tops, function( k ) {
         n <- sum( startsWith( keys, paste0( k, "/" ) ) )
         sprintf( "Dropped '%s'%s: %s", k,
                  if ( n ) sprintf( " and %d population(s) below it", n ) else "", plan$dropped[[ k ]] )
-    }, character( 1 ), USE.NAMES = FALSE )
+    }, character( 1 ), USE.NAMES = FALSE ),
+       vapply( names( plan$skipped ), function( k ) sprintf( "Skipped '%s': %s", k, plan$skipped[[ k ]] ),
+               character( 1 ), USE.NAMES = FALSE ) )
 }

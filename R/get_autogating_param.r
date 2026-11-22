@@ -64,6 +64,17 @@
 #' @param status.filename Character.  Filename (within
 #'   \code{statistics.dir}) for the per-sample, per-gate gating status.
 #'   Default \code{"gating_status.csv"}.
+#' @param time.qc Logical.  Remove the events acquired while the flow was
+#'   disturbed from every sample before gating (\code{\link{qc.time}}, with
+#'   the settings in \code{ap$time.qc.param}); downstream frequencies are
+#'   then of the events kept.  Default \code{FALSE}.
+#' @param time.qc.filename Character.  Filename (within
+#'   \code{statistics.dir}) for the time QC of each sample, written by
+#'   \code{\link{run.autogating}} when \code{time.qc} is on.  Default
+#'   \code{"time_qc.csv"}.
+#' @param sample.qc.filename Character.  Filename (within
+#'   \code{statistics.dir}) for the QC of each sample written by
+#'   \code{\link{sample.qc}}.  Default \code{"sample_qc.csv"}.
 #' @param seed Integer.  Random seed of the training subsample.
 #'   Default \code{20180101L}.
 #' @param worker.n Integer.  Number of samples gated in parallel (via
@@ -99,6 +110,9 @@ get.autogating.param <- function(
     population.statistics.filename = "population_statistics.csv",
     median.statistics.filename     = "population_medians.csv",
     status.filename                = "gating_status.csv",
+    time.qc                        = FALSE,
+    time.qc.filename               = "time_qc.csv",
+    sample.qc.filename             = "sample_qc.csv",
     seed                           = 20180101L,
     worker.n                       = 1L
 ) {
@@ -122,6 +136,9 @@ get.autogating.param <- function(
     ap$population.statistics.filename  <- population.statistics.filename
     ap$median.statistics.filename      <- median.statistics.filename
     ap$status.filename                 <- status.filename
+    ap$time.qc                         <- isTRUE( time.qc )
+    ap$time.qc.filename                <- time.qc.filename
+    ap$sample.qc.filename              <- sample.qc.filename
 
     # ---- execution ------------------------------------------------------------
 
@@ -167,6 +184,8 @@ get.autogating.param <- function(
 #'       "scatter", \code{expr.min}/\code{expr.max} for fluorescence.}
 #'     \item{\code{figure.*}}{Size, resolution, point and label sizes of
 #'       gate figures (see \code{\link{gate.figure}}).}
+#'     \item{\code{time.qc.param}}{Settings of \code{\link{qc.time}}.}
+#'     \item{\code{sample.qc.param}}{Settings of \code{\link{sample.qc}}.}
 #'   }
 #'
 #' @keywords internal
@@ -185,7 +204,7 @@ get.autogating.param.minimal <- function() {
 
         # ---- figures ----------------------------------------------------------
 
-        figure.max.events   = 100000L,  # events drawn per gate figure
+        figure.max.events   = 500000L,  # events drawn per gate figure
         figure.width        = 6,        # inches
         figure.height       = 6,
         figure.resolution   = 150,      # dots per inch
@@ -195,6 +214,26 @@ get.autogating.param.minimal <- function() {
         figure.text.size    = 11,       # axis text and titles (pt)
         density.grid.n      = 128L,     # density estimate grid per axis
         bandwidth.factor    = 1,        # multiplies the normal-reference bandwidth
+
+        # ---- time QC (see qc_time.R) ------------------------------------------
+
+        time.qc.param = list(
+            max.bins           = 500L,  # bins per sample at most
+            min.events.per.bin = 150L,
+            min.bins           = 20L,   # fewer bins: no events removed
+            signal             = "quantiles",  # bin statistic: "quantiles" or "median"
+            mad                = 6,     # outlier distance in MADs
+            consecutive.bins   = 5L,    # shorter unflagged runs between flagged bins are removed
+            flag.removed       = 0.2    # flag the sample above this fraction removed
+        ),
+
+        # ---- sample QC (see sample_qc.R) --------------------------------------
+
+        sample.qc.param = list(
+            flag.viable = 0.5,  # flag the sample below this fraction viable
+            outlier.mad = 3,    # cohort outlier distance in MADs
+            min.samples = 5L    # fewer samples: no cohort outlier flags
+        ),
 
         # ---- transformation defaults (overridden per cytometer) ---------------
         # Gating-ML transform parameters (see transform.R) for fluorescence
