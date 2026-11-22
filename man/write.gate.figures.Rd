@@ -38,7 +38,8 @@ Character vector of the files written, invisibly.
 }
 \description{
 One PNG per applied gate (\code{\link{gate.figure}}), named by gate
-number and gate name, written with \pkg{ragg}.
+number and gate name, written with \pkg{ragg}; gates with \code{figure = FALSE}
+are skipped.
 }
 \details{
 Write a figure of every gate

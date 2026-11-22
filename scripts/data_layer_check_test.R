@@ -79,7 +79,7 @@ ap <- get.autogating.param(
     compensation.filename = comp.file )
 
 el <- system.time( fcs.setup <- setup.autogating( ap ) )[ "elapsed" ]
-cat( sprintf( "   setup.autogating: %.1f s, %d events, %.0f MB matrix\n", el,
+cat( sprintf( "   setup.autogating: %.1f s, %d training events, %.0f MB matrix\n", el,
     fcs.setup$fcs.event.n, as.numeric( utils::object.size( fcs.setup$fcs.expr.data ) ) / 2^20 ) )
 
 panel <- fcs.setup$fcs.panel
@@ -98,7 +98,7 @@ for ( i in seq_len( n.samples ) ) {
 
     ref.t <- raw
     for ( ant in panel$antigen ) ref.t[ , ant ] <- tf[[ ant ]]( raw[ , ant ] )
-    new <- fcs.setup$fcs.expr.data[ fcs.setup$fcs.event.sample == paste0( "S", i ), , drop = FALSE ]
+    new <- read.sample.events( fcs.setup, paste0( "S", i ) )
     ref.t <- ref.t[ , colnames( new ), drop = FALSE ]
 
     trunc <- flowCore::exprs( suppressWarnings( flowCore::read.FCS( path,
@@ -111,7 +111,7 @@ for ( i in seq_len( n.samples ) ) {
 }
 
 cat( "\n   Display range per channel type (S1):\n" )
-s1 <- fcs.setup$fcs.expr.data[ fcs.setup$fcs.event.sample == "S1", ]
+s1 <- read.sample.events( fcs.setup, "S1" )
 for ( ty in c( "scatter", "time", "lineage", "activation" ) ) {
     ch <- panel$antigen[ panel$type == ty ]
     if ( length( ch ) )

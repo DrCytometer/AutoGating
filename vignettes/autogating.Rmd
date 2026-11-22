@@ -85,6 +85,11 @@ Fluorescence channels use the logicle transform (linear around zero, log for
 bright events), scatter channels a linear one. Thresholds and polygons are
 stored on this scale, the same scale Honeychrome and FlowKit use.
 
+Only the training samples are read here, and at most `events.per.sample`
+events of each are kept: the events the gates are trained on. Every other
+sample is read in full when `run.autogating()` gates it, one sample at a time,
+so memory does not grow with the size of the cohort.
+
 ```{r}
 fcs.setup <- setup.autogating( ap )
 ```
@@ -147,8 +152,8 @@ model <- edited$model
 
 ## Gating every sample
 
-`run.autogating()` applies the model to each sample on its own (in parallel
-with `worker.n > 1`) and writes three tables to `statistics.dir`: the count
+`run.autogating()` reads each sample, applies the model to it on its own (in
+parallel with `worker.n > 1`) and writes three tables to `statistics.dir`: the count
 and fraction of every population in every sample, the median of every
 fluorescence channel in every population, and the status of every gate in
 every sample (where its boundary came from, how far it moved, and any flag).
