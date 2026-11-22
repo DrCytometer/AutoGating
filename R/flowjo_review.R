@@ -5,10 +5,16 @@
 # (ag_review).  The events are gated with the hierarchy as imported; each
 # imported gate is then judged on its parent population's events:
 #
+#   An axis on which the parent is bimodal (bimodality.delta.bic above
+#   fj.review$bimodal.delta.bic, as recommend.algorithm()) never converts to
+#   "tail": tail mirrors the tallest peak, which on a bimodal marker may be
+#   the positive population.  Its candidates and rules below then leave out
+#   tail ("mixture" in place of tail in the 25% rule; the best fit in place
+#   of the 40% rule).
 #   1dsep gates, by the share of the parent below the channel's raw zero:
 #     >= 40%  "tail" (the negative population is centred on zero)
 #     >= 5%   the candidate whose thresholds best reproduce the shapes as
-#             drawn: tail, or a 2- or 3-component mixture
+#             drawn: tail or a 2-component mixture
 #     < 5% and more than 40% of the parent drawn positive: "replicate", the
 #             threshold calculated on the anchor population (viable cells)
 #             above the gate, with the 25% rule on the anchor's share above
@@ -36,21 +42,17 @@
 
 fj.review <- list( centred.below.zero = 0.40, spans.zero.below = 0.05, replicate.positive = 0.40,
                    separates.min = 0.01, fit.max.events = 10000L, evidence.min.events = 50L,
-                   score.min.positive = 0.02,
+                   score.min.positive = 0.02, bimodal.delta.bic = 10,
                    overlap.limit = 0.5, overlap.min.events = 20L, overlap.same.as.ancestor = 0.9 )
 
+# 3-component mixtures are not conversion candidates (Oliver, 2026-11-20):
+# their cut is unstable between training sets; set one by hand if needed.
 fj.fit.candidates <- list(
     tail           = list( algorithm = "tail", params = list() ),
     mixture        = list( algorithm = "mixture",
-                           params = list( mixture.components = 2L, mixture.cut = "outer" ) ),
-    mixture3_lower = list( algorithm = "mixture",
-                           params = list( mixture.components = 3L, mixture.cut = "lower" ) ),
-    mixture3_upper = list( algorithm = "mixture",
-                           params = list( mixture.components = 3L, mixture.cut = "upper" ) ) )
+                           params = list( mixture.components = 2L, mixture.cut = "outer" ) ) )
 
-fj.fit.labels <- c( tail = "tail", mixture = "mixture",
-                    mixture3_lower = "mixture (3 components, lower cut)",
-                    mixture3_upper = "mixture (3 components, upper cut)" )
+fj.fit.labels <- c( tail = "tail", mixture = "mixture" )
 
 
 #' Trainable algorithms of a gate type
@@ -379,16 +381,26 @@ fj.conversion.evidence <- function( gate.def, gate.defs, data, result, zeros, an
             below[[ axis ]] <- mean( parent[ , ch ] < zeros[[ ch ]] )
     }
     ev$below.zero <- below
+    bimodal <- list()
+    for ( axis in threshold.axes( definition ) ) {
+        ch <- axis.channel( definition, axis )
+        if ( ch %in% colnames( parent ) )
+            bimodal[[ axis ]] <- bimodality.delta.bic( parent[ , ch ], seed = seed ) > fj.review$bimodal.delta.bic
+    }
+    ev$bimodal <- bimodal
+    candidates.of <- function( axis )
+        if ( isTRUE( bimodal[[ axis ]] ) ) setdiff( names( fj.fit.candidates ), "tail" ) else names( fj.fit.candidates )
     dgp <- definition$gate.param %||% list()
     if ( identical( definition$gate.type, "2dsep" ) ) {
         cands <- lapply( c( x = "x", y = "y" ), function( a )
-            if ( has.value( dgp[[ paste0( "algorithm.", a ) ]] ) ) NA_character_ else names( fj.fit.candidates ) )
+            if ( has.value( dgp[[ paste0( "algorithm.", a ) ]] ) ) NA_character_ else candidates.of( a ) )
         if ( !( "replicate" %in% c( dgp$algorithm.x, dgp$algorithm.y ) ) )
             ev$fit <- fj.fit.scores( definition, parent, drawn, ctx, cands )
     } else {
         b0 <- below$x
-        if ( !is.null( b0 ) && b0 >= fj.review$spans.zero.below && b0 < fj.review$centred.below.zero )
-            ev$fit <- fj.fit.scores( definition, parent, drawn, ctx, list( x = names( fj.fit.candidates ) ) )
+        if ( !is.null( b0 ) && b0 >= fj.review$spans.zero.below &&
+             ( b0 < fj.review$centred.below.zero || isTRUE( bimodal$x ) ) )
+            ev$fit <- fj.fit.scores( definition, parent, drawn, ctx, list( x = candidates.of( "x" ) ) )
         ref <- fj.default.reference( gate.defs, definition, anchor )
         thr <- fj.drawn.threshold( definition )
         ch <- definition$gate.marker.x
@@ -419,6 +431,9 @@ fj.evidence.axes <- function( ev ) {
     by.rule <- function( axis ) {
         f <- pos[[ axis ]]
         if ( is.null( f ) ) return( NULL )
+        if ( isTRUE( ev$bimodal[[ axis ]] ) )
+            return( list( algorithm = "mixture", params = list(),
+                          reason = sprintf( "%.1f%% of the parent drawn positive; bimodal", 100 * f ) ) )
         list( algorithm = fj.histogram.algorithm( f ),
               reason = sprintf( "%.1f%% of the parent drawn positive", 100 * f ), params = list() )
     }
@@ -445,7 +460,7 @@ fj.evidence.axes <- function( ev ) {
     b0 <- ev$below.zero$x
     rule.x <- function() { r <- by.rule( "x" ); if ( is.null( r ) ) list() else list( x = r ) }
     if ( is.null( b0 ) ) return( rule.x() )
-    if ( b0 >= fj.review$centred.below.zero )
+    if ( b0 >= fj.review$centred.below.zero && !isTRUE( ev$bimodal$x ) )
         return( list( x = list( algorithm = "tail", params = list(),
             reason = sprintf( "%.0f%% of the parent below zero (centred on zero)", 100 * b0 ) ) ) )
     if ( b0 >= fj.review$spans.zero.below ) {
@@ -690,8 +705,10 @@ convert.imported.gates <- function( gate.defs, data, transforms = list(), panel 
 #' into gate definitions whose shapes as drawn are applied as they are
 #' (algorithm "imported"), in the transforms of the data.  Convert them to
 #' trainable gates with \code{\link{convert.imported.gates}}, then train
-#' with \code{\link{define.gates}}.  Choices and dropped populations are
-#' reported with \code{message()}.
+#' with \code{\link{define.gates}}.  Gates on time are skipped (the gates
+#' below them start from their parent).  Choices, dropped populations and
+#' skipped gates are reported with \code{message()}; the import stops when
+#' no gate is left.
 #'
 #' @param path Workspace path.
 #' @param fcs.setup Named list returned by \code{\link{setup.autogating}}
@@ -704,7 +721,8 @@ convert.imported.gates <- function( gate.defs, data, transforms = list(), panel 
 #' @param merge.siblings Merge sibling gates drawn on the same channels.
 #'
 #' @return List with gate.definitions, mapping (\code{data.frame} of the
-#'   proposed and final matches), dropped (messages), notes (gate ->
+#'   proposed and final matches), dropped (messages about dropped
+#'   populations and skipped gates), notes (gate ->
 #'   character) and populations (FlowJo population -> "gate/pop").
 #'
 #' @seealso \code{\link{read.flowjo.workspace}},
@@ -736,6 +754,9 @@ import.flowjo.workspace <- function( path, fcs.setup, ap, source = NULL, mapping
     res <- fj.build.gate.definitions( src, final, exp, merge.siblings = merge.siblings,
                                       workspace.name = basename( path ) )
     dropped <- fj.plan.messages( res$plan )
+    if ( length( res$gate.definitions ) == 0L )
+        stop( paste( c( sprintf( "No gates could be imported from %s.", basename( path ) ), dropped ),
+                     collapse = "\n" ) )
     for ( msg in dropped ) message( msg )
     message( sprintf( "%d gate(s) imported from %s.", length( res$gate.definitions ), basename( path ) ) )
     list( gate.definitions = res$gate.definitions, mapping = proposal, dropped = dropped,
