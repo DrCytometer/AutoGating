@@ -2,7 +2,8 @@
 #
 # Applies a trained gating model to every sample and writes the population
 # counts, the marker medians of each population and the gating status of
-# each gate as CSV files.
+# each gate as CSV files.  Each sample is read, gated and summarised on its
+# own, so only one sample's events are in memory at a time (per worker).
 
 
 #' Apply a gating model to every sample
@@ -11,7 +12,8 @@
 #'
 #' @description
 #' Applies the model returned by \code{\link{define.gates}} (or read with
-#' \code{\link{read.agmodel}}) to each sample on its own, as Honeychrome
+#' \code{\link{read.agmodel}}) to each sample on its own, every event of it
+#' read from its FCS file (\code{\link{read.sample.events}}), as Honeychrome
 #' Automated Gating does: each gate uses its application mode from
 #' \code{model$application} ("fixed" applies the stored boundary,
 #' "recalculate" calculates it on the sample and flags a move larger than
@@ -19,6 +21,10 @@
 #' axis transforms (\code{\link{remap.model}}).  With
 #' \code{ap$worker.n > 1}, samples are gated in parallel through
 #' \code{\link[AutoSpectral]{create.parallel.lapply}}.
+#'
+#' With \code{ap$time.qc}, the events acquired while the flow was disturbed
+#' are removed from each sample first (\code{\link{qc.time}}), so the root
+#' count and every frequency are of the events kept.
 #'
 #' With \code{ap$figure.samples}, each gate is drawn on each sample in
 #' \code{ap$figure.dir/<sample>} (\code{\link{write.gate.figures}}).
@@ -34,31 +40,40 @@
 #'   \item{\code{ap$status.filename}}{Per sample and gate: source of the
 #'     boundary, drift, flag and message.}
 #' }
+#' With \code{ap$time.qc}, the time QC summary of each sample is written to
+#' \code{ap$time.qc.filename} as well.
 #'
 #' @param fcs.setup Named list returned by \code{\link{setup.autogating}}.
 #' @param model Gating model with trained boundaries.
 #' @param ap Autogating parameter object returned by
 #'   \code{\link{get.autogating.param}}.
+#' @param keep.results Return the gating result of each sample, with the
+#'   events of every population.  Default \code{FALSE}: these grow with the
+#'   number of events and are not needed for the statistics.
 #'
 #' @return A named list:
 #'   \describe{
-#'     \item{\code{results}}{Gating result of each sample (see
-#'       \code{\link{run.gating}}); row indices refer to that sample's rows
-#'       of \code{fcs.setup$fcs.expr.data}, in order.}
+#'     \item{\code{results}}{With \code{keep.results}, the gating result of
+#'       each sample (see \code{\link{run.gating}}); row indices refer to the
+#'       rows of \code{read.sample.events(fcs.setup, sample)} kept by time
+#'       QC.  Otherwise \code{NULL}.}
+#'     \item{\code{time.qc}}{With \code{ap$time.qc}, the time QC summary of
+#'       each sample (\code{\link{qc.time}}); otherwise \code{NULL}.}
 #'     \item{\code{population.table}, \code{medians}, \code{status}}{The
 #'       tables written to disk.}
 #'     \item{\code{model}}{The model as applied (boundaries in the data's
 #'       transforms).}
 #'   }
 #'
-#' @seealso \code{\link{setup.autogating}}, \code{\link{define.gates}},
+#' @seealso \code{\link{setup.autogating}}, \code{\link{read.sample.events}},
+#'   \code{\link{define.gates}},
 #'   \code{\link{run.gating}}, \code{\link{population.table}},
 #'   \code{\link{population.medians}}
 #'
 #' @importFrom AutoSpectral create.parallel.lapply
 #'
 #' @export
-run.autogating <- function( fcs.setup, model, ap ) {
+run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
 
     transforms <- fcs.setup$ap$transform.params
     transforms <- transforms[ lengths( transforms ) > 0L ]
@@ -68,17 +83,19 @@ run.autogating <- function( fcs.setup, model, ap ) {
         message( msg )
 
     gate.defs <- model$gate.definitions
-    data <- fcs.setup$fcs.expr.data
-    missing <- missing.gate.channels( gate.defs, colnames( data ) )
+    missing <- missing.gate.channels( gate.defs, fcs.setup$fcs.marker )
     if ( length( missing ) )
         stop( sprintf( "Gate channels not in the data: %s", paste( missing, collapse = ", " ) ) )
 
     app <- model$application
     reference <- model$trained.boundaries
-    rows.by.sample <- split( seq_len( nrow( data ) ), fcs.setup$fcs.event.sample )
     marker.channels <- c( fcs.setup$fcs.marker.lineage, fcs.setup$fcs.marker.activation )
     inverse <- fcs.setup$ap$transform.inv
     figures <- isTRUE( ap$figure.samples )
+    qc.on <- isTRUE( ap$time.qc )
+    qc.channels <- c( fcs.setup$fcs.marker.scatter, marker.channels )
+    qc.time.channel <- fcs.setup$fcs.panel$antigen[ fcs.setup$fcs.panel.time.idx ][ 1L ]
+    if ( is.na( qc.time.channel ) ) qc.time.channel <- NULL
     figure.dir <- ap$figure.dir %||% "figures"
 
 
@@ -87,7 +104,13 @@ run.autogating <- function( fcs.setup, model, ap ) {
     # ==========================================================================
 
     gate.sample <- function( s ) {
-        d <- data[ rows.by.sample[[ s ]], , drop = FALSE ]
+        d <- read.sample.events( fcs.setup, s )
+        qc <- NULL
+        if ( qc.on ) {
+            q <- qc.time( d, qc.channels, qc.time.channel, ap$time.qc.param )
+            d <- d[ q$keep, , drop = FALSE ]
+            qc <- cbind( sample = s, q$summary, stringsAsFactors = FALSE )
+        }
         res <- run.gating( gate.defs, d, reference = reference,
                            modes = app$mode.per.gate, default.mode = app$default.mode,
                            drift.limit = app$drift.limit, drift.action = app$drift.action,
@@ -109,7 +132,8 @@ run.autogating <- function( fcs.setup, model, ap ) {
         if ( figures )
             write.gate.figures( gate.defs, res, d, fcs.setup, ap,
                                 file.path( figure.dir, gsub( "[^A-Za-z0-9._+-]+", "_", s ) ), title = s )
-        list( result = res, populations = pt, medians = med, status = st )
+        list( result = if ( keep.results ) res, populations = pt, medians = med, status = st,
+              time.qc = qc )
     }
 
     samples <- fcs.setup$fcs.sample
@@ -144,6 +168,7 @@ run.autogating <- function( fcs.setup, model, ap ) {
     population.tbl <- stack( "populations" )
     medians        <- stack( "medians" )
     status         <- stack( "status" )
+    time.qc.tbl    <- if ( qc.on ) stack( "time.qc" )
 
     flagged <- if ( nrow( status ) ) status[ !is.na( status$flag ), , drop = FALSE ] else status
     if ( nrow( flagged ) )
@@ -159,15 +184,23 @@ run.autogating <- function( fcs.setup, model, ap ) {
                       row.names = FALSE )
     utils::write.csv( status, file.path( ap$statistics.dir, ap$status.filename ),
                       row.names = FALSE )
+    if ( qc.on ) {
+        utils::write.csv( time.qc.tbl, file.path( ap$statistics.dir, ap$time.qc.filename ),
+                          row.names = FALSE )
+        message( sprintf( "Time QC removed %.1f%% of all events; %d sample(s) flagged; see %s.",
+                          100 * sum( time.qc.tbl$n.removed ) / sum( time.qc.tbl$n.events ),
+                          sum( !is.na( time.qc.tbl$flag ) ), ap$time.qc.filename ) )
+    }
     message( sprintf( "Statistics written to %s.", ap$statistics.dir ) )
     if ( figures )
         message( sprintf( "Gate figures of each sample written to %s.", figure.dir ) )
 
     list(
-        results          = lapply( out, `[[`, "result" ),
+        results          = if ( keep.results ) lapply( out, `[[`, "result" ),
         population.table = population.tbl,
         medians          = medians,
         status           = status,
+        time.qc          = time.qc.tbl,
         model            = model
     )
 }
