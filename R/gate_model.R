@@ -55,7 +55,9 @@ ag.defaults <- list(
     min.events            = 10L,
     kde.exact.max.events  = 20000L,
     quantile.trim         = 0.001,
-    axis.hi               = 0.99
+    axis.hi               = 0.99,
+    scale.top             = 1,
+    auto.w.headroom       = 2
 )
 
 
