@@ -302,3 +302,80 @@ remap.model <- function( model, dst.params ) {
                     ". Boundaries on these channels are used as stored." ) )
     list( model = model, messages = messages )
 }
+
+
+#' Logicle width from the negative events
+#'
+#' @title Parks-Moore Logicle Width
+#'
+#' @description
+#' Logicle width basis for one channel after Parks, Roederer & Moore,
+#' Cytometry A 2006 (Eq. 6): \eqn{W = (M - \log_{10}(T / (k |r|))) / 2},
+#' with \eqn{r} the 5th percentile of the negative raw values, \eqn{k} the
+#' headroom, \eqn{T} the top of scale and \eqn{M} the channel's logicle M;
+#' 0.5 without negative values.  Clamped to \eqn{[0, M/2]}.  The same rule
+#' as Honeychrome's auto-transform (\code{parks_moore_w}).
+#'
+#' @param x Numeric vector of raw (compensated) values, pooled over the
+#'   samples.
+#' @param top Top of scale \eqn{T} in raw units.
+#' @param decades Logicle \eqn{M}.
+#' @param headroom \eqn{k} (default \code{ag.defaults$auto.w.headroom}, 2).
+#'
+#' @return Numeric W.
+#'
+#' @export
+parks.moore.w <- function( x, top, decades, headroom = ag.defaults$auto.w.headroom ) {
+    neg <- x[ is.finite( x ) & x < 0 ]
+    if ( length( neg ) == 0L )
+        return( 0.5 )
+    r <- as.numeric( stats::quantile( neg, 0.05, names = FALSE ) )
+    if ( r == 0 )
+        return( 0.5 )
+    w <- ( decades - log10( top / ( headroom * abs( r ) ) ) ) / 2
+    max( 0, min( decades / 2, w ) )
+}
+
+
+#' Logicle widths fitted to the data
+#'
+#' @title Auto-Transform
+#'
+#' @description
+#' Sets the logicle width W of every logicle channel of a setup from its
+#' own events (\code{\link{parks.moore.w}} on the raw values of the
+#' \code{events}, pooled over the samples), keeping T, M and A, and
+#' re-expresses all events on the new transforms.  Pass the events of a
+#' cells or singlets population: off-scale and debris events spread far
+#' below zero and widen W (Honeychrome fits W on its Singlets or Cells
+#' population).  \code{\link{define.gates}} and
+#' \code{\link{run.autogating}} convert a model's boundaries to these
+#' transforms (\code{\link{remap.model}}).
+#'
+#' @param fcs.setup Setup from \code{\link{setup.autogating}}.
+#' @param events Row indices (or logical) of the events W is fitted on;
+#'   \code{NULL} (default) uses every event.
+#' @param channels Channels to fit (default every logicle channel).
+#' @param headroom Passed to \code{\link{parks.moore.w}}.
+#'
+#' @return The setup with \code{fcs.expr.data} and \code{ap$transform},
+#'   \code{ap$transform.inv} and \code{ap$transform.params} replaced on the
+#'   fitted channels (\code{\link{retransform.channel}}).
+#'
+#' @export
+auto.transform <- function( fcs.setup, events = NULL, channels = NULL,
+                            headroom = ag.defaults$auto.w.headroom ) {
+    rows <- if ( is.null( events ) ) seq_len( nrow( fcs.setup$fcs.expr.data ) ) else events
+    params <- fcs.setup$ap$transform.params
+    is.logicle <- vapply( params, function( p ) !is.null( p ) && identical( as.numeric( p$id ), 1 ), logical( 1 ) )
+    chans <- intersect( names( params )[ is.logicle ], colnames( fcs.setup$fcs.expr.data ) )
+    if ( !is.null( channels ) )
+        chans <- intersect( chans, channels )
+    for ( ch in chans ) {
+        p <- params[[ ch ]]
+        raw <- fcs.setup$ap$transform.inv[[ ch ]]( fcs.setup$fcs.expr.data[ rows, ch ] )
+        p$logicle.w <- parks.moore.w( raw, as.numeric( p$scale.t ), as.numeric( p$logicle.m ), headroom )
+        fcs.setup <- retransform.channel( fcs.setup, ch, p )
+    }
+    fcs.setup
+}
