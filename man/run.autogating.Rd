@@ -4,7 +4,7 @@
 \alias{run.autogating}
 \title{Run Gating on Every Sample}
 \usage{
-run.autogating(fcs.setup, model, ap)
+run.autogating(fcs.setup, model, ap, keep.results = FALSE)
 }
 \arguments{
 \item{fcs.setup}{Named list returned by \code{\link{setup.autogating}}.}
@@ -13,13 +13,20 @@ run.autogating(fcs.setup, model, ap)
 
 \item{ap}{Autogating parameter object returned by
 \code{\link{get.autogating.param}}.}
+
+\item{keep.results}{Return the gating result of each sample, with the
+events of every population.  Default \code{FALSE}: these grow with the
+number of events and are not needed for the statistics.}
 }
 \value{
 A named list:
 \describe{
-\item{\code{results}}{Gating result of each sample (see
-\code{\link{run.gating}}); row indices refer to that sample's rows
-of \code{fcs.setup$fcs.expr.data}, in order.}
+\item{\code{results}}{With \code{keep.results}, the gating result of
+each sample (see \code{\link{run.gating}}); row indices refer to the
+rows of \code{read.sample.events(fcs.setup, sample)} kept by time
+QC.  Otherwise \code{NULL}.}
+\item{\code{time.qc}}{With \code{ap$time.qc}, the time QC summary of
+each sample (\code{\link{qc.time}}); otherwise \code{NULL}.}
 \item{\code{population.table}, \code{medians}, \code{status}}{The
 tables written to disk.}
 \item{\code{model}}{The model as applied (boundaries in the data's
@@ -28,7 +35,8 @@ transforms).}
 }
 \description{
 Applies the model returned by \code{\link{define.gates}} (or read with
-\code{\link{read.agmodel}}) to each sample on its own, as Honeychrome
+\code{\link{read.agmodel}}) to each sample on its own, every event of it
+read from its FCS file (\code{\link{read.sample.events}}), as Honeychrome
 Automated Gating does: each gate uses its application mode from
 \code{model$application} ("fixed" applies the stored boundary,
 "recalculate" calculates it on the sample and flags a move larger than
@@ -36,6 +44,10 @@ the drift limit).  Stored boundaries are first converted to the data's
 axis transforms (\code{\link{remap.model}}).  With
 \code{ap$worker.n > 1}, samples are gated in parallel through
 \code{\link[AutoSpectral]{create.parallel.lapply}}.
+
+With \code{ap$time.qc}, the events acquired while the flow was disturbed
+are removed from each sample first (\code{\link{qc.time}}), so the root
+count and every frequency are of the events kept.
 
 With \code{ap$figure.samples}, each gate is drawn on each sample in
 \code{ap$figure.dir/<sample>} (\code{\link{write.gate.figures}}).
@@ -51,12 +63,15 @@ scale and \code{median.raw} in raw units.}
 \item{\code{ap$status.filename}}{Per sample and gate: source of the
 boundary, drift, flag and message.}
 }
+With \code{ap$time.qc}, the time QC summary of each sample is written to
+\code{ap$time.qc.filename} as well.
 }
 \details{
 Apply a gating model to every sample
 }
 \seealso{
-\code{\link{setup.autogating}}, \code{\link{define.gates}},
+\code{\link{setup.autogating}}, \code{\link{read.sample.events}},
+\code{\link{define.gates}},
 \code{\link{run.gating}}, \code{\link{population.table}},
 \code{\link{population.medians}}
 }

@@ -16,8 +16,8 @@ Numeric cut.
 }
 \description{
 Forward-scatter value separating debris and dead cells from the cells,
-before any threshold factor.  A saturated pile is left out and the rest
-quantile-trimmed; the density used below leaves out the top 1\\% of the
+before any threshold factor.  Off-scale events and a saturated pile are
+left out (\code{\link{saturation.cut}}) and the rest quantile-trimmed; the density used below leaves out the top 1\\% of the
 values (off-scale events would otherwise stretch its grid).  Then, in
 order:
 \enumerate{

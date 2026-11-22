@@ -20,12 +20,15 @@ Named list with one boundary entry.
 }
 \description{
 A trapezoid around the main diagonal of the area and height (or width)
-channels.  A line is fitted with iterative outlier removal; the spread
-about it grows with the signal, so the residuals are taken relative to
-the area value and the half-width at area \eqn{x} is \code{width.sd}
-robust SDs of those relative residuals times \eqn{x}.  The robust SD
-is the median absolute deviation scaled to a normal SD, so a shoulder of
-doublets does not widen the band.  The left end is the debris cut on the
+channels.  The line is a robust (Huber M-estimator) fit,
+\code{\link[MASS]{rlm}} of height on area, after Carlos's
+\code{gate.singlet} for the Symphony.  The spread about it grows with
+the signal, so the residuals are taken relative to the area value and
+the half-width at area \eqn{x} is \code{width.sd} SDs times \eqn{x}.
+The SD comes from the residuals above the line only (the singlet side;
+doublets lie below it): the median positive relative residual divided by
+\eqn{\Phi^{-1}(0.75)}, the half-normal median, so doublets do not widen
+the band.  The band is symmetric about the line.  The left end is the debris cut on the
 area channel (\code{\link{debris.cut}}) and the right end the point where
 the area channel's density falls to \code{edge.density} of its peak (or
 just below a saturated pile).  Events below the left end, including

@@ -144,8 +144,7 @@ names( anc ) <- names( defs )
 
 gated <- list()
 pops <- do.call( rbind, lapply( fcs.setup$fcs.sample, function( s ) {
-    rows <- which( fcs.setup$fcs.event.sample == s )
-    d <- fcs.setup$fcs.expr.data[ rows, , drop = FALSE ]
+    d <- read.sample.events( fcs.setup, s )
     tabs <- lapply( c( "hc", "r" ), function( m ) {
         res <- run.gating( defs, d, reference = boundaries[[ m ]], transforms = transforms )
         gated[[ paste( s, m ) ]] <<- res
@@ -252,9 +251,8 @@ own <- own[ !duplicated( own$gate ), ][ seq_len( min( 8L, sum( !duplicated( own$
 panels <- lapply( seq_len( nrow( own ) ), function( i ) {
     g <- defs[[ own$gate[ i ] ]]
     s <- own$sample[ i ]
-    rows <- which( fcs.setup$fcs.event.sample == s )
     parent <- gated[[ paste( s, "hc" ) ]]$parent.events[[ g$gate.name ]]
-    d <- fcs.setup$fcs.expr.data[ rows, , drop = FALSE ][ parent, , drop = FALSE ]
+    d <- read.sample.events( fcs.setup, s )[ parent, , drop = FALSE ]
     tx <- c( hc = threshold.of( boundaries$hc[[ g$gate.name ]], "x" ), r = threshold.of( boundaries$r[[ g$gate.name ]], "x" ) )
     ty <- c( hc = threshold.of( boundaries$hc[[ g$gate.name ]], "y" ), r = threshold.of( boundaries$r[[ g$gate.name ]], "y" ) )
     title <- sprintf( "%s (%s)\n%s: parent %s; %s %.1f%% vs %.1f%%; %+.2f%% of live",
@@ -289,8 +287,7 @@ inh <- inh[ !duplicated( inh$gate ), ][ seq_len( min( 4L, sum( !duplicated( inh$
 panels <- lapply( seq_len( nrow( inh ) ), function( i ) {
     g <- defs[[ inh$gate[ i ] ]]
     s <- inh$sample[ i ]
-    rows <- which( fcs.setup$fcs.event.sample == s )
-    d <- fcs.setup$fcs.expr.data[ rows, g$gate.marker.x ]
+    d <- read.sample.events( fcs.setup, s )[ , g$gate.marker.x ]
     both <- rbind( data.frame( model = "Honeychrome", x = d[ gated[[ paste( s, "hc" ) ]]$parent.events[[ g$gate.name ]] ] ),
                    data.frame( model = "R", x = d[ gated[[ paste( s, "r" ) ]]$parent.events[[ g$gate.name ]] ] ) )
     tx <- c( threshold.of( boundaries$hc[[ g$gate.name ]], "x" ), threshold.of( boundaries$r[[ g$gate.name ]], "x" ) )

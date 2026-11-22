@@ -13,9 +13,17 @@ saturation.cut(values, min.fraction = 5e-04)
 pile.}
 }
 \value{
-Value just below the pile, or \code{NULL} when there is none.
+Value just below the pile, the top of scale when there are
+off-scale events and no pile, or \code{NULL} when there is neither.
 }
 \description{
-Cut below a saturated pile
+Events above the top of scale (\code{ag.defaults$scale.top}, 1 on the
+display scale: the instrument's top of range T) are off scale; a pile of
+events within 0.1\\% of the top of scale of the maximum on-scale value is
+saturated.  Both are left
+out of scatter gate calculations.
+}
+\details{
+Cut below a saturated pile or the top of scale
 }
 \keyword{internal}

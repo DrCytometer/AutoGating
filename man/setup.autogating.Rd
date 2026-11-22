@@ -16,10 +16,10 @@ and \code{ap$transformation.filename}.}
 \value{
 A named list with the following elements:
 \describe{
-\item{\code{fcs.expr.data}}{Numeric matrix, all events x all markers,
-on the display scale, without row names.  Column order matches
-\code{fcs.marker} (scatter, time, lineage, activation).  Events are
-in sample order, then file order.}
+\item{\code{fcs.expr.data}}{Numeric matrix, training events x all
+markers, on the display scale, without row names.  Column order
+matches \code{fcs.marker} (scatter, time, lineage, activation).
+Events are in sample order, then file order.}
 \item{\code{fcs.sample}}{Character vector of unique sample identifiers
 (one per FCS file), in manifest order.}
 \item{\code{fcs.sample.n}}{Integer.  Total number of samples.}
@@ -27,10 +27,14 @@ in sample order, then file order.}
 (relative to \code{ap$data.dir}), in manifest order.}
 \item{\code{fcs.sample.gate.calc}}{Character vector of sample names
 for which \code{gate.calculation == TRUE} in the manifest.}
-\item{\code{fcs.event.n}}{Integer.  Total number of events.}
+\item{\code{fcs.event.n}}{Integer.  Number of events in
+\code{fcs.expr.data}.}
 \item{\code{fcs.event.sample}}{Factor.  Per-event sample membership
 (one entry per row of \code{fcs.expr.data}), levels in manifest
-order.}
+order (every sample).}
+\item{\code{fcs.sample.event.n}}{Integer vector named by sample.
+Events in the FCS file of each training sample; \code{NA} for the
+samples not read.}
 \item{\code{fcs.panel}}{data.frame.  Validated panel table (columns
 \code{dye}, \code{antigen}, \code{type}) with \code{type} as a factor
 and \code{AutoF} rows removed.}
@@ -55,6 +59,11 @@ labels for axis titles (format: \code{"<dye> - <antigen>"} for
 fluorescence channels), named by antigen.}
 \item{\code{fcs.marker.label.table}}{Named character vector.  Antigen
 names as column labels for statistics tables, named by antigen.}
+\item{\code{fcs.compensation}}{Spillover matrix applied to the
+events (\code{\link{read.compensation.csv}}), or \code{NULL}.}
+\item{\code{fcs.time.qc}}{With \code{ap$time.qc}, the time QC
+summary of each training sample (\code{\link{qc.time}}, with a
+\code{sample} column); otherwise \code{NULL}.}
 \item{\code{ap}}{The input \code{ap} list, augmented with
 \code{ap$transform} and \code{ap$transform.inv} (forward and
 inverse transform functions keyed by antigen name) and
@@ -71,13 +80,19 @@ autofluorescence channel if present.
 \item Builds the Gating-ML transforms for every panel channel via
 \code{\link{read.transformation}} (logicle for fluorescence, linear
 for scatter, identity for time).
-\item Reads each FCS file with \code{\link[AutoSpectral]{readFCS}},
-keeping only the panel channels (raw values, no truncation at
-\code{$PnR}), applies compensation if a spillover matrix is supplied,
-then transforms every channel onto the 0 to 1 display scale.
-\item Stacks the per-sample matrices into one matrix, with a factor
-giving each event's sample.
+\item Reads each training sample with \code{\link{read.sample.events}},
+removes disturbances in the flow with \code{\link{qc.time}} when
+\code{ap$time.qc} is on, and keeps at most
+\code{ap$events.per.sample} of its events (all of a smaller sample;
+seed \code{ap$seed}).  The training samples are
+those marked \code{gate.calculation} in the manifest, or every
+sample when none is marked.
+\item Stacks these events into one matrix, with a factor giving each
+event's sample.
 }
+
+Only the training events are held in memory.  \code{\link{run.autogating}}
+reads every sample in full, one at a time, when it gates it.
 
 Compensation follows the FCS \code{$SPILLOVER} convention: the CSV holds the spillover
 matrix (rows = fluorochromes, columns = detectors, diagonal 1), and the
@@ -97,6 +112,6 @@ Read, compensate, and transform FCS data for an experiment
 }
 \seealso{
 \code{\link{get.autogating.param}}, \code{\link{define.gates}},
-\code{\link{run.autogating}}, \code{\link{read.transformation}},
-\code{\link{read.compensation.csv}}
+\code{\link{run.autogating}}, \code{\link{read.sample.events}},
+\code{\link{read.transformation}}, \code{\link{read.compensation.csv}}
 }

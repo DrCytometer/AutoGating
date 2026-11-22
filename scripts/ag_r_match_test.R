@@ -92,13 +92,13 @@ review <- read.events( file.path( hc.dir, "review_events.f32" ), events$review$s
 training <- read.events( file.path( hc.dir, "training_events.f32" ), events$training_shape )
 
 review.sample <- names( hc.samples )[ hc.samples == events$review$sample ]
-review.rows <- which( fcs.setup$fcs.event.sample == review.sample )[ events$review$event_index + 1L ]
+review.file <- read.sample.events( fcs.setup, review.sample )[ events$review$event_index + 1L, , drop = FALSE ]
 fl <- setdiff( colnames( review ), c( fcs.setup$fcs.marker.scatter, "Time" ) )
 sc <- fcs.setup$fcs.marker.scatter
 say( "0. events: %d review events of %s; largest difference from the exported FCS: fluorescence %.2g, scatter %.2g (display units)",
      nrow( review ), review.sample,
-     max( abs( review[ , fl ] - fcs.setup$fcs.expr.data[ review.rows, fl ] ) ),
-     max( abs( review[ , sc ] - fcs.setup$fcs.expr.data[ review.rows, sc ] ) ) )
+     max( abs( review[ , fl ] - review.file[ , fl ] ) ),
+     max( abs( review[ , sc ] - review.file[ , sc ] ) ) )
 
 
 # ---- 1. Conversion on the review events ---------------------------------------------

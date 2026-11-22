@@ -2,8 +2,9 @@
 #
 # Draws the gate figures and statistics figures on simulated data, for a
 # visual check after installing the package:
-#   - an Aurora-range experiment (scatter to 4.2M, logicle fluorescence)
-#     with singlets, cells, a CD3 threshold viewed against SSC, CD4 x CD8
+#   - an Aurora-range experiment (scatter to 4.2M, logicle fluorescence),
+#     written as two FCS files and read with setup.autogating(), with
+#     singlets, cells, a CD3 threshold viewed against SSC, CD4 x CD8
 #     quadrants, a CD69 histogram, a threshold on the y axis, a three-
 #     quadrant population and a time gate;
 #   - training figures from define.gates() and per-sample figures from
@@ -35,27 +36,28 @@ panel <- data.frame(
                    levels = c( "scatter", "time", "lineage", "activation" ) ),
     stringsAsFactors = FALSE )
 
-ap <- get.autogating.param( "aurora", data.dir = ".", panel.filename = "panel.csv",
-                            experiment.filename = "experiment.csv",
+fcs.dir <- file.path( out.dir, "fcs" )
+dir.create( fcs.dir, recursive = TRUE )
+p <- seq_len( nrow( panel ) )
+keys <- c( stats::setNames( as.list( panel$dye ), sprintf( "$P%dN", p ) ),
+           stats::setNames( as.list( rep( "32", length( p ) ) ), sprintf( "$P%dB", p ) ),
+           stats::setNames( as.list( rep( "0,0", length( p ) ) ), sprintf( "$P%dE", p ) ),
+           stats::setNames( as.list( rep( "4194304", length( p ) ) ), sprintf( "$P%dR", p ) ) )
+half <- rep( c( "s1", "s2" ), each = n / 2 )
+for ( s in c( "s1", "s2" ) )
+    AutoSpectral::writeFCS( unname( raw[ half == s, ] ), keys, paste0( s, ".fcs" ), fcs.dir )
+utils::write.csv( panel, file.path( out.dir, "panel.csv" ), row.names = FALSE )
+utils::write.csv( data.frame( filename = c( "s1.fcs", "s2.fcs" ), sample = c( "s1", "s2" ),
+                              gate.calculation = c( TRUE, FALSE ) ),
+                  file.path( out.dir, "experiment.csv" ), row.names = FALSE )
+
+ap <- get.autogating.param( "aurora", data.dir = fcs.dir,
+                            panel.filename = file.path( out.dir, "panel.csv" ),
+                            experiment.filename = file.path( out.dir, "experiment.csv" ),
                             statistics.dir = file.path( out.dir, "statistics" ),
                             figure.dir = file.path( out.dir, "figures" ), figure.samples = TRUE )
-tr <- AutoGating:::read.transformation( NULL, panel, which( panel$type == "scatter" ),
-                                        which( panel$type == "lineage" ), which( panel$type == "activation" ),
-                                        ap, which( panel$type == "time" ) )
-ap$transform <- tr[[ 1 ]]
-ap$transform.inv <- tr[[ 2 ]]
-ap$transform.params <- tr[[ 3 ]]
-data <- raw
-for ( ch in colnames( data ) ) data[ , ch ] <- ap$transform[[ ch ]]( data[ , ch ] )
-fcs.setup <- list(
-    fcs.expr.data = data, fcs.sample = c( "s1", "s2" ), fcs.sample.n = 2L, fcs.sample.gate.calc = "s1",
-    fcs.event.n = n, fcs.event.sample = factor( rep( c( "s1", "s2" ), each = n / 2 ), levels = c( "s1", "s2" ) ),
-    fcs.panel = panel, fcs.marker = colnames( data ), fcs.marker.scatter = c( "FSC-A", "FSC-H", "SSC-A" ),
-    fcs.marker.lineage = c( "CD3", "CD4", "CD8" ), fcs.marker.activation = "CD69",
-    fcs.marker.label.figure = stats::setNames(
-        c( "FSC-A", "FSC-H", "SSC-A", "Time", "BV421 - CD3", "FITC - CD4", "PE - CD8", "APC - CD69" ),
-        colnames( data ) ),
-    ap = ap )
+fcs.setup <- setup.autogating( ap )
+ap <- fcs.setup$ap
 
 populations <- function( type ) AutoGating:::default.populations.for.type( type )
 gates <- list(

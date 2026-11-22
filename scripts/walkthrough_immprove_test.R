@@ -101,7 +101,7 @@ write.agmodel( model, file.path( out.dir, "IMMPROVE_IC.agmodel" ), fcs.setup$fcs
 
 
 # ---- 8. Gate every sample ----------------------------------------------------
-gating <- run.autogating( fcs.setup, model, ap )
+gating <- run.autogating( fcs.setup, model, ap, keep.results = TRUE )
 head( gating$population.table )
 table( gating$status$flag, useNA = "ifany" )
 
@@ -114,9 +114,8 @@ show <- c( "Cells", "Single Cells (Cells)", "FSC-A, viability subset", "CD14+CD1
            "Activated & Atypical & Mature Naive & Memory" )
 gate.names <- vapply( model$gate.definitions, `[[`, character( 1 ), "gate.name" )
 for ( s in fcs.setup$fcs.sample ) {
-    rows <- fcs.setup$fcs.event.sample == s
     write.gate.figures( model$gate.definitions[ gate.names %in% show ], gating$results[[ s ]],
-                        fcs.setup$fcs.expr.data[ rows, ], fcs.setup, ap,
+                        read.sample.events( fcs.setup, s ), fcs.setup, ap,
                         dir = file.path( ap$figure.dir, "samples", s ), title = s )
 }
 
