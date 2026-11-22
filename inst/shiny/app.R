@@ -394,9 +394,10 @@ server <- function( input, output, session ) {
         if ( is.null( rv$fcs.setup ) ) return( "No experiment loaded." )
         fs <- rv$fcs.setup
         trained <- length( rv$model$trained.boundaries )
-        sprintf( paste( "Samples: %d (%d for training)", "Events: %s", "Training events: %s",
+        sprintf( paste( "Samples: %d (%d for training)", "Events in the training files: %s", "Training events: %s",
                         "Channels: %d", "Gates: %d (%d with a boundary)", sep = "\n" ),
-                 fs$fcs.sample.n, length( rv$ts$samples ), format( fs$fcs.event.n, big.mark = "," ),
+                 fs$fcs.sample.n, length( rv$ts$samples ),
+                 format( sum( fs$fcs.sample.event.n, na.rm = TRUE ), big.mark = "," ),
                  format( length( rv$ts$rows ), big.mark = "," ), ncol( fs$fcs.expr.data ),
                  length( defs() ), trained )
     } )
