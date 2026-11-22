@@ -175,12 +175,15 @@ calc.imported <- function( data, gate.def, ctx ) {
 #'
 #' @description
 #' A trapezoid around the main diagonal of the area and height (or width)
-#' channels.  A line is fitted with iterative outlier removal; the spread
-#' about it grows with the signal, so the residuals are taken relative to
-#' the area value and the half-width at area \eqn{x} is \code{width.sd}
-#' robust SDs of those relative residuals times \eqn{x}.  The robust SD
-#' is the median absolute deviation scaled to a normal SD, so a shoulder of
-#' doublets does not widen the band.  The left end is the debris cut on the
+#' channels.  The line is a robust (Huber M-estimator) fit,
+#' \code{\link[MASS]{rlm}} of height on area, after Carlos's
+#' \code{gate.singlet} for the Symphony.  The spread about it grows with
+#' the signal, so the residuals are taken relative to the area value and
+#' the half-width at area \eqn{x} is \code{width.sd} SDs times \eqn{x}.
+#' The SD comes from the residuals above the line only (the singlet side;
+#' doublets lie below it): the median positive relative residual divided by
+#' \eqn{\Phi^{-1}(0.75)}, the half-normal median, so doublets do not widen
+#' the band.  The band is symmetric about the line.  The left end is the debris cut on the
 #' area channel (\code{\link{debris.cut}}) and the right end the point where
 #' the area channel's density falls to \code{edge.density} of its peak (or
 #' just below a saturated pile).  Events below the left end, including
@@ -215,23 +218,11 @@ calc.singlets <- function( data, gate.def, ctx ) {
         return( list() )
     x <- xy[ , 1L ]
     y <- xy[ , 2L ]
-    line.fit <- function( keep ) {
-        cf <- stats::.lm.fit( cbind( 1, x[ keep ] ), y[ keep ] )$coefficients
-        c( slope = cf[ 2 ], intercept = cf[ 1 ] )
-    }
-    robust.sd <- function( r ) stats::mad( r, constant = 1 / stats::qnorm( 0.75 ) )
-    relative <- function( cf, keep ) ( y[ keep ] - ( cf[ 1 ] * x[ keep ] + cf[ 2 ] ) ) / x[ keep ]
-    keep <- rep( TRUE, length( x ) )
-    for ( it in 1:3 ) {
-        cf <- line.fit( keep )
-        rel <- relative( cf, keep )
-        sigma <- robust.sd( rel )
-        if ( sigma == 0 ) break
-        keep[ keep ] <- abs( rel ) < width.sd * sigma
-    }
-    cf <- line.fit( keep )
-    sigma <- robust.sd( relative( cf, keep ) )
-    if ( sigma == 0 ) sigma <- 0.01
+    fit <- MASS::rlm( cbind( 1, x ), y, maxit = 100 )
+    cf <- c( slope = unname( fit$coefficients[ 2 ] ), intercept = unname( fit$coefficients[ 1 ] ) )
+    rel <- ( y - ( cf[ 1 ] * x + cf[ 2 ] ) ) / x
+    sigma <- if ( any( rel > 0 ) ) stats::median( rel[ rel > 0 ] ) / stats::qnorm( 0.75 ) else 0
+    if ( !( sigma > 0 ) ) sigma <- 0.01
     x.right <- kde.extent( trim.events( full.x[ unsat & full.x > max( x.left, 0 ) ], q ), edge )[ 2L ]
     if ( !is.null( x.pile ) ) x.right <- min( x.right, x.pile )
     if ( !( x.right > x.left ) ) {
@@ -443,11 +434,15 @@ calc.cells <- function( data, gate.def, ctx, pop ) {
     if ( nrow( xy ) < 50L )
         return( list() )
     d <- if ( identical( gp[[ "debris.axis" ]], "y" ) ) 2L else 1L
+    sat <- as.numeric( gp[[ "saturation.fraction" ]] %||% 5e-4 )
+    piles <- lapply( 1:2, function( k ) saturation.cut( xy[ , k ], sat ) )
+    on <- rep( TRUE, nrow( xy ) )
+    for ( k in 1:2 ) if ( !is.null( piles[[ k ]] ) ) on <- on & xy[ , k ] < piles[[ k ]]
+    if ( sum( on ) >= 50L ) xy <- xy[ on, , drop = FALSE ]
     cut <- scaled.threshold( ctx, debris.cut( xy[ , d ], gp ), gp, "", chans[ d ] )
     debris <- identical( gp[[ "cell.side" ]], "debris" )
     kept <- if ( debris ) xy[ xy[ , d ] < cut, , drop = FALSE ] else xy[ xy[ , d ] >= cut, , drop = FALSE ]
     if ( nrow( kept ) < 50L ) kept <- xy
-    sat <- as.numeric( gp[[ "saturation.fraction" ]] %||% 5e-4 )
     bounds <- matrix( NA_real_, 2L, 2L )
     for ( k in 1:2 ) {
         edge <- as.numeric( gp[[ paste0( "edge.density.", c( "x", "y" )[ k ] ) ]] %||%
@@ -456,8 +451,7 @@ calc.cells <- function( data, gate.def, ctx, pop ) {
         if ( k == d ) {
             if ( debris ) lh[ 2 ] <- cut else lh[ 1 ] <- cut
         }
-        pile <- saturation.cut( xy[ , k ], sat )
-        if ( !is.null( pile ) ) lh[ 2 ] <- min( lh[ 2 ], pile )
+        if ( !is.null( piles[[ k ]] ) ) lh[ 2 ] <- min( lh[ 2 ], piles[[ k ]] )
         bounds[ k, ] <- lh
     }
     stats::setNames( list( list(
@@ -472,8 +466,8 @@ calc.cells <- function( data, gate.def, ctx, pop ) {
 #'
 #' @description
 #' Forward-scatter value separating debris and dead cells from the cells,
-#' before any threshold factor.  A saturated pile is left out and the rest
-#' quantile-trimmed; the density used below leaves out the top 1\% of the
+#' before any threshold factor.  Off-scale events and a saturated pile are
+#' left out (\code{\link{saturation.cut}}) and the rest quantile-trimmed; the density used below leaves out the top 1\% of the
 #' values (off-scale events would otherwise stretch its grid).  Then, in
 #' order:
 #' \enumerate{
@@ -551,26 +545,34 @@ kde.extent <- function( x, rel.density = ag.defaults$edge.density ) {
 }
 
 
-#' Cut below a saturated pile
+#' Cut below a saturated pile or the top of scale
 #'
 #' @title Saturation Cut
+#'
+#' @description
+#' Events above the top of scale (\code{ag.defaults$scale.top}, 1 on the
+#' display scale: the instrument's top of range T) are off scale; a pile of
+#' events within 0.1\% of the top of scale of the maximum on-scale value is
+#' saturated.  Both are left
+#' out of scatter gate calculations.
 #'
 #' @param values Numeric vector.
 #' @param min.fraction Fraction of events at the maximum that counts as a
 #'   pile.
 #'
-#' @return Value just below the pile, or \code{NULL} when there is none.
+#' @return Value just below the pile, the top of scale when there are
+#'   off-scale events and no pile, or \code{NULL} when there is neither.
 #'
 #' @keywords internal
 saturation.cut <- function( values, min.fraction = 5e-4 ) {
     values <- as.numeric( values )
-    if ( length( values ) == 0L ) return( NULL )
-    v.max <- max( values )
-    span <- v.max - min( values )
-    if ( span == 0 ) span <- 1
-    edge <- v.max - 1e-3 * span
-    if ( mean( values >= edge ) <= min.fraction ) return( NULL )
-    edge - 1e-3 * span
+    top <- ag.defaults$scale.top
+    off <- if ( any( values > top ) ) top else NULL
+    values <- values[ values <= top ]
+    if ( length( values ) == 0L ) return( off )
+    edge <- max( values ) - 1e-3 * top
+    if ( mean( values >= edge ) <= min.fraction ) return( off )
+    edge - 1e-3 * top
 }
 
 
