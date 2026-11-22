@@ -23,7 +23,9 @@
 #'
 #' @return List with \code{rows} (row indices of
 #'   \code{fcs.setup$fcs.expr.data}) and \code{per.sample} (per sample:
-#'   \code{n_events_used}, \code{n_events_file}, \code{n_events_kept}).
+#'   \code{n_events_used}, \code{n_events_file}, the events in the FCS
+#'   file when \code{fcs.setup$fcs.sample.event.n} records them, and
+#'   \code{n_events_kept}, those left after time QC).
 #'
 #' @keywords internal
 training.events <- function( fcs.setup, samples, events.per.sample, seed ) {
@@ -36,9 +38,14 @@ training.events <- function( fcs.setup, samples, events.per.sample, seed ) {
             n <- length( r )
             if ( events.per.sample > 0L && n > events.per.sample )
                 r <- sort( r[ sample.int( n, events.per.sample ) ] )
+            total <- fcs.setup$fcs.sample.event.n[ s ]
+            total <- if ( length( total ) && !is.na( total ) ) as.integer( total ) else n
+            qc <- fcs.setup$fcs.time.qc
+            kept <- if ( !is.null( qc ) && s %in% qc$sample )
+                total - as.integer( qc$n.removed[ match( s, qc$sample ) ] ) else total
             rows[[ s ]] <- r
-            per.sample[[ s ]] <- list( n_events_used = length( r ), n_events_file = n,
-                                       n_events_kept = n )
+            per.sample[[ s ]] <- list( n_events_used = length( r ), n_events_file = total,
+                                       n_events_kept = kept )
         }
         list( rows = rows, per.sample = per.sample )
     }

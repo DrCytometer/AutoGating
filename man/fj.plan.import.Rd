@@ -4,23 +4,28 @@
 \alias{fj.plan.import}
 \title{Plan FlowJo Import}
 \usage{
-fj.plan.import(source, mapping)
+fj.plan.import(source, mapping, time = character(0))
 }
 \arguments{
 \item{source}{Gating source.}
 
 \item{mapping}{Named character vector FlowJo parameter -> channel
 (\code{NA}: none).}
+
+\item{time}{Time channels of the experiment.}
 }
 \value{
-List with \code{keep} (population keys) and \code{dropped}
-(named character vector key -> reason).
+List with \code{keep} (population keys), \code{dropped} and
+\code{skipped} (named character vectors key -> reason).
 }
 \description{
 A population is dropped when its gate type is not supported (Boolean
 gates, gates selecting the outside of a shape, incomplete shapes) or a
 parameter it uses maps to no channel; every population below it is
-dropped with it.
+dropped with it.  A gate on time (a parameter mapped to a time channel,
+or an unmapped parameter named "Time") is skipped instead: AutoGating
+does not gate on time, so the populations below it are imported and
+start from its parent.
 }
 \details{
 Populations a FlowJo source can import

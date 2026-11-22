@@ -18,7 +18,9 @@ training.events(fcs.setup, samples, events.per.sample, seed)
 \value{
 List with \code{rows} (row indices of
 \code{fcs.setup$fcs.expr.data}) and \code{per.sample} (per sample:
-\code{n_events_used}, \code{n_events_file}, \code{n_events_kept}).
+\code{n_events_used}, \code{n_events_file}, the events in the FCS
+file when \code{fcs.setup$fcs.sample.event.n} records them, and
+\code{n_events_kept}, those left after time QC).
 }
 \description{
 Draws at most \code{events.per.sample} events from each training sample

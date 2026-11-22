@@ -28,7 +28,8 @@
 #     convert.imported.gates);
 #   - the side of a fluorescence parameter comes from the drawn
 #     coordinates: entirely above the channel's raw zero is the positive
-#     side, reaching zero or below the negative side.
+#     side, reaching zero or below the negative side;
+#   - a gate on time is skipped and the gates below it attach to its parent.
 #
 # Coordinates: FlowJo stores raw units and draws polygon and ellipse edges
 # straight on its own display scale.  Rectangle bounds convert exactly;
@@ -722,7 +723,7 @@ fj.singlets.first <- function( gate.defs, forward.area = NULL ) {
 #' @keywords internal
 fj.build.gate.definitions <- function( source, mapping, exp, merge.siblings = TRUE,
                                        existing.names = character( 0 ), workspace.name = "" ) {
-    plan <- fj.plan.import( source, mapping )
+    plan <- fj.plan.import( source, mapping, exp$time )
     keep <- plan$keep
     gate.defs <- list()
     notes <- list()
@@ -748,8 +749,13 @@ fj.build.gate.definitions <- function( source, mapping, exp, merge.siblings = TR
     }
     label.of <- function( ch ) ch
 
+    past.skipped <- function( pops )
+        unlist( lapply( pops, function( k )
+            if ( k$key %in% names( plan$skipped ) ) past.skipped( k$children ) else list( k ) ),
+            recursive = FALSE )
+
     emit <- function( parent, children ) {
-        kids <- Filter( function( k ) k$key %in% keep, children )
+        kids <- Filter( function( k ) k$key %in% keep, past.skipped( children ) )
         if ( length( kids ) == 0L )
             return( invisible( NULL ) )
         pg <- if ( is.null( parent ) ) list( NULL, "root" ) else as.list( pop.map[[ parent$key ]] )
@@ -791,6 +797,9 @@ fj.build.gate.definitions <- function( source, mapping, exp, merge.siblings = TR
         for ( k in kids ) emit( k, k$children )
     }
     emit( NULL, source$roots )
+    if ( length( gate.defs ) == 0L )
+        return( list( gate.definitions = list(), plan = plan, notes = list(),
+                      populations = character( 0 ) ) )
 
     renamed <- fj.final.names( bases, parent.paths, existing.names )
     for ( i in seq_along( gate.defs ) ) {

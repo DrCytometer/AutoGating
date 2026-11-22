@@ -31,7 +31,8 @@ antigen overriding the proposed match (\code{NA} drops a parameter).}
 }
 \value{
 List with gate.definitions, mapping (\code{data.frame} of the
-proposed and final matches), dropped (messages), notes (gate ->
+proposed and final matches), dropped (messages about dropped
+populations and skipped gates), notes (gate ->
 character) and populations (FlowJo population -> "gate/pop").
 }
 \description{
@@ -40,8 +41,10 @@ use to the panel (\code{align.flowjo.parameters}) and converts the gates
 into gate definitions whose shapes as drawn are applied as they are
 (algorithm "imported"), in the transforms of the data.  Convert them to
 trainable gates with \code{\link{convert.imported.gates}}, then train
-with \code{\link{define.gates}}.  Choices and dropped populations are
-reported with \code{message()}.
+with \code{\link{define.gates}}.  Gates on time are skipped (the gates
+below them start from their parent).  Choices, dropped populations and
+skipped gates are reported with \code{message()}; the import stops when
+no gate is left.
 }
 \details{
 Import the gates of a FlowJo workspace

@@ -44,3 +44,45 @@ test_that( "a FlowJo workspace imports as gates with their shapes as drawn", {
     expect_true( all( vapply( conv$gate.definitions, function( x ) x$algorithm != "imported", logical( 1 ) ) ) )
     expect_equal( nrow( conv$proposals ), 2L )
 } )
+
+time.workspace.xml <- sub( '</Subpopulations></Population>\n</Subpopulations></SampleNode>',
+    '</Subpopulations></Population>\n</Subpopulations></Population></Subpopulations></SampleNode>',
+    sub( '<Subpopulations>\n<Population name="Cells"', paste0( '<Subpopulations>\n',
+        '<Population name="Time Gate" count="950"><Gate gating:id="g0"><gating:RectangleGate eventsInside="1">\n',
+        '<gating:dimension gating:min="0" gating:max="90000"><data-type:fcs-dimension data-type:name="Time"/></gating:dimension>\n',
+        '<gating:dimension gating:min="0" gating:max="262144"><data-type:fcs-dimension data-type:name="SSC-A"/></gating:dimension>\n',
+        '</gating:RectangleGate></Gate><Subpopulations>\n<Population name="Cells"' ),
+        sub( '<Keyword name="$P3N"', '<Keyword name="$P4N" value="Time"/><Keyword name="$P3N"', workspace.xml, fixed = TRUE ),
+        fixed = TRUE ), fixed = TRUE )
+
+test_that( "a gate on time is skipped and the gates below it start from its parent", {
+    path <- tempfile( fileext = ".wsp" )
+    writeLines( time.workspace.xml, path )
+    ws <- read.flowjo.workspace( path )
+    src <- fj.default.source( ws )
+    lin <- list( id = 0L, scale.t = 262144, linear.a = 0 )
+    for ( with.time in c( TRUE, FALSE ) ) {
+        panel <- data.frame( dye = c( "FSC-A", "SSC-A", "Time", "BV421-A" ),
+                             antigen = c( "FSC-A", "SSC-A", "Time", "CD3" ),
+                             type = c( "scatter", "scatter", "time", "lineage" ) )
+        if ( !with.time ) panel <- panel[ panel$type != "time", ]
+        exp <- fj.experiment( panel, list( `FSC-A` = lin, `SSC-A` = lin, CD3 = lin ) )
+        al <- align.flowjo.parameters( fj.gated.parameters( src ), src$labels, exp, ws$affixes )
+        res <- fj.build.gate.definitions( src, stats::setNames( al$channel, al$parameter ), exp )
+        g <- gates.by.name( res$gate.definitions )
+        expect_named( g, c( "Cells", "T\u2215cells" ) )
+        expect_null( g$Cells$parent.gate )
+        expect_equal( names( res$plan$skipped ), "Time Gate" )
+        expect_length( res$plan$dropped, 0L )
+        expect_match( fj.plan.messages( res$plan ), "^Skipped 'Time Gate'" )
+    }
+} )
+
+test_that( "an import that leaves no gate stops with the reasons", {
+    path <- tempfile( fileext = ".wsp" )
+    writeLines( workspace.xml, path )
+    panel <- data.frame( dye = "BV421-A", antigen = "CD3", type = "lineage" )
+    fcs.setup <- list( fcs.panel = panel, ap = list( transform.params = list( CD3 = list( id = 0L, scale.t = 262144, linear.a = 0 ) ) ) )
+    expect_error( suppressMessages( import.flowjo.workspace( path, fcs.setup, list() ) ),
+                  "No gates could be imported.*Dropped 'Cells'" )
+} )
