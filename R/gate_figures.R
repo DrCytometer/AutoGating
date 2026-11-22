@@ -291,7 +291,7 @@ gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL ) {
             poly <- e$boundary
             if ( histogram || !is.matrix( poly ) || nrow( poly ) < 2L ) next
             if ( any( poly[ 1, ] != poly[ nrow( poly ), ] ) ) poly <- rbind( poly, poly[ 1, ] )
-            paths <- rbind( paths, data.frame( x = clamp( poly[ , 1 ], lim.x ), y = clamp( poly[ , 2 ], lim.y ),
+            paths <- rbind( paths, data.frame( x = poly[ , 1 ], y = poly[ , 2 ],
                                                group = p, stringsAsFactors = FALSE ) )
             outline.label( p, poly )
         }
@@ -366,7 +366,7 @@ gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL ) {
 #' @importFrom ggplot2 ggplot aes geom_histogram geom_vline geom_hline geom_path
 #' @importFrom ggplot2 geom_label scale_x_continuous scale_y_continuous
 #' @importFrom ggplot2 scale_colour_gradientn labs theme_bw theme element_blank
-#' @importFrom ggplot2 element_text guides guide_axis expansion
+#' @importFrom ggplot2 element_text guides guide_axis expansion coord_cartesian
 #' @importFrom scattermore geom_scattermore
 #'
 #' @export
@@ -383,7 +383,7 @@ gate.figure <- function( gate.def, result, data, axes, ap, title = NULL, seed = 
     ax <- axes[[ chans[ 1 ] ]]
     ay <- if ( histogram ) NULL else axes[[ chans[ 2 ] ]]
 
-    n.max <- as.integer( ap$figure.max.events %||% 100000L )
+    n.max <- as.integer( ap$figure.max.events %||% 500000L )
     if ( length( rows ) > n.max )
         rows <- sort( rows[ seeded.call( seed, function() sample.int( length( rows ), n.max ) ) ] )
     squish <- function( v, lim ) {
@@ -393,10 +393,10 @@ gate.figure <- function( gate.def, result, data, axes, ap, title = NULL, seed = 
     x <- squish( data[ rows, chans[ 1 ] ], ax$limits )
     ann <- gate.annotations( gate.def, boundary, chans, ax$limits, ay$limits )
 
-    scale.for <- function( a, axis ) {
+    scale.for <- function( a, axis, limits = a$limits ) {
         f <- if ( axis == "x" ) scale_x_continuous else scale_y_continuous
         f( name = a$title, breaks = a$breaks, labels = a$labels, minor_breaks = a$minor,
-           limits = a$limits, expand = expansion( mult = 0.01 ) )
+           limits = limits, expand = expansion( mult = 0.01 ) )
     }
 
     if ( histogram ) {
@@ -404,7 +404,8 @@ gate.figure <- function( gate.def, result, data, axes, ap, title = NULL, seed = 
             geom_histogram( bins = 128L, boundary = ax$limits[ 1 ], fill = "grey55", colour = NA,
                             na.rm = TRUE ) +
             scale.for( ax, "x" ) +
-            scale_y_continuous( name = "Events", expand = expansion( mult = c( 0, 0.12 ) ) )
+            scale_y_continuous( name = "Events", expand = expansion( mult = c( 0, 0.12 ) ),
+                                limits = if ( length( x ) ) NULL else c( 0, 1 ) )
     } else {
         y <- squish( data[ rows, chans[ 2 ] ], ay$limits )
         z <- event.density( x, y, ax$limits, ay$limits, n = as.integer( ap$density.grid.n %||% 128L ),
@@ -413,11 +414,15 @@ gate.figure <- function( gate.def, result, data, axes, ap, title = NULL, seed = 
         raster <- as.integer( round( 0.7 * min( ap$figure.width %||% 6, ap$figure.height %||% 6 ) *
                                      ( ap$figure.resolution %||% 150 ) ) )
         o <- order( z )
+        # Sparse populations: points grow up to 3 times figure.point.size,
+        # as sqrt( 20000 / events drawn ), so a few hundred events stay visible.
+        point.size <- ( ap$figure.point.size %||% 1 ) * min( 3, max( 1, sqrt( 20000 / max( length( x ), 1L ) ) ) )
         fig <- ggplot( data.frame( x = x[ o ], y = y[ o ], z = z[ o ] ), aes( x = x, y = y, colour = z ) ) +
-            geom_scattermore( pointsize = ap$figure.point.size %||% 1, pixels = rep( raster, 2L ) ) +
+            geom_scattermore( pointsize = point.size, pixels = rep( raster, 2L ) ) +
             scale_colour_gradientn( colours = c( "#0000FF", "#00FFFF", "#00FF00", "#FFFF00", "#FF0000" ),
                                     limits = c( 0, 1 ), guide = "none" ) +
-            scale.for( ax, "x" ) + scale.for( ay, "y" )
+            scale.for( ax, "x", NULL ) + scale.for( ay, "y", NULL ) +
+            coord_cartesian( xlim = ax$limits, ylim = ay$limits, expand = TRUE )
     }
 
     v <- ann$lines[ ann$lines$axis == "x", , drop = FALSE ]
@@ -467,7 +472,8 @@ gate.figure <- function( gate.def, result, data, axes, ap, title = NULL, seed = 
 #'
 #' @description
 #' One PNG per applied gate (\code{\link{gate.figure}}), named by gate
-#' number and gate name, written with \pkg{ragg}.
+#' number and gate name, written with \pkg{ragg}; gates with \code{figure = FALSE}
+#' are skipped.
 #'
 #' @param gate.defs List of gate definitions.
 #' @param result Gating result (\code{\link{run.gating}}).
@@ -492,6 +498,7 @@ write.gate.figures <- function( gate.defs, result, data, fcs.setup, ap, dir, tit
     ordered <- ordered.gate.defs( gate.defs )
     for ( i in seq_along( ordered ) ) {
         g <- ordered[[ i ]]
+        if ( isFALSE( g$figure ) ) next
         fig <- gate.figure( effective.gate.def( g, by.name ), result, data, axes, ap,
                             title = title, seed = seed )
         if ( is.null( fig ) ) next
