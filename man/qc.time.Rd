@@ -23,7 +23,8 @@ flow-rate check.}
 
 \item{param}{Settings: \code{max.bins}, \code{min.events.per.bin},
 \code{min.bins} (fewer bins: no events removed), \code{signal}
-("quantiles" or "median"), \code{mad},
+("quantiles" or "median"), \code{mad}, \code{min.shift},
+\code{rate.window},
 \code{consecutive.bins} and \code{flag.removed} (fraction removed above
 which the sample is flagged); default \code{ap$time.qc.param} of
 \code{\link{get.autogating.param}}.}
@@ -40,7 +41,9 @@ n.bins, events.per.bin, time.monotonic (Time never decreases;
 \code{NA} without a Time channel), flag ("time.qc" when more than \code{flag.removed} is
 removed, else \code{NA}) and message.}
 \item{\code{bins}}{\code{data.frame}, one row per bin: first.event,
-last.event, signal, rate, consecutive and removed.}
+last.event, shift (largest difference of a signal statistic from
+its median over all bins) and shift.channel (its channel), signal,
+rate, consecutive and removed.}
 }
 }
 \description{

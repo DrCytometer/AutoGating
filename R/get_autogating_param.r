@@ -223,6 +223,8 @@ get.autogating.param.minimal <- function() {
             min.bins           = 20L,   # fewer bins: no events removed
             signal             = "quantiles",  # bin statistic: "quantiles" or "median"
             mad                = 6,     # outlier distance in MADs
+            min.shift          = 0,     # and at least this far from the median of all bins (signal)
+            rate.window        = 51L,   # bins in the running median of the flow rate
             consecutive.bins   = 5L,    # shorter unflagged runs between flagged bins are removed
             flag.removed       = 0.2    # flag the sample above this fraction removed
         ),

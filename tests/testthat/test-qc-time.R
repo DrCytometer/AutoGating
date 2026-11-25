@@ -40,3 +40,20 @@ test_that( "a channel split evenly between two populations is flagged by bin med
     expect_lt( qc.time( d, "SSC-A", NULL, qc.param )$summary$fraction.removed, 0.01 )
     expect_gt( qc.time( d, "SSC-A", NULL, modifyList( qc.param, list( signal = "median" ) ) )$summary$fraction.removed, 0.5 )
 } )
+
+test_that( "a lasting change in flow rate is kept, a brief one removed", {
+    d <- qc.events( 300000, 5, slow = 1:60000 )
+    d[ , "SSC-A" ] <- qc.events( 300000, 5 )[ , "SSC-A" ]
+    q <- qc.time( d, qc.channels, "Time", qc.param )
+    expect_lt( q$summary$fraction.removed, 0.01 )
+} )
+
+test_that( "min.shift keeps a small lasting shift that the MAD alone removes", {
+    d <- qc.events( 300000, 6 )
+    late <- 240001:300000
+    d[ late, "CD3" ] <- d[ late, "CD3" ] + 0.03
+    expect_gt( qc.time( d, qc.channels, NULL, qc.param )$summary$fraction.removed, 0.19 )
+    q <- qc.time( d, qc.channels, NULL, modifyList( qc.param, list( min.shift = 0.25 ) ) )
+    expect_equal( q$summary$fraction.removed, 0 )
+    expect_true( all( c( "shift", "shift.channel" ) %in% names( q$bins ) ) )
+} )
