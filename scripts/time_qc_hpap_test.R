@@ -5,7 +5,9 @@
 # the flow rate along the acquisition, with the bin medians and the bins
 # removed shaded, plus a table of what was removed and why.  Each file is
 # checked with both signal statistics ("quantiles" and "median"; see the
-# header of qc_time.R), one figure each.
+# header of qc_time.R), one figure each.  time_qc_bins.csv holds every
+# bin of every file: its largest signal shift (and the channel), and which
+# checks flagged it, for choosing time.qc.param$min.shift.
 #
 # hpap.dir is the Clustering_comparison folder (paths in hpap_experiment.csv
 # are relative to it); bench.dir holds hpap_panel.csv and
@@ -56,6 +58,7 @@ channels <- c( fcs.setup$fcs.marker.scatter, fcs.setup$fcs.marker.lineage, fcs.s
 # ---- Time QC and a figure per file -----------------------------------------------
 
 summaries <- list()
+bin.tables <- list()
 for ( s in fcs.setup$fcs.sample ) for ( statistic in c( "quantiles", "median" ) ) {
     if ( statistic == "quantiles" ) d <- read.sample.events( fcs.setup, s )
     param <- ap$time.qc.param
@@ -65,6 +68,8 @@ for ( s in fcs.setup$fcs.sample ) for ( statistic in c( "quantiles", "median" ) 
                                                    stringsAsFactors = FALSE )
     b <- q$bins
     if ( nrow( b ) == 0L ) next
+    bin.tables[[ paste( s, statistic ) ]] <- cbind( sample = s, signal.statistic = statistic,
+                                                    bin = seq_len( nrow( b ) ), b, stringsAsFactors = FALSE )
 
     bin <- rep( seq_len( nrow( b ) ), b$last.event - b$first.event + 1L )
     mid <- ( b$first.event + b$last.event ) / 2
@@ -108,6 +113,7 @@ for ( s in fcs.setup$fcs.sample ) for ( statistic in c( "quantiles", "median" ) 
 summary.tbl <- do.call( rbind, summaries )
 rownames( summary.tbl ) <- NULL
 utils::write.csv( summary.tbl, file.path( out.dir, "time_qc_hpap.csv" ), row.names = FALSE )
+utils::write.csv( do.call( rbind, bin.tables ), file.path( out.dir, "time_qc_bins.csv" ), row.names = FALSE )
 print( summary.tbl[ , c( "sample", "signal", "n.events", "fraction.removed", "fraction.signal", "fraction.rate",
                          "fraction.consecutive", "n.bins", "time.monotonic", "message" ) ], digits = 3 )
 cat( "Figures in", out.dir, "\n" )

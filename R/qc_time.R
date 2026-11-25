@@ -16,13 +16,21 @@
 #                     channel's quartiles over the whole sample (default);
 #        "median"     the bin median.
 #      A bin is flagged when, on any channel, a statistic lies more than
-#      `mad` MADs from the median of that statistic over all bins.  The bin
+#      `mad` MADs from the median of that statistic over all bins and also
+#      differs from it by more than `min.shift` (display units for the
+#      median, a fraction of events for the quartiles).  The MAD shrinks
+#      with the events per bin, so without the floor a large file loses
+#      shifts too small to matter that a small file keeps.  The bin
 #      median jumps between modes when a channel is split about evenly
 #      between two populations (debris and cells on SSC, CD45- and CD45+),
 #      so it flags stable bins there; the quartile fractions change smoothly
 #      with the mixture and do not.
 #   3. Flow rate, when the sample has a Time channel: the log of each bin's
-#      events per unit time, flagged in the same way.  A bin in which Time
+#      events per unit time, against its running median over
+#      `rate.window` bins, flagged when the difference lies more than `mad`
+#      MADs out.  A brief change (clog, bubble, surge) is flagged; a lasting
+#      one, such as the flow rate set differently part way through the
+#      acquisition, becomes the running median and is not.  A bin in which Time
 #      restarts (its duration is not positive, e.g. acquisitions joined in
 #      one file) is not checked for rate; small decreases between
 #      neighbouring events (time stamps slightly out of order) do not
@@ -56,7 +64,8 @@
 #'   flow-rate check.
 #' @param param Settings: \code{max.bins}, \code{min.events.per.bin},
 #'   \code{min.bins} (fewer bins: no events removed), \code{signal}
-#'   ("quantiles" or "median"), \code{mad},
+#'   ("quantiles" or "median"), \code{mad}, \code{min.shift},
+#'   \code{rate.window},
 #'   \code{consecutive.bins} and \code{flag.removed} (fraction removed above
 #'   which the sample is flagged); default \code{ap$time.qc.param} of
 #'   \code{\link{get.autogating.param}}.
@@ -72,7 +81,9 @@
 #'       \code{NA} without a Time channel), flag ("time.qc" when more than \code{flag.removed} is
 #'       removed, else \code{NA}) and message.}
 #'     \item{\code{bins}}{\code{data.frame}, one row per bin: first.event,
-#'       last.event, signal, rate, consecutive and removed.}
+#'       last.event, shift (largest difference of a signal statistic from
+#'       its median over all bins) and shift.channel (its channel), signal,
+#'       rate, consecutive and removed.}
 #'   }
 #'
 #' @export
@@ -94,11 +105,21 @@ qc.time <- function( data, channels, time.channel = NULL,
     first <- ( seq_len( n.bins ) - 1L ) * per.bin + 1L
     last <- c( first[ -1L ] - 1L, n )
 
-    outlying <- function( v ) {
+    outlying <- function( v, floor = 0 ) {
         ok <- is.finite( v )
         s <- stats::mad( v[ ok ] )
         if ( !is.finite( s ) || s == 0 ) return( rep( FALSE, length( v ) ) )
-        !ok | abs( v - stats::median( v[ ok ] ) ) > param$mad * s
+        !ok | abs( v - stats::median( v[ ok ] ) ) > max( param$mad * s, floor )
+    }
+    min.shift <- param$min.shift %||% 0
+    shift <- numeric( n.bins )
+    shift.channel <- rep( NA_character_, n.bins )
+    check.signal <- function( v, ch ) {
+        d <- abs( v - stats::median( v ) )
+        larger <- d > shift
+        shift[ larger ] <<- d[ larger ]
+        shift.channel[ larger ] <<- ch
+        outlying( v, min.shift )
     }
 
     whole <- seq_len( ( n.bins - 1L ) * per.bin )
@@ -109,10 +130,10 @@ qc.time <- function( data, channels, time.channel = NULL,
         if ( identical( param$signal, "median" ) ) {
             m <- c( apply( matrix( v[ whole ], nrow = per.bin ), 2L, stats::median ),
                     stats::median( v[ first[ n.bins ]:n ] ) )
-            signal <- signal | outlying( m )
+            signal <- signal | check.signal( m, ch )
         } else {
             for ( cut in unique( stats::quantile( v, c( 0.25, 0.5, 0.75 ), names = FALSE ) ) )
-                signal <- signal | outlying( as.numeric( rowsum( as.numeric( v > cut ), bin ) ) / bin.n )
+                signal <- signal | check.signal( as.numeric( rowsum( as.numeric( v > cut ), bin ) ) / bin.n, ch )
         }
     }
 
@@ -125,7 +146,12 @@ qc.time <- function( data, channels, time.channel = NULL,
         restart <- !is.finite( duration ) | duration <= 0
         log.rate <- rep( NA_real_, n.bins )
         log.rate[ !restart ] <- log( events[ !restart ] / duration[ !restart ] )
-        rate <- outlying( log.rate ) & !restart
+        if ( any( !restart ) ) {
+            filled <- stats::approx( which( !restart ), log.rate[ !restart ], seq_len( n.bins ), rule = 2 )$y
+            window <- min( as.integer( param$rate.window %||% 51L ), n.bins )
+            window <- window - ( window %% 2L == 0L )
+            rate <- outlying( filled - stats::runmed( filled, window, endrule = "median" ) ) & !restart
+        }
         if ( any( restart ) )
             summary$message <- sprintf( "Time restarts in %d bin(s); their flow rate is not checked.",
                                         sum( restart ) )
@@ -148,6 +174,7 @@ qc.time <- function( data, channels, time.channel = NULL,
     if ( summary$fraction.removed > param$flag.removed )
         summary$flag <- "time.qc"
     list( keep = keep, summary = summary,
-          bins = data.frame( first.event = first, last.event = last, signal = signal, rate = rate,
+          bins = data.frame( first.event = first, last.event = last, shift = shift,
+                             shift.channel = shift.channel, signal = signal, rate = rate,
                              consecutive = consecutive, removed = removed ) )
 }
