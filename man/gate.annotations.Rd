@@ -22,8 +22,8 @@ List with \code{lines} (\code{data.frame} axis, at),
 (\code{data.frame} x, y, text, hjust, vjust).
 }
 \description{
-Thresholds become lines across the plot; polygons and drawn shapes
-become outlines.  Each population label shows its share of the parent:
+Thresholds become lines across the plot (a sloped threshold a path
+along its curve); polygons and drawn shapes become outlines.  Each population label shows its share of the parent:
 threshold populations are labelled in the outer corner of their region
 (for three quadrants, the corner opposite the missing one), polygon
 populations above their outline (below it when the outline reaches the

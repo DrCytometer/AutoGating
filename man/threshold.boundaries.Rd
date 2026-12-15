@@ -10,7 +10,8 @@ threshold.boundaries(
   ty,
   x.values = NULL,
   y.values = NULL,
-  ctx = gate.context()
+  ctx = gate.context(),
+  curves = list()
 )
 }
 \arguments{
@@ -18,12 +19,18 @@ threshold.boundaries(
 
 \item{tx, ty}{Thresholds (\code{ty} \code{NA} for 1dsep).}
 
-\item{x.values, y.values}{Events on each axis (for the drawing limits).}
+\item{x.values, y.values}{Events on each axis (for the drawing limits); a
+sloped 1dsep threshold is drawn against its view channel
+(\code{y.values}).}
 
 \item{ctx}{Calculation context.}
+
+\item{curves}{Named list axis -> knots of the axes whose thresholds are
+sloped; their entries keep the knots as \code{curve.x} /
+\code{curve.y} and their outlines follow them.}
 }
 \value{
-Named list of boundary entries; rectangles are drawn to the
+Named list of boundary entries; outlines are drawn to the
 display limits, thresholds are open-ended.
 }
 \description{

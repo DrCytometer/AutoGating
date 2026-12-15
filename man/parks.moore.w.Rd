@@ -7,8 +7,8 @@
 parks.moore.w(x, top, decades, headroom = ag.defaults$auto.w.headroom)
 }
 \arguments{
-\item{x}{Numeric vector of raw (compensated) values, pooled over the
-samples.}
+\item{x}{List of numeric vectors of raw (compensated) values, one per
+sample; a numeric vector is one sample.}
 
 \item{top}{Top of scale \eqn{T} in raw units.}
 
@@ -17,15 +17,16 @@ samples.}
 \item{headroom}{\eqn{k} (default \code{ag.defaults$auto.w.headroom}, 2).}
 }
 \value{
-Numeric W.
+Numeric W, or \code{NULL} when the channel has no negative
+population to set W from.
 }
 \description{
 Logicle width basis for one channel after Parks, Roederer & Moore,
 Cytometry A 2006 (Eq. 6): \eqn{W = (M - \log_{10}(T / (k |r|))) / 2},
-with \eqn{r} the 5th percentile of the negative raw values, \eqn{k} the
-headroom, \eqn{T} the top of scale and \eqn{M} the channel's logicle M;
-0.5 without negative values.  Clamped to \eqn{[0, M/2]}.  The same rule
-as Honeychrome's auto-transform (\code{parks_moore_w}).
+with \eqn{r} from \code{\link{negative.reference}} (one vector of
+events per sample), \eqn{k} the headroom, \eqn{T} the top of scale and
+\eqn{M} the channel's logicle M.  Clamped to \eqn{[0, M/2]}.  The same
+rule as Honeychrome's auto-transform (\code{parks_moore_w}).
 }
 \details{
 Logicle width from the negative events

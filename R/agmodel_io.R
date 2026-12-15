@@ -9,8 +9,9 @@
 #   metadata            as stored (JSON key names)
 #   gate.definitions    list of gate definitions (see gate_model.R)
 #   trained.boundaries  gate -> population -> boundary entry (see
-#                       gate_calculation.R); polygons are n x 2 matrices and
-#                       missing thresholds NA
+#                       gate_calculation.R); polygons and the knots of
+#                       sloped thresholds are n x 2 matrices and missing
+#                       thresholds NA
 #   channel.map         channel -> antigen
 #   transforms          channel -> transform parameters (see transform.R);
 #                       the transforms the boundaries are in
@@ -92,6 +93,8 @@ entry.from.json <- function( e ) {
         e[ key ] <- list( if ( is.null( e[[ key ]] ) ) NA_real_ else as.numeric( e[[ key ]] ) )
     if ( is.list( e[[ "range" ]] ) )
         e[[ "range" ]] <- as.numeric( unlist( e[[ "range" ]] ) )
+    for ( key in intersect( c( "curve.x", "curve.y" ), names( e ) ) )
+        e[ key ] <- list( entry.curve( e, sub( "curve.", "", key, fixed = TRUE ) ) )
     if ( is.list( e[[ "shape.channels" ]] ) )
         e[[ "shape.channels" ]] <- as.character( unlist( e[[ "shape.channels" ]] ) )
     e
@@ -104,8 +107,9 @@ entry.from.json <- function( e ) {
 #' @return Entry with file keys, ready for \code{jsonlite::toJSON}.
 #' @keywords internal
 entry.to.json <- function( e ) {
-    if ( is.matrix( e[[ "boundary" ]] ) )
-        e[[ "boundary" ]] <- unname( e[[ "boundary" ]] )
+    for ( key in c( "boundary", "curve.x", "curve.y" ) )
+        if ( is.matrix( e[[ key ]] ) )
+            e[[ key ]] <- unname( e[[ key ]] )
     if ( !is.null( e[[ "range" ]] ) )
         e[[ "range" ]] <- as.list( as.numeric( e[[ "range" ]] ) )
     if ( !is.null( e[[ "shape.channels" ]] ) )
@@ -278,8 +282,10 @@ new.agmodel <- function( gate.definitions, trained.boundaries = list(),
 #' @description
 #' Fills the defaults Honeychrome fills (empty populations, parameters and
 #' statistics parents, a "root" parent, per-gate application modes),
-#' repairs statistics parents ending in "/", checks the hierarchy for
-#' cycles and names untrained gates.
+#' repairs statistics parents ending in "/", replaces "/" in gate and
+#' population names (\code{\link{replace.name.slashes}}), checks the
+#' hierarchy for cycles, simplifies the outlines of shapes as drawn
+#' (\code{\link{simplify.templates}}) and names untrained gates.
 #' @param model Gating model.
 #' @param version Format version of the file.
 #' @return List with \code{model} and \code{messages}.
@@ -311,7 +317,17 @@ normalize.agmodel <- function( model, version ) {
         messages <- c( messages, paste0(
             "Statistics parents ending in '/' named no population; they now name the gate itself: ",
             paste( repaired, collapse = ", " ) ) )
+    slashed <- replace.name.slashes( model )
+    model <- slashed$model
+    if ( length( slashed$changed ) )
+        messages <- c( messages, sprintf( paste(
+            "%d gate(s) had '/' in their gate or population names, where it separates gate and",
+            "population. It is now '\u2215' (division slash), which looks the same: %s.",
+            "Results gated with the old names need gating again." ), length( slashed$changed ),
+            paste0( paste( utils::head( slashed$changed, 8L ), collapse = ", " ),
+                    if ( length( slashed$changed ) > 8L ) sprintf( " and %d more", length( slashed$changed ) - 8L ) else "" ) ) )
     ordered.gate.defs( model$gate.definitions )
+    model$gate.definitions <- simplify.templates( model$gate.definitions )
     if ( version == 1L ) {
         messages <- c( messages, paste(
             "This model was saved before transform settings were recorded; gates are",
@@ -330,11 +346,127 @@ normalize.agmodel <- function( model, version ) {
     model$application <- app
     untrained <- setdiff( vapply( model$gate.definitions, function( g ) g$gate.name, character( 1 ) ),
                           names( model$trained.boundaries ) )
-    if ( length( untrained ) )
-        messages <- c( messages, paste0( length( untrained ), " untrained gate(s): ",
-            paste( utils::head( untrained, 8L ), collapse = ", " ),
-            if ( length( untrained ) > 8L ) sprintf( " and %d more", length( untrained ) - 8L ) ) )
+    n.gates <- length( model$gate.definitions )
+    if ( length( untrained ) && length( untrained ) == n.gates )
+        messages <- c( messages, sprintf( "None of the %d gates is trained yet; train the model to calculate them.",
+                                          n.gates ) )
+    else if ( length( untrained ) )
+        messages <- c( messages, sprintf( "%d of %d gates are untrained (train the model to calculate them): %s.",
+            length( untrained ), n.gates, paste0( paste( utils::head( untrained, 8L ), collapse = ", " ),
+            if ( length( untrained ) > 8L ) sprintf( " and %d more", length( untrained ) - 8L ) else "" ) ) )
     list( model = model, messages = messages )
+}
+
+
+#' Replace slashes in gate and population names
+#' @title Replace Name Slashes
+#' @description
+#' Replaces \code{"/"} by a division slash (\code{\link{safe.name}}) in
+#' every gate name, population name and population label, with every
+#' reference to them: parents, replicate origins and sources, statistics
+#' parents, the shapes as drawn, import records, shared names, trained
+#' boundaries, per-gate application modes and gate fingerprints.  Nothing
+#' changes when a new name would equal another gate's name or another
+#' population of the same gate.
+#' @param model Gating model.
+#' @return List with \code{model} and \code{changed} (names, as they were,
+#'   of the gates whose name or populations changed).
+#' @keywords internal
+replace.name.slashes <- function( model ) {
+    defs <- model$gate.definitions
+    old.names <- vapply( defs, function( g ) as.character( g$gate.name ), character( 1 ) )
+    has.slash <- function( g ) grepl( "/", g$gate.name, fixed = TRUE ) ||
+        any( grepl( "/", names( g$populations ), fixed = TRUE ) ) ||
+        any( vapply( g$populations, function( p ) is.character( p$label ) && grepl( "/", p$label[ 1L ], fixed = TRUE ),
+                     logical( 1 ) ) )
+    hit <- vapply( defs, has.slash, logical( 1 ) )
+    unchanged <- list( model = model, changed = character( 0 ) )
+    if ( !any( hit ) ) return( unchanged )
+    if ( anyDuplicated( safe.name( old.names ) ) ) return( unchanged )
+    for ( g in defs )
+        if ( anyDuplicated( safe.name( names( g$populations ) ) ) ) return( unchanged )
+    by.name <- gates.by.name( defs )
+    ref <- function( v ) {
+        v <- as.character( v )
+        if ( v %in% old.names ) return( safe.name( v ) )
+        gp <- parse.population.key( v, by.name )
+        if ( gp[ 1L ] %in% old.names ) population.key( safe.name( gp[ 1L ] ), safe.name( gp[ 2L ] ) ) else v
+    }
+    rekey <- function( x ) {
+        if ( length( x ) ) names( x ) <- safe.name( names( x ) )
+        x
+    }
+    for ( i in seq_along( defs ) ) {
+        g <- defs[[ i ]]
+        for ( p in names( g$populations ) )
+            if ( is.character( g$populations[[ p ]]$label ) )
+                g$populations[[ p ]]$label <- safe.name( g$populations[[ p ]]$label )
+        g$populations <- rekey( g$populations )
+        for ( key in c( "template", "template.original" ) )
+            if ( is.list( g[[ key ]] ) ) g[[ key ]] <- rekey( g[[ key ]] )
+        if ( is.list( g$source ) )
+            for ( key in c( "populations", "counts" ) )
+                if ( is.list( g$source[[ key ]] ) ) g$source[[ key ]] <- rekey( g$source[[ key ]] )
+        if ( has.value( g$name.group ) ) g$name.group <- safe.name( g$name.group )
+        if ( has.value( g$parent.gate ) ) {
+            g$parent.gate <- safe.name( g$parent.gate )
+            g$parent.popul <- safe.name( g$parent.popul %||% "root" )
+        }
+        if ( has.value( g$origin.gate ) ) g$origin.gate <- safe.name( g$origin.gate )
+        for ( axis in c( "x", "y" ) ) {
+            key <- paste0( "replicate.", axis )
+            src <- g$gate.param[[ key ]]
+            if ( !is.list( src ) ) next
+            if ( has.value( src$gate ) ) src$gate <- safe.name( src$gate )
+            if ( has.value( src$population ) ) src$population <- ref( src$population )
+            g$gate.param[[ key ]] <- src
+        }
+        if ( length( g$stats.parent ) )
+            g$stats.parent <- rekey( lapply( g$stats.parent, function( v )
+                if ( is.character( v ) && length( v ) == 1L ) ref( v ) else v ) )
+        g$gate.name <- safe.name( g$gate.name )
+        defs[[ i ]] <- g
+    }
+    model$gate.definitions <- defs
+    model$trained.boundaries <- json.object( rekey( lapply( model$trained.boundaries, rekey ) ) )
+    if ( length( model$application$mode.per.gate ) )
+        model$application$mode.per.gate <- rekey( model$application$mode.per.gate )
+    if ( length( model$training.summary$gate_fingerprints ) )
+        model$training.summary$gate_fingerprints <- rekey( model$training.summary$gate_fingerprints )
+    list( model = model, changed = old.names[ hit ] )
+}
+
+
+#' Simplify the outlines of shapes as drawn
+#' @title Simplify Templates
+#' @description
+#' Simplifies the polygon outlines in each gate's \code{template} and
+#' \code{template.original} to within \code{ag.defaults$simplify.tolerance}
+#' (\code{\link{simplify.polygon}}).  Outlines saved before conversions
+#' simplified them can hold many thousands of vertices along edges that are
+#' straight on the plot.
+#' @param gate.defs List of gate definitions.
+#' @return The gate definitions.
+#' @keywords internal
+simplify.templates <- function( gate.defs ) {
+    by.name <- gates.by.name( gate.defs )
+    for ( i in seq_along( gate.defs ) ) {
+        g <- gate.defs[[ i ]]
+        polygon.type <- isTRUE( effective.gate.def( g, by.name )$gate.type %in% ag.polygon.types )
+        for ( key in c( "template", "template.original" ) ) {
+            for ( p in names( g[[ key ]] ) ) {
+                e <- g[[ key ]][[ p ]]
+                if ( !is.list( e ) || !( polygon.type || length( e$shape.channels ) ) ) next
+                b <- e$boundary
+                if ( !is.matrix( b ) || ncol( b ) != 2L || nrow( b ) < 4L ) next
+                kept <- simplify.polygon( b, ag.defaults$simplify.tolerance )
+                if ( nrow( kept ) < nrow( b ) )
+                    g[[ key ]][[ p ]]$boundary <- kept
+            }
+        }
+        gate.defs[[ i ]] <- g
+    }
+    gate.defs
 }
 
 

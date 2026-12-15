@@ -83,7 +83,9 @@ edge.clamped <- function( values, limits ) {
 #' @title Population Masks
 #'
 #' @description
-#' Threshold gates are open-ended (\code{x >= t} is the positive side);
+#' Threshold gates are open-ended (\code{x >= t} is the positive side; a
+#' sloped threshold \code{t} is taken at each event's value on the other
+#' channel);
 #' polygons and ranges contain the events inside them, with events beyond
 #' the display limits tested on the axis edge.
 #'
@@ -108,9 +110,17 @@ population.masks <- function( gate.def, boundary, data, axis.limits = NULL ) {
     masks <- list()
 
     if ( gate.type %in% ag.threshold.types ) {
-        tx <- boundary[[ 1L ]]$threshold.x
+        first <- boundary[[ 1L ]]
+        tx <- first$threshold.x
         if ( !has.value( tx ) ) return( list() )
-        above.x <- data[ , chans[ 1 ] ] >= tx
+        curve.x <- entry.curve( first, "x" )
+        curve.y <- entry.curve( first, "y" )
+        x <- data[ , chans[ 1 ] ]
+        if ( !is.null( curve.x ) ) {
+            cond.x <- gate.def$gate.marker.y
+            if ( !has.value( cond.x ) || !( cond.x %in% colnames( data ) ) ) return( list() )
+            above.x <- x >= curve.values( curve.x, data[ , cond.x ] )
+        } else above.x <- x >= tx
         if ( gate.type == "1dsep" ) {
             for ( p in names( boundary ) ) {
                 r <- if ( p %in% names( regions ) ) regions[[ p ]] else "above"
@@ -118,9 +128,9 @@ population.masks <- function( gate.def, boundary, data, axis.limits = NULL ) {
             }
             return( masks )
         }
-        ty <- boundary[[ 1L ]]$threshold.y
+        ty <- first$threshold.y
         if ( !has.value( ty ) || length( chans ) < 2L ) return( list() )
-        above.y <- data[ , chans[ 2 ] ] >= ty
+        above.y <- data[ , chans[ 2 ] ] >= ( if ( is.null( curve.y ) ) ty else curve.values( curve.y, x ) )
         for ( p in names( boundary ) ) {
             r <- if ( p %in% names( regions ) ) regions[[ p ]] else "x+y+"
             masks[[ p ]] <- quadrant.mask( r, above.x, above.y )
@@ -207,6 +217,32 @@ threshold.on.channel <- function( gate.def, entries, channel ) {
 }
 
 
+#' Sloped threshold a gate has on a channel
+#'
+#' @title Curve on Channel
+#'
+#' @param gate.def Effective gate definition.
+#' @param entries Boundary entries of the gate.
+#' @param channel Channel name.
+#' @param cond Channel the threshold changes with.
+#'
+#' @return Knots, or \code{NULL}.
+#'
+#' @keywords internal
+curve.on.channel <- function( gate.def, entries, channel, cond ) {
+    if ( is.null( cond ) || length( entries ) == 0L || is.shape.boundary( entries ) ||
+         !( gate.type.of( gate.def ) %in% ag.threshold.types ) )
+        return( NULL )
+    for ( axis in threshold.axes( gate.def ) )
+        if ( identical( axis.channel( gate.def, axis ), channel ) &&
+             identical( condition.channel( gate.def, axis ), cond ) ) {
+            knots <- entry.curve( entries[[ 1L ]], axis )
+            if ( !is.null( knots ) ) return( knots )
+        }
+    NULL
+}
+
+
 #' Fix replicated thresholds of a gate
 #'
 #' @title Resolve Replicated Thresholds
@@ -215,7 +251,11 @@ threshold.on.channel <- function( gate.def, entries, channel ) {
 #' Copies the gate definition with the thresholds of its replicated axes in
 #' \code{gate.param$fixed.threshold.x/y}: copied from another gate's
 #' threshold on the same channel, or calculated on a reference population's
-#' events (multiplied by the axis's threshold factor).
+#' events (multiplied by the axis's threshold factor).  A sloped axis keeps
+#' its knots in \code{fixed.curve.x/y}: it copies a source gate's sloped
+#' threshold when that gate has one on the same channel against the same
+#' other channel (otherwise its straight threshold), and calculates a sloped
+#' threshold on a reference population against the other channel there.
 #'
 #' @param gate.def Effective gate definition.
 #' @param data Event matrix the hierarchy is run on.
@@ -237,6 +277,8 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
     for ( axis in names( sources ) ) {
         src <- sources[[ axis ]]
         channel <- axis.channel( gate.def, axis )
+        cond <- condition.channel( gate.def, axis )
+        sloped <- boundary.shape( gate.def, axis ) == "sloped"
         if ( is.null( src ) )
             return( fail( sprintf( "no replicate source chosen for %s", channel ) ) )
         if ( has.value( src$gate ) ) {
@@ -244,7 +286,14 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
             if ( is.null( origin ) )
                 return( fail( sprintf( "replicate source gate '%s' does not exist", src$gate ) ) )
             eff <- effective.gate.def( origin, by.name )
-            t <- threshold.on.channel( eff, result$boundaries[[ src$gate ]], channel )
+            entries <- result$boundaries[[ src$gate ]]
+            knots <- if ( sloped ) curve.on.channel( eff, entries, channel, cond ) else NULL
+            if ( !is.null( knots ) ) {
+                gp[[ paste0( "fixed.curve.", axis ) ]] <- knots
+                gp[[ paste0( "fixed.threshold.", axis ) ]] <- knots[ 1, 2 ]
+                next
+            }
+            t <- threshold.on.channel( eff, entries, channel )
             if ( is.null( t ) )
                 return( fail( sprintf( "gate '%s' has no threshold on %s to replicate",
                                        src$gate, channel ) ) )
@@ -253,24 +302,36 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
             idx <- result$events[[ key[ 1 ] ]][[ key[ 2 ] ]]
             if ( is.null( idx ) || !( channel %in% colnames( data ) ) )
                 return( fail( sprintf( "reference population %s is not available", src$population ) ) )
-            values <- trim.events( data[ idx, channel ],
-                as.numeric( gp[[ "quantile.trim" ]] %||% ag.defaults$quantile.trim ) )
-            if ( length( values ) < ag.defaults$min.events )
-                return( fail( sprintf( "reference population %s has too few events", src$population ) ) )
+            q <- as.numeric( gp[[ "quantile.trim" ]] %||% ag.defaults$quantile.trim )
             suffix <- if ( identical( gate.def$gate.type, "2dsep" ) ) paste0( ".", axis ) else ""
             algo <- if ( has.value( src$algorithm ) && src$algorithm %in% ag.threshold.algorithms )
                 src$algorithm else "tail"
-            calc <- crop.to.region( values,
-                as.numeric( gp[[ paste0( "axis.lo", suffix ) ]] %||% default.axis.lo( algo ) ),
-                as.numeric( gp[[ paste0( "axis.hi", suffix ) ]] %||% ag.defaults$axis.hi ) )
-            if ( length( calc ) < ag.defaults$min.events ) calc <- values
             params <- list(
                 tail.fraction = gp[[ paste0( "tail.fraction", suffix ) ]] %||%
                     gp[[ "tail.fraction" ]] %||% ag.defaults$tail.fraction,
                 mixture.components = gp[[ paste0( "mixture.components", suffix ) ]] %||%
                     gp[[ "mixture.components" ]] %||% 2L,
                 mixture.cut = gp[[ paste0( "mixture.cut", suffix ) ]] %||%
-                    gp[[ "mixture.cut" ]] %||% "outer" )
+                    gp[[ "mixture.cut" ]] %||% "outer",
+                axis.lo = as.numeric( gp[[ paste0( "axis.lo", suffix ) ]] %||% default.axis.lo( algo ) ),
+                axis.hi = as.numeric( gp[[ paste0( "axis.hi", suffix ) ]] %||% ag.defaults$axis.hi ) )
+            for ( k in c( "slope.slices", "slope.min.events", "slope.body", "slope.negatives" ) )
+                if ( !is.null( gp[[ k ]] ) ) params[[ k ]] <- gp[[ k ]]
+            if ( sloped && !is.null( cond ) && cond %in% colnames( data ) ) {
+                pair <- trim.events( data[ idx, c( channel, cond ), drop = FALSE ], q )
+                knots <- if ( nrow( pair ) >= ag.defaults$min.events )
+                    sloped.knots( ctx, gate.def, axis, pair[ , 1 ], pair[ , 2 ], algo, params, suffix )
+                if ( !is.null( knots ) ) {
+                    gp[[ paste0( "fixed.curve.", axis ) ]] <- knots
+                    gp[[ paste0( "fixed.threshold.", axis ) ]] <- knots[ 1, 2 ]
+                    next
+                }
+            }
+            values <- trim.events( data[ idx, channel ], q )
+            if ( length( values ) < ag.defaults$min.events )
+                return( fail( sprintf( "reference population %s has too few events", src$population ) ) )
+            calc <- crop.to.region( values, params$axis.lo, params$axis.hi )
+            if ( length( calc ) < ag.defaults$min.events ) calc <- values
             t <- scaled.threshold( ctx, compute.threshold( calc, algo, params ), gp, suffix, channel )
         }
         gp[[ paste0( "fixed.threshold.", axis ) ]] <- as.numeric( t )
@@ -287,8 +348,10 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
 #' @param gate.def Effective gate definition.
 #' @param boundary,reference Boundary entries.
 #'
-#' @return Largest threshold shift (threshold gates) or centroid distance
-#'   (polygon gates), in transformed units; \code{NA} when not comparable.
+#' @return Largest threshold shift (threshold gates; for a sloped threshold
+#'   the largest shift along it, over the other channel's range covered by
+#'   either boundary's knots) or centroid distance (polygon gates), in
+#'   transformed units; \code{NA} when not comparable.
 #'
 #' @keywords internal
 boundary.drift <- function( gate.def, boundary, reference ) {
@@ -296,10 +359,22 @@ boundary.drift <- function( gate.def, boundary, reference ) {
     if ( gate.type.of( gate.def ) %in% ag.threshold.types ) {
         a <- boundary[[ 1L ]]
         b <- reference[[ 1L ]]
-        shifts <- c( if ( has.value( a$threshold.x ) && has.value( b$threshold.x ) )
-                         abs( a$threshold.x - b$threshold.x ),
-                     if ( has.value( a$threshold.y ) && has.value( b$threshold.y ) )
-                         abs( a$threshold.y - b$threshold.y ) )
+        shifts <- numeric( 0 )
+        for ( axis in c( "x", "y" ) ) {
+            key <- paste0( "threshold.", axis )
+            if ( !has.value( a[[ key ]] ) || !has.value( b[[ key ]] ) ) next
+            ka <- entry.curve( a, axis )
+            kb <- entry.curve( b, axis )
+            if ( is.null( ka ) && is.null( kb ) ) {
+                shifts <- c( shifts, abs( a[[ key ]] - b[[ key ]] ) )
+                next
+            }
+            ends <- range( c( ka[ , 1 ], kb[ , 1 ] ) )
+            c <- seq( ends[ 1 ], ends[ 2 ], length.out = ag.slope$curve.points )
+            fa <- threshold.function( ka, a[[ key ]] )
+            fb <- threshold.function( kb, b[[ key ]] )
+            shifts <- c( shifts, max( abs( fa( c ) - fb( c ) ) ) )
+        }
         return( if ( length( shifts ) ) max( shifts ) else NA_real_ )
     }
     shifts <- numeric( 0 )
@@ -561,7 +636,7 @@ population.medians <- function( gate.defs, result, data, channels, min.events = 
         for ( p in names( result$events[[ g$gate.name ]] ) ) {
             idx <- result$events[[ g$gate.name ]][[ p ]]
             if ( length( idx ) < min.events || length( channels ) == 0L ) next
-            med <- apply( data[ idx, channels, drop = FALSE ], 2L, stats::median )
+            med <- vapply( channels, function( ch ) stats::median( data[ idx, ch ] ), numeric( 1 ) )
             rows[[ length( rows ) + 1L ]] <- data.frame(
                 key = population.key( g$gate.name, p ), channel = channels,
                 median = unname( med ), stringsAsFactors = FALSE )

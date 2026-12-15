@@ -18,15 +18,17 @@
 #     fluorescence parameter, become one gate with one population each
 #     (also when one is drawn with the axes the other way round: its axes
 #     are swapped to match the first);
-#     shapes on two fluorescence parameters take the quadrant layout that
-#     best reproduces them, and a parameter separating no two shapes is
-#     dropped (1dsep on the other);
+#     shapes on two threshold parameters (fluorescence, or fluorescence and
+#     scatter) take the quadrant layout that best reproduces them, keeping
+#     both parameters whenever a two-parameter layout exists (whether a
+#     parameter separates nothing is decided on the data when the gate is
+#     converted, see fj.separating.axis.dropped);
 #   - a histogram gate -> 1dsep with no view channel, proposed "tail", or
 #     "mixture" when its positive population held more than 25% of the
 #     parent in the recorded counts; other threshold gates are proposed
 #     "mixture" with proposal.rule "fraction" (decided on the data by
 #     convert.imported.gates);
-#   - the side of a fluorescence parameter comes from the drawn
+#   - the side of a threshold parameter comes from the drawn
 #     coordinates: entirely above the channel's raw zero is the positive
 #     side, reaching zero or below the negative side;
 #   - a gate on time is skipped and the gates below it attach to its parent.
@@ -49,8 +51,7 @@
 
 fj.ellipse.vertices <- 10L
 fj.histogram.mixture.frequency <- 0.25
-fj.layout <- list( grid = 80L, min.cover = 0.25, tol.1d = 0.05, empty.cover = 0.1,
-                   tie = 0.01, max.extra.1d = 0.09, undrawn.weight = 0.25 )
+fj.layout <- list( grid = 80L, min.cover = 0.25, tie = 0.01, undrawn.weight = 0.25 )
 fj.name.sep <- " \u203a "
 
 
@@ -203,8 +204,8 @@ fj.is.singlet.pair <- function( chans, exp ) {
 #' @param exp Experiment channels.
 #' @return List with pop, channels, shape (template entry without
 #'   population fields), extent (per channel c(lo, hi), NA open-ended),
-#'   signs (per channel "+", "-", or NA for a scatter channel of a 2-D
-#'   gate), notes and singlets.
+#'   signs (per channel "+", "-", or NA for both channels of a shape drawn
+#'   on two scatter channels), notes and singlets.
 #' @keywords internal
 fj.piece <- function( pop, source, mapping, exp ) {
     g <- pop$gate
@@ -239,8 +240,9 @@ fj.piece <- function( pop, source, mapping, exp ) {
             shape <- list( shape.channels = chans, boundary = rect.polygon( x[ 1L ], x[ 2L ], y[ 1L ], y[ 2L ] ) )
         }
     }
+    scatter.only <- length( chans ) == 2L && all( chans %in% exp$scatter )
     signs <- vapply( seq_along( chans ), function( k ) {
-        if ( chans[ k ] %in% exp$scatter && length( chans ) == 2L ) return( NA_character_ )
+        if ( scatter.only ) return( NA_character_ )
         lo <- extent[[ k ]][ 1L ]
         if ( !is.na( lo ) && lo > axes[[ k ]]$zero ) "+" else "-"
     }, character( 1 ) )
@@ -272,13 +274,9 @@ fj.plan.gate <- function( grp ) {
     if ( length( first$channels ) == 1L )
         return( list( gate.type = "1dsep", sep = 1L, algorithm = "tail",
                       regions = vapply( grp, function( p ) fj.region.1d( p$signs[ 1L ] ), "" ) ) )
-    fluor <- which( !is.na( first$signs ) )
-    if ( length( fluor ) == 0L )
+    if ( all( is.na( first$signs ) ) )
         return( list( gate.type = "free", sep = NA_integer_, regions = rep( "inside", n ),
                       algorithm = "cells" ) )
-    if ( length( fluor ) == 1L )
-        return( list( gate.type = "1dsep", sep = fluor, algorithm = "mixture",
-                      regions = vapply( grp, function( p ) fj.region.1d( p$signs[ fluor ] ), "" ) ) )
     layout <- if ( n > 1L ) fj.quadrant.layout( grp ) else NULL
     if ( !is.null( layout ) )
         return( c( layout, list( algorithm = "mixture" ) ) )
@@ -298,11 +296,18 @@ fj.plan.gate <- function( grp ) {
 #' least a quarter of it and most of what is drawn there.  A shape's region
 #' is the union of its quadrants.  The layout with the fewest mismatched
 #' cells wins (drawn but given to another shape or none, plus a quarter of
-#' those given but not drawn).  The gate separates on one parameter only
-#' when one threshold alone does nearly as well and the other threshold
-#' separates no two shapes.
+#' those given but not drawn).
 #'
-#' @param grp List of pieces drawn on two fluorescence channels.
+#' Both parameters are kept whenever a two-parameter layout exists: the
+#' drawn area cannot tell whether a threshold that separates no two shapes
+#' leaves out events (lymphocytes below granulocytes drawn on side scatter,
+#' say).  Whether it does is decided on the review events when the gate is
+#' converted (\code{\link{fj.separating.axis.dropped}}).  The gate
+#' separates on one parameter (1dsep) only when no two-parameter layout
+#' gives every shape a region and a one-parameter layout does.
+#'
+#' @param grp List of pieces drawn on two threshold channels (fluorescence,
+#'   or fluorescence and scatter).
 #'
 #' @return List with gate.type, sep and regions, or \code{NULL} when no
 #'   layout gives every shape a region of its own.
@@ -399,59 +404,15 @@ fj.quadrant.layout <- function( grp ) {
                 best1[[ key ]] <- c( a, list( axis = k.axis ) )
         }
     }
-    flip <- function( q, pos ) {
-        substr( q, pos, pos ) <- if ( substr( q, pos, pos ) == "-" ) "+" else "-"
-        q
-    }
-    splits <- function( layout, pos ) {
-        sides <- tapply( substr( names( layout$owner ), pos, pos ), layout$owner,
-                         function( s ) unique( s ), simplify = FALSE )
-        single <- unlist( sides[ lengths( sides ) == 1L ] )
-        setequal( unique( single ), c( "+", "-" ) )
-    }
-    redundant <- function( layout, pos ) {
-        if ( splits( layout, pos ) ) return( FALSE )
-        for ( q in names( layout$owner ) ) {
-            k <- layout$owner[[ q ]]
-            m <- flip( q, pos )
-            if ( m %in% names( layout$owner ) && layout$owner[[ m ]] != k ) return( FALSE )
-            if ( !( m %in% names( layout$owner ) ) ) {
-                b <- layout$cells[[ m ]]
-                area <- ( b[ 2 ] - b[ 1 ] ) * ( b[ 4 ] - b[ 3 ] )
-                if ( area && box( sum.drawn, b[ 1 ], b[ 2 ], b[ 3 ], b[ 4 ] ) >=
-                     fj.layout$empty.cover * area ) return( FALSE )
-            }
-        }
-        TRUE
-    }
-    one.d <- unname( best1 )
-    if ( !is.null( best2 ) ) {
-        allowed <- list()
-        close <- list()
-        for ( kp in list( c( 0L, 4L ), c( 1L, 2L ) ) ) {
-            b1 <- best1[[ as.character( kp[ 1 ] ) ]]
-            if ( is.null( b1 ) ) next
-            if ( b1$cost <= best2$cost + fj.layout$max.extra.1d * total &&
-                 any( vapply( layouts, redundant, logical( 1 ), kp[ 2 ] ) ) )
-                allowed[[ length( allowed ) + 1L ]] <- b1
-        }
-        for ( kp in list( c( 0L, 4L ), c( 1L, 2L ) ) ) {
-            b1 <- best1[[ as.character( kp[ 1 ] ) ]]
-            if ( is.null( b1 ) ) next
-            if ( !splits( best2, kp[ 2 ] ) && b1$cost <= best2$cost + fj.layout$tol.1d * total )
-                close[[ length( close ) + 1L ]] <- b1
-        }
-        one.d <- c( allowed, close )
-    }
-    if ( length( one.d ) ) {
-        b1 <- one.d[[ which.min( vapply( one.d, `[[`, numeric( 1 ), "cost" ) ) ]]
+    if ( is.null( best2 ) ) {
+        if ( length( best1 ) == 0L )
+            return( NULL )
+        b1 <- best1[[ which.min( vapply( best1, `[[`, numeric( 1 ), "cost" ) ) ]]
         regions <- rep( NA_character_, length( grp ) )
         for ( side in names( b1$owner ) )
             regions[ b1$owner[[ side ]] ] <- fj.region.1d( side )
         return( list( gate.type = "1dsep", sep = b1$axis + 1L, regions = regions ) )
     }
-    if ( is.null( best2 ) )
-        return( NULL )
     regions <- vapply( seq_along( grp ), function( p )
         join.quadrants( names( best2$owner )[ best2$owner == p ] ), character( 1 ) )
     list( gate.type = "2dsep", sep = NA_integer_, regions = regions )

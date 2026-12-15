@@ -25,7 +25,11 @@ and \code{reason}.
 Copies the gate definition with the thresholds of its replicated axes in
 \code{gate.param$fixed.threshold.x/y}: copied from another gate's
 threshold on the same channel, or calculated on a reference population's
-events (multiplied by the axis's threshold factor).
+events (multiplied by the axis's threshold factor).  A sloped axis keeps
+its knots in \code{fixed.curve.x/y}: it copies a source gate's sloped
+threshold when that gate has one on the same channel against the same
+other channel (otherwise its straight threshold), and calculates a sloped
+threshold on a reference population against the other channel there.
 }
 \details{
 Fix replicated thresholds of a gate

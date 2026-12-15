@@ -8,20 +8,27 @@
 #                gates
 #   range        c(lo, hi) of a one-dimensional shape
 #   threshold.x, threshold.y   thresholds of threshold gates (NA otherwise)
+#   curve.x, curve.y           knots of a sloped threshold (see
+#                              sloped_thresholds.R); threshold.x / .y then
+#                              hold the first knot's threshold
 #   region       side of the thresholds, or "inside"
 #   label        population label
 #   n.events, fraction   added when the gate is applied
 #
 # Gate types:
-#   singlets  line fit of height on area with three rounds of outlier
-#             removal (residual SD estimated from the median absolute
-#             deviation, so a shoulder of doublets does not widen the band);
-#             the gate is a band of +/- width.sd residual SDs along the whole
-#             axis; saturated piles are left out of the fit
-#   1dsep     one threshold on gate.marker.x
-#   2dsep     one threshold per axis; populations are quadrants or unions
+#   singlets  "singlets": a band about a line through the origin (robust
+#             height-to-area ratio), widening with the area, between the
+#             area channel's density edges; "singlets_mixture": a band
+#             spanning the populations on the height-to-area ratio;
+#             saturated piles are left out of the fit
+#   1dsep     one threshold on gate.marker.x, straight or sloped along the
+#             view channel
+#   2dsep     one threshold per axis, each straight or sloped along the
+#             other channel; populations are quadrants or unions
 #   free      "cells": a rectangle from the debris cut on forward scatter to
 #             where the cells' density falls to edge.density of its peak;
+#             "not_debris": everything above a curve cutting off the debris
+#             corner of forward against side scatter;
 #             "all": convex hull of the events
 #   imported  shapes as drawn (e.g. from FlowJo), applied as they are
 
@@ -69,6 +76,55 @@ scaled.threshold <- function( ctx, t, gate.param, suffix, channel ) {
     if ( nzchar( res$note ) )
         ctx$notes <- c( ctx$notes, paste0( channel, ": ", res$note ) )
     res$threshold
+}
+
+
+#' Knots of a sloped threshold, multiplied by the threshold factor
+#'
+#' @title Sloped Knots
+#'
+#' @description
+#' Fits the sloped threshold on one axis (\code{\link{fit.sloped.threshold}})
+#' and multiplies each knot's threshold by the axis's threshold factor in
+#' raw units.  A rare-population threshold is closed off above its top knot
+#' (\code{\link{closed.off.knots}}).
+#'
+#' @param ctx Calculation context (notes are added to it).
+#' @param gate.def Gate definition.
+#' @param axis \code{"x"} or \code{"y"}.
+#' @param values Separation channel values.
+#' @param cond Other channel values.
+#' @param algorithm Threshold algorithm.
+#' @param params Parameters of the axis.
+#' @param suffix \code{""}, \code{".x"} or \code{".y"}.
+#'
+#' @return Knots, or \code{NULL} (with a note) when there are too few
+#'   events for a sloped threshold.
+#'
+#' @keywords internal
+sloped.knots <- function( ctx, gate.def, axis, values, cond, algorithm, params, suffix ) {
+    channel <- axis.channel( gate.def, axis )
+    fit <- fit.sloped.threshold( values, cond, algorithm, params )
+    if ( is.null( fit$knots ) ) {
+        ctx$notes <- c( ctx$notes, paste0( channel, ": ", fit$note ) )
+        return( NULL )
+    }
+    knots <- fit$knots
+    factor <- threshold.factor( gate.def$gate.param, suffix )
+    notes <- character( 0 )
+    for ( i in seq_len( nrow( knots ) ) ) {
+        res <- nudge.threshold( knots[ i, 2 ], factor, ctx$transforms[[ channel ]] )
+        knots[ i, 2 ] <- res$threshold
+        if ( nzchar( res$note ) ) notes <- c( notes, res$note )
+    }
+    if ( length( notes ) )
+        ctx$notes <- c( ctx$notes, paste0( channel, ": ", paste( sort( unique( notes ) ), collapse = "; " ) ) )
+    if ( identical( params[[ "slope.negatives" ]] %||% ag.slope$negatives, "rare" ) ) {
+        lim <- axis.limits.of( ctx, channel, values )
+        knots <- closed.off.knots( knots, max( lim[ 2 ], if ( length( values ) ) max( values ) else lim[ 2 ] ),
+                              lim[ 2 ] - lim[ 1 ] )
+    }
+    knots
 }
 
 
@@ -175,19 +231,31 @@ calc.imported <- function( data, gate.def, ctx ) {
 #'
 #' @description
 #' A trapezoid around the main diagonal of the area and height (or width)
-#' channels.  The line is a robust (Huber M-estimator) fit,
-#' \code{\link[MASS]{rlm}} of height on area, after Carlos's
-#' \code{gate.singlet} for the Symphony.  The spread about it grows with
-#' the signal, so the residuals are taken relative to the area value and
-#' the half-width at area \eqn{x} is \code{width.sd} SDs times \eqn{x}.
-#' The SD comes from the residuals above the line only (the singlet side;
-#' doublets lie below it): the median positive relative residual divided by
-#' \eqn{\Phi^{-1}(0.75)}, the half-normal median, so doublets do not widen
-#' the band.  The band is symmetric about the line.  The left end is the debris cut on the
-#' area channel (\code{\link{debris.cut}}) and the right end the point where
-#' the area channel's density falls to \code{edge.density} of its peak (or
-#' just below a saturated pile).  Events below the left end, including
-#' those with an area value at or below zero, are left out of the fit.
+#' channels.  The line runs through the origin, with the slope a robust
+#' (Huber M-estimator, \code{\link[MASS]{rlm}}) estimate of the
+#' height-to-area ratio: a single particle's pulse height is proportional
+#' to its area, from debris to the largest cells, while a line with an
+#' intercept, fitted to the cells, misses the small events.  The spread
+#' about it grows with the signal, so the residuals are taken relative to
+#' the area value and the half-width at area \eqn{x} is \code{width.sd} SDs
+#' times \eqn{x}.  The SD comes from the residuals above the line only (the
+#' singlet side; doublets lie below it): the median positive relative
+#' residual divided by \eqn{\Phi^{-1}(0.75)}, the half-normal median, so
+#' doublets do not widen the band.
+#'
+#' The band runs between the lowest and highest points where the area
+#' channel's density is at least \code{edge.density} (default 0.002) of its
+#' peak, ending just below a saturated pile on the area channel.  The gate
+#' removes doublets only: debris and dead cells on the diagonal stay in it,
+#' for the scatter gates to separate.  Saturated events and events at or
+#' below zero on the area channel are left out of the fit.
+#'
+#' The \code{"singlets_mixture"} algorithm instead takes the band from the
+#' populations on the height-to-area ratio (\code{\link{singlet.ratio.band}}),
+#' so populations with different ratios (neutrophils and lymphocytes) are
+#' not mistaken for spread, and runs it from the lowest event to the
+#' saturation cut or the top of the axis.  It needs debris removed upstream
+#' (a \code{"not_debris"} gate).
 #'
 #' @inheritParams calculate.gate
 #'
@@ -212,33 +280,121 @@ calc.singlets <- function( data, gate.def, ctx ) {
             if ( k == 1L ) x.pile <- pile
         }
     }
-    x.left <- debris.cut( full.x, gp )
-    xy <- trim.events( xy[ unsat & full.x > max( x.left, 0 ), , drop = FALSE ], q )
+    sel <- unsat & full.x > 0
+    xy <- trim.events( xy[ sel, , drop = FALSE ], q )
+    xy <- xy[ xy[ , 1L ] > 0, , drop = FALSE ]
     if ( nrow( xy ) < 50L )
         return( list() )
     x <- xy[ , 1L ]
     y <- xy[ , 2L ]
-    fit <- MASS::rlm( cbind( 1, x ), y, maxit = 100 )
-    cf <- c( slope = unname( fit$coefficients[ 2 ] ), intercept = unname( fit$coefficients[ 1 ] ) )
-    rel <- ( y - ( cf[ 1 ] * x + cf[ 2 ] ) ) / x
+    pop <- names( gate.def$populations )[ 1L ] %||% "in"
+    entry <- function( poly ) stats::setNames( list( list( boundary = unname( poly ),
+        threshold.x = NA_real_, threshold.y = NA_real_, region = "inside" ) ), pop )
+    if ( identical( gate.def$algorithm, "singlets_mixture" ) ) {
+        band <- singlet.ratio.band( x, y, width.sd )
+        x.left <- min( x )
+        x.right <- if ( !is.null( x.pile ) ) x.pile else axis.limits.of( ctx, mx, full.x )[ 2L ]
+        return( entry( cbind( c( x.left, x.right, x.right, x.left, x.left ),
+                              c( band[ 1 ] * x.left, band[ 1 ] * x.right, band[ 2 ] * x.right,
+                                 band[ 2 ] * x.left, band[ 1 ] * x.left ) ) ) )
+    }
+    ratio <- y / x
+    slope <- unname( MASS::rlm( matrix( 1, length( ratio ), 1L ), ratio, maxit = 100 )$coefficients[ 1 ] )
+    rel <- ( y - slope * x ) / x
     sigma <- if ( any( rel > 0 ) ) stats::median( rel[ rel > 0 ] ) / stats::qnorm( 0.75 ) else 0
     if ( !( sigma > 0 ) ) sigma <- 0.01
-    x.right <- kde.extent( trim.events( full.x[ unsat & full.x > max( x.left, 0 ) ], q ), edge )[ 2L ]
+    ends <- kde.extent( trim.events( full.x[ sel ], q ), edge )
+    x.left <- ends[ 1L ]
+    x.right <- ends[ 2L ]
     if ( !is.null( x.pile ) ) x.right <- min( x.right, x.pile )
     if ( !( x.right > x.left ) ) {
         x.left <- min( x )
         x.right <- max( x )
     }
-    line <- function( v ) cf[ 1 ] * v + cf[ 2 ]
+    line <- function( v ) slope * v
     half <- function( v ) width.sd * sigma * abs( v )
-    poly <- unname( cbind(
+    entry( cbind(
         c( x.left, x.right, x.right, x.left, x.left ),
         c( line( x.left ) - half( x.left ), line( x.right ) - half( x.right ),
            line( x.right ) + half( x.right ), line( x.left ) + half( x.left ),
            line( x.left ) - half( x.left ) ) ) )
-    pop <- names( gate.def$populations )[ 1L ] %||% "in"
-    stats::setNames( list( list( boundary = poly, threshold.x = NA_real_,
-                                 threshold.y = NA_real_, region = "inside" ) ), pop )
+}
+
+
+#' Height-to-area ratio band of the singlets
+#'
+#' @title Singlet Ratio Band
+#'
+#' @description
+#' A Gaussian mixture (1 to \code{ag.defaults$singlet.max.components}
+#' components, chosen by BIC) is fitted to \eqn{\log_{10}(height / area)}
+#' (a seeded subsample of at most \code{ag.defaults$scatter.fit.events}).
+#' The singlet populations are the heaviest component and any other holding
+#' at least \code{ag.defaults$singlet.min.weight} of the events whose ratio
+#' is within a factor \code{ag.defaults$singlet.ratio.step} of it; doublets,
+#' with about twice the area at the same height, sit near half the ratio
+#' and are left out.  The band runs from the lowest singlet component's
+#' mean minus \code{width.sd} of its SDs to the highest one's mean plus
+#' \code{width.sd} SDs, so each population's own spread sets the width
+#' rather than the distance between populations.
+#'
+#' @param area,height Numeric vectors of the area and height channels.
+#' @param width.sd Half-width of each population, in its SDs.
+#' @param seed Seed of the subsample (the caller's random stream is
+#'   restored).
+#'
+#' @return \code{c(lowest, highest)} height-to-area ratio of the singlets
+#'   (\code{c(0.5, 1.2)} with fewer than 50 usable events).
+#'
+#' @keywords internal
+singlet.ratio.band <- function( area, height, width.sd = 3, seed = 0L ) {
+    area <- as.numeric( area )
+    height <- as.numeric( height )
+    ok <- area > 0 & height > 0
+    lr <- log10( height[ ok ] / area[ ok ] )
+    lr <- lr[ is.finite( lr ) & lr > -1 & lr < 0.3 ]
+    if ( length( lr ) < 50L )
+        return( c( 0.5, 1.2 ) )
+    fit <- best.mixture( scatter.subsample( lr, seed ), seq_len( ag.defaults$singlet.max.components ) )
+    top <- fit$mean[ which.max( fit$weight ) ]
+    singlets <- which( fit$mean >= top - log10( ag.defaults$singlet.ratio.step ) &
+                       fit$weight >= ag.defaults$singlet.min.weight )
+    10^c( min( fit$mean[ singlets ] - width.sd * fit$sd[ singlets ] ),
+          max( fit$mean[ singlets ] + width.sd * fit$sd[ singlets ] ) )
+}
+
+
+#' Seeded subsample for the scatter mixtures
+#'
+#' @title Scatter Subsample
+#'
+#' @param x Numeric vector.
+#' @param seed Seed (the caller's random stream is restored).
+#'
+#' @return \code{x}, or a seeded subsample of
+#'   \code{ag.defaults$scatter.fit.events} of its values.
+#'
+#' @keywords internal
+scatter.subsample <- function( x, seed = 0L ) {
+    n <- ag.defaults$scatter.fit.events
+    if ( length( x ) <= n ) return( x )
+    x[ seeded.call( seed, function() sample.int( length( x ), n ) ) ]
+}
+
+
+#' Gaussian mixture with the number of components chosen by BIC
+#'
+#' @title Best Mixture
+#'
+#' @param x Numeric vector.
+#' @param components Numbers of components to try.
+#'
+#' @return The \code{\link{fit.mixture}} result with the lowest BIC.
+#'
+#' @keywords internal
+best.mixture <- function( x, components ) {
+    fits <- lapply( components, function( k ) fit.mixture( x, k ) )
+    fits[[ which.min( vapply( fits, `[[`, numeric( 1 ), "bic" ) ) ]]
 }
 
 
@@ -256,15 +412,30 @@ calc.1dsep <- function( data, gate.def, ctx ) {
     q  <- as.numeric( gp[[ "quantile.trim" ]] %||% ag.defaults$quantile.trim )
     ch <- gate.def$gate.marker.x
     full <- data[ , ch ]
+    view.ch <- gate.def$gate.marker.y
+    view <- if ( has.value( view.ch ) && view.ch %in% colnames( data ) ) data[ , view.ch ] else NULL
+    fixed.curve <- gp[[ "fixed.curve.x" ]]
+    if ( is.matrix( fixed.curve ) && !is.null( view ) )
+        return( threshold.boundaries( gate.def, fixed.curve[ 1, 2 ], NA_real_, full, view, ctx,
+                                      curves = list( x = fixed.curve ) ) )
     fixed <- gp[[ "fixed.threshold.x" ]]
     if ( has.value( fixed ) )
         return( threshold.boundaries( gate.def, as.numeric( fixed ), NA_real_, full, NULL, ctx ) )
     if ( identical( gate.def$algorithm, "replicate" ) )
         return( list() )
+    algo <- if ( has.value( gate.def$algorithm ) ) gate.def$algorithm else "tail"
+    if ( boundary.shape( gate.def, "x" ) == "sloped" && !is.null( view ) ) {
+        pair <- trim.events( cbind( full, view ), q )
+        if ( nrow( pair ) >= ag.defaults$min.events ) {
+            knots <- sloped.knots( ctx, gate.def, "x", pair[ , 1 ], pair[ , 2 ], algo, gp, "" )
+            if ( !is.null( knots ) )
+                return( threshold.boundaries( gate.def, knots[ 1, 2 ], NA_real_, full, view, ctx,
+                                              curves = list( x = knots ) ) )
+        }
+    }
     col <- trim.events( full, q )
     if ( length( col ) < ag.defaults$min.events )
         return( list() )
-    algo <- if ( has.value( gate.def$algorithm ) ) gate.def$algorithm else "tail"
     calc <- crop.to.region( col,
         as.numeric( gp[[ "axis.lo" ]] %||% default.axis.lo( algo ) ),
         as.numeric( gp[[ "axis.hi" ]] %||% ag.defaults$axis.hi ) )
@@ -288,12 +459,14 @@ calc.2dsep <- function( data, gate.def, ctx ) {
     q  <- as.numeric( gp[[ "quantile.trim" ]] %||% ag.defaults$quantile.trim )
     ch <- c( gate.def$gate.marker.x, gate.def$gate.marker.y )
     xy <- trim.events( data[ , ch, drop = FALSE ], q )
-    both.fixed <- has.value( gp[[ "fixed.threshold.x" ]] ) && has.value( gp[[ "fixed.threshold.y" ]] )
+    fixed.axis <- function( axis ) has.value( gp[[ paste0( "fixed.threshold.", axis ) ]] ) ||
+        is.matrix( gp[[ paste0( "fixed.curve.", axis ) ]] )
+    both.fixed <- fixed.axis( "x" ) && fixed.axis( "y" )
     if ( nrow( xy ) < 20L && !both.fixed )
         return( list() )
     default.algo <- if ( has.value( gate.def$algorithm ) ) gate.def$algorithm else "tail"
 
-    axis.params <- function( axis ) {
+    axis.params <- function( axis, algo ) {
         p <- gp
         p$tail.fraction <- gp[[ paste0( "tail.fraction.", axis ) ]] %||%
             gp[[ "tail.fraction" ]] %||% ag.defaults$tail.fraction
@@ -301,12 +474,21 @@ calc.2dsep <- function( data, gate.def, ctx ) {
             gp[[ "mixture.components" ]] %||% 2L
         p$mixture.cut <- gp[[ paste0( "mixture.cut.", axis ) ]] %||%
             gp[[ "mixture.cut" ]] %||% "outer"
+        p$axis.lo <- as.numeric( gp[[ paste0( "axis.lo.", axis ) ]] %||% default.axis.lo( algo ) )
+        p$axis.hi <- as.numeric( gp[[ paste0( "axis.hi.", axis ) ]] %||% ag.defaults$axis.hi )
         p
     }
 
     thresholds <- c( NA_real_, NA_real_ )
+    curves <- list()
     for ( k in 1:2 ) {
         axis <- c( "x", "y" )[ k ]
+        fixed.curve <- gp[[ paste0( "fixed.curve.", axis ) ]]
+        if ( is.matrix( fixed.curve ) ) {
+            curves[[ axis ]] <- fixed.curve
+            thresholds[ k ] <- fixed.curve[ 1, 2 ]
+            next
+        }
         fixed <- gp[[ paste0( "fixed.threshold.", axis ) ]]
         if ( has.value( fixed ) ) {
             thresholds[ k ] <- as.numeric( fixed )
@@ -317,16 +499,24 @@ calc.2dsep <- function( data, gate.def, ctx ) {
         if ( algo == "replicate" )
             return( list() )
         col <- xy[ , k ]
-        calc <- crop.to.region( col,
-            as.numeric( gp[[ paste0( "axis.lo.", axis ) ]] %||% default.axis.lo( algo ) ),
-            as.numeric( gp[[ paste0( "axis.hi.", axis ) ]] %||% ag.defaults$axis.hi ) )
+        params <- axis.params( axis, algo )
+        if ( boundary.shape( gate.def, axis ) == "sloped" ) {
+            knots <- sloped.knots( ctx, gate.def, axis, col, xy[ , 3L - k ], algo, params,
+                                   paste0( ".", axis ) )
+            if ( !is.null( knots ) ) {
+                curves[[ axis ]] <- knots
+                thresholds[ k ] <- knots[ 1, 2 ]
+                next
+            }
+        }
+        calc <- crop.to.region( col, params$axis.lo, params$axis.hi )
         if ( length( calc ) < ag.defaults$min.events ) calc <- col
-        t <- compute.threshold( calc, algo, axis.params( axis ) )
+        t <- compute.threshold( calc, algo, params )
         thresholds[ k ] <- scaled.threshold( ctx, t, gp, paste0( ".", axis ),
                                              axis.channel( gate.def, axis ) )
     }
     threshold.boundaries( gate.def, thresholds[ 1 ], thresholds[ 2 ],
-                          data[ , ch[ 1 ] ], data[ , ch[ 2 ] ], ctx )
+                          data[ , ch[ 1 ] ], data[ , ch[ 2 ] ], ctx, curves = curves )
 }
 
 
@@ -336,22 +526,43 @@ calc.2dsep <- function( data, gate.def, ctx ) {
 #'
 #' @param gate.def Gate definition.
 #' @param tx,ty Thresholds (\code{ty} \code{NA} for 1dsep).
-#' @param x.values,y.values Events on each axis (for the drawing limits).
+#' @param x.values,y.values Events on each axis (for the drawing limits); a
+#'   sloped 1dsep threshold is drawn against its view channel
+#'   (\code{y.values}).
 #' @param ctx Calculation context.
+#' @param curves Named list axis -> knots of the axes whose thresholds are
+#'   sloped; their entries keep the knots as \code{curve.x} /
+#'   \code{curve.y} and their outlines follow them.
 #'
-#' @return Named list of boundary entries; rectangles are drawn to the
+#' @return Named list of boundary entries; outlines are drawn to the
 #'   display limits, thresholds are open-ended.
 #'
 #' @keywords internal
 threshold.boundaries <- function( gate.def, tx, ty, x.values = NULL, y.values = NULL,
-                                  ctx = gate.context() ) {
+                                  ctx = gate.context(), curves = list() ) {
+    curves <- Filter( function( k ) is.matrix( k ) && nrow( k ) >= 2L, curves )
+    kx <- curves$x
+    ky <- curves$y
     xl <- axis.limits.of( ctx, gate.def$gate.marker.x, x.values )
     x.lo <- min( xl[ 1 ], tx )
     x.hi <- max( xl[ 2 ], tx )
     regions <- population.regions( gate.def )
     out <- list()
     if ( identical( gate.def$gate.type, "1dsep" ) ) {
+        if ( !is.null( kx ) ) {
+            yl <- axis.limits.of( ctx, gate.def$gate.marker.y, y.values )
+            x.lo <- min( x.lo, kx[ , 2 ] )
+            x.hi <- max( x.hi, kx[ , 2 ] )
+            y.lo <- min( yl[ 1 ], kx[ , 1 ] )
+            y.hi <- max( yl[ 2 ], kx[ , 1 ] )
+        }
         for ( p in names( regions ) ) {
+            if ( !is.null( kx ) ) {
+                out[[ p ]] <- list( boundary = sloped.side.polygon( kx, regions[[ p ]], x.lo, x.hi, y.lo, y.hi ),
+                                    threshold.x = tx, threshold.y = NA_real_,
+                                    region = regions[[ p ]], curve.x = kx )
+                next
+            }
             box <- if ( regions[[ p ]] == "below" ) rect.polygon( x.lo, tx ) else rect.polygon( tx, x.hi )
             out[[ p ]] <- list( boundary = box, threshold.x = tx, threshold.y = NA_real_,
                                 region = regions[[ p ]] )
@@ -361,10 +572,29 @@ threshold.boundaries <- function( gate.def, tx, ty, x.values = NULL, y.values = 
     yl <- axis.limits.of( ctx, gate.def$gate.marker.y, y.values )
     y.lo <- min( yl[ 1 ], ty )
     y.hi <- max( yl[ 2 ], ty )
-    for ( p in names( regions ) )
-        out[[ p ]] <- list(
-            boundary = region.polygon( regions[[ p ]], tx, ty, x.lo, x.hi, y.lo, y.hi ),
-            threshold.x = tx, threshold.y = ty, region = regions[[ p ]] )
+    if ( !is.null( kx ) ) {
+        x.lo <- min( x.lo, kx[ , 2 ] )
+        x.hi <- max( x.hi, kx[ , 2 ] )
+        y.lo <- min( y.lo, kx[ , 1 ] )
+        y.hi <- max( y.hi, kx[ , 1 ] )
+    }
+    if ( !is.null( ky ) ) {
+        y.lo <- min( y.lo, ky[ , 2 ] )
+        y.hi <- max( y.hi, ky[ , 2 ] )
+        x.lo <- min( x.lo, ky[ , 1 ] )
+        x.hi <- max( x.hi, ky[ , 1 ] )
+    }
+    fx <- threshold.function( kx, tx )
+    fy <- threshold.function( ky, ty )
+    for ( p in names( regions ) ) {
+        boundary <- if ( length( curves ) )
+            sloped.region.polygon( regions[[ p ]], fx, fy, x.lo, x.hi, y.lo, y.hi )
+        else region.polygon( regions[[ p ]], tx, ty, x.lo, x.hi, y.lo, y.hi )
+        out[[ p ]] <- list( boundary = boundary, threshold.x = tx, threshold.y = ty,
+                            region = regions[[ p ]] )
+        for ( a in names( curves ) )
+            out[[ p ]][[ paste0( "curve.", a ) ]] <- curves[[ a ]]
+    }
     out
 }
 
@@ -392,6 +622,8 @@ calc.free <- function( data, gate.def, ctx ) {
     }
     if ( identical( gate.def$algorithm, "cells" ) && has.value( y.ch ) )
         return( calc.cells( data, gate.def, ctx, pop ) )
+    if ( identical( gate.def$algorithm, "not_debris" ) && has.value( y.ch ) )
+        return( calc.not.debris( data, gate.def, ctx, pop ) )
     if ( !has.value( y.ch ) ) {
         col <- trim.events( data[ , x.ch ], q )
         if ( length( col ) < ag.defaults$min.events )
@@ -460,6 +692,133 @@ calc.cells <- function( data, gate.def, ctx, pop ) {
 }
 
 
+#' Everything but the debris corner of a scatter plot
+#'
+#' @title Not-Debris Gate Boundary
+#'
+#' @description
+#' The events of a forward against side scatter plot above the curve
+#' \eqn{FSC^w \times SSC^{2-w}} = constant placed by
+#' \code{\link{not.debris.cut}}, out to the axis limits (or just below a
+#' saturated pile).  Cells are kept wherever they sit on forward scatter, so
+#' a population that moves between samples (neutrophils in fixed whole
+#' blood) is not cut by a forward-scatter threshold.  With no debris
+#' population the gate is the whole plot.
+#'
+#' The cut is placed with equal weights (\eqn{w = 1}); its pivot is the
+#' point on that curve at the median log forward-to-side ratio of the events
+#' near it.  \code{debris.fsc.weight} (\eqn{w}, default 1, within
+#' \code{ag.defaults$debris.fsc.weight.range}) turns the curve about the
+#' pivot, changing its shape only: above 1 it leans towards a cut on
+#' forward scatter, below 1 towards a cut on side scatter.
+#' \code{threshold.factor} then moves the curve out from the corner (above
+#' 1) or in towards it (below 1) by that factor on both axes.
+#' \code{debris.gap} is passed to \code{\link{not.debris.cut}}.
+#'
+#' @inheritParams calculate.gate
+#' @param pop Population name.
+#'
+#' @return Named list with one boundary entry.
+#'
+#' @keywords internal
+calc.not.debris <- function( data, gate.def, ctx, pop ) {
+    gp <- gate.def$gate.param
+    chans <- c( gate.def$gate.marker.x, gate.def$gate.marker.y )
+    xy <- data[ , chans, drop = FALSE ]
+    if ( nrow( xy ) < 50L )
+        return( list() )
+    sat <- as.numeric( gp[[ "saturation.fraction" ]] %||% 5e-4 )
+    lims <- lapply( 1:2, function( k ) {
+        lh <- axis.limits.of( ctx, chans[ k ], xy[ , k ] )
+        pile <- saturation.cut( xy[ , k ], sat )
+        if ( !is.null( pile ) ) lh[ 2L ] <- min( lh[ 2L ], pile )
+        lh
+    } )
+    x0 <- lims[[ 1 ]][ 1 ]; x1 <- lims[[ 1 ]][ 2 ]
+    y0 <- lims[[ 2 ]][ 1 ]; y1 <- lims[[ 2 ]][ 2 ]
+    entry <- function( poly ) stats::setNames( list( list( boundary = unname( poly ),
+        threshold.x = NA_real_, threshold.y = NA_real_, region = "inside" ) ), pop )
+    on <- xy[ , 1L ] > 0 & xy[ , 2L ] > 0 & xy[ , 1L ] < x1 & xy[ , 2L ] < y1
+    if ( sum( on ) < 50L )
+        return( list() )
+    lx <- log10( xy[ on, 1L ] )
+    ly <- log10( xy[ on, 2L ] )
+    s <- lx + ly
+    cut <- not.debris.cut( s, as.numeric( gp[[ "debris.gap" ]] %||% ag.defaults$debris.gap ) )
+    if ( is.null( cut ) )
+        return( entry( rect.polygon( x0, x1, y0, y1 ) ) )
+    near <- abs( s - cut ) <= 0.1
+    d <- stats::median( if ( sum( near ) >= 20L ) ( lx - ly )[ near ] else lx - ly )
+    wr <- ag.defaults$debris.fsc.weight.range
+    wx <- min( max( as.numeric( gp[[ "debris.fsc.weight" ]] %||% ag.defaults$debris.fsc.weight ),
+                    wr[ 1 ] ), wr[ 2 ] )
+    wy <- 2 - wx
+    cut <- wx * ( cut + d ) / 2 + wy * ( cut - d ) / 2
+    cut <- cut + ( wx + wy ) * log10( threshold.factor( gp, "" ) )
+    curve.y <- function( v ) 10^( ( cut - wx * log10( v ) ) / wy )
+    curve.x <- function( v ) 10^( ( cut - wy * log10( v ) ) / wx )
+    floor <- 1e-6 * max( x1, y1 )
+    xa <- max( x0, curve.x( y1 ), floor )
+    xb <- min( x1, curve.x( max( y0, floor ) ) )
+    if ( !( xb > xa ) )
+        return( entry( rect.polygon( x0, x1, y0, y1 ) ) )
+    xs <- exp( seq( log( xa ), log( xb ), length.out = ag.slope$curve.points ) )
+    poly <- cbind( xs, curve.y( xs ) )
+    if ( xb < x1 ) poly <- rbind( poly, c( x1, curve.y( xb ) ) )
+    entry( rbind( poly, c( x1, y1 ), c( xa, y1 ), poly[ 1L, ] ) )
+}
+
+
+#' Cut between debris and cells on summed log scatter
+#'
+#' @title Not-Debris Cut
+#'
+#' @description
+#' Cut on \eqn{s = \log_{10}(FSC) + \log_{10}(SSC)} between the debris and
+#' the cells.  A Gaussian mixture (2 to
+#' \code{ag.defaults$not.debris.max.components} components, chosen by BIC)
+#' is fitted to \eqn{s} (a seeded subsample of at most
+#' \code{ag.defaults$scatter.fit.events}).  The main cell component is the
+#' heaviest of all but the lowest one; every component whose mean lies at
+#' least \code{gap} below it is debris.  The cut is the lowest point above
+#' the debris means and below the main mean where the debris components'
+#' posterior falls below 0.5.  On a scatter plot the cut is the curve
+#' forward \eqn{\times} side = constant, which follows the edge of the
+#' debris corner, so cells low on forward scatter but higher on side
+#' scatter stay above it.
+#'
+#' @param s Numeric vector of summed log10 scatter values.
+#' @param gap Smallest distance (log10 units) of a debris component's mean
+#'   below the main cell component's.
+#' @param seed Seed of the subsample (the caller's random stream is
+#'   restored).
+#'
+#' @return Numeric cut, or \code{NULL} when there is no debris population.
+#'
+#' @keywords internal
+not.debris.cut <- function( s, gap = ag.defaults$debris.gap, seed = 0L ) {
+    s <- as.numeric( s )
+    s <- s[ is.finite( s ) ]
+    if ( length( s ) < 50L )
+        return( NULL )
+    fit <- best.mixture( scatter.subsample( s, seed ), 2:ag.defaults$not.debris.max.components )
+    o <- order( fit$mean )
+    rest <- o[ -1L ]
+    main <- rest[ which.max( fit$weight[ rest ] ) ]
+    debris <- which( fit$mean <= fit$mean[ main ] - gap )
+    if ( !length( debris ) )
+        return( NULL )
+    grid <- seq( stats::quantile( s, 0.001, names = FALSE ), stats::quantile( s, 0.999, names = FALSE ),
+                 length.out = 512L )
+    dens <- vapply( seq_along( fit$mean ), function( j )
+        fit$weight[ j ] * stats::dnorm( grid, fit$mean[ j ], fit$sd[ j ] ), numeric( length( grid ) ) )
+    dens <- matrix( dens, ncol = length( fit$mean ) )
+    post <- rowSums( dens[ , debris, drop = FALSE ] ) / rowSums( dens )
+    between <- grid > max( fit$mean[ debris ] ) & grid < fit$mean[ main ] & post < 0.5
+    if ( any( between, na.rm = TRUE ) ) grid[ which( between )[ 1L ] ] else NULL
+}
+
+
 #' Debris cut of a cells gate
 #'
 #' @title Debris Cut
@@ -467,9 +826,9 @@ calc.cells <- function( data, gate.def, ctx, pop ) {
 #' @description
 #' Forward-scatter value separating debris and dead cells from the cells,
 #' before any threshold factor.  Off-scale events and a saturated pile are
-#' left out (\code{\link{saturation.cut}}) and the rest quantile-trimmed; the density used below leaves out the top 1\% of the
-#' values (off-scale events would otherwise stretch its grid).  Then, in
-#' order:
+#' left out (\code{\link{saturation.cut}}) and the rest quantile-trimmed;
+#' the density used below leaves out the top 1\% of the values (off-scale
+#' events would otherwise stretch its grid).  Then, in order:
 #' \enumerate{
 #'   \item the density minimum between the two highest density peaks, when
 #'     it is a dip (density at most \code{debris.valley.max}, default 0.5,
@@ -477,9 +836,15 @@ calc.cells <- function( data, gate.def, ctx, pop ) {
 #'     and cells as two peaks, e.g. adipose tissue);
 #'   \item else the gate's \code{debris.algorithm} (default "mixture") on
 #'     the values cropped to the \code{axis.lo}/\code{axis.hi} window, with
-#'     the gate's own parameters, when the cut lies below the density peak
-#'     where the density is at most \code{debris.max.density} (default 0.25)
-#'     of the peak;
+#'     the gate's own parameters, when the density at the cut is at most
+#'     \code{debris.max.density} (default 0.5) of the highest density above
+#'     it (the cells' peak, whether or not debris is the tallest peak
+#'     overall).  The mixture is fitted on log10 scatter, where debris, dead
+#'     cells and live cells are each close to a normal distribution (on a
+#'     linear axis the cells' long right tail takes a component of its
+#'     own), with \code{mixture.components} components (default 3) cut at
+#'     \code{mixture.cut} (default "upper", between the two highest): debris
+#'     and dead cells below, live cells above;
 #'   \item else the lower point where the density falls to
 #'     \code{edge.density} (default 0.002) of its peak: there is no debris
 #'     population to separate (e.g. spleen after singlet gating).
@@ -516,11 +881,20 @@ debris.cut <- function( x, gate.param = list() ) {
         as.numeric( gp[[ "axis.lo" ]] %||% default.axis.lo( algo ) ),
         as.numeric( gp[[ "axis.hi" ]] %||% ag.defaults$axis.hi ) )
     if ( length( calc ) < ag.defaults$min.events ) calc <- col
-    t <- compute.threshold( calc, algo, gp )
-    peak <- k$grid[ which.max( k$density ) ]
-    rel <- stats::approx( k$grid, k$density, t, rule = 2 )$y / max( k$density )
+    t <- if ( algo == "mixture" ) {
+        positive <- calc[ calc > 0 ]
+        if ( length( positive ) )
+            10^threshold.mixture( log10( positive ),
+                as.integer( gp[[ "mixture.components" ]] %||% ag.defaults$debris.mixture.components ),
+                as.character( gp[[ "mixture.cut" ]] %||% ag.defaults$debris.mixture.cut ) )
+        else 0
+    } else compute.threshold( calc, algo, gp )
+    above <- k$grid > t
+    if ( !any( above ) )
+        return( falloff )
+    rel <- stats::approx( k$grid, k$density, t, rule = 2 )$y / max( k$density[ above ] )
     max.density <- as.numeric( gp[[ "debris.max.density" ]] %||% ag.defaults$debris.max.density )
-    if ( t < peak && rel <= max.density ) t else falloff
+    if ( rel <= max.density ) t else falloff
 }
 
 

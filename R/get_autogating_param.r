@@ -208,7 +208,7 @@ get.autogating.param.minimal <- function() {
         figure.width        = 6,        # inches
         figure.height       = 6,
         figure.resolution   = 150,      # dots per inch
-        figure.point.size   = 1,        # scattermore point size (pixels)
+        figure.point.size   = 1,        # event point size (pixels)
         figure.label.size   = 3.5,      # population labels (mm)
         figure.label.alpha  = 0.7,      # label background opacity
         figure.text.size    = 11,       # axis text and titles (pt)

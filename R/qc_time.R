@@ -133,7 +133,7 @@ qc.time <- function( data, channels, time.channel = NULL,
             signal <- signal | check.signal( m, ch )
         } else {
             for ( cut in unique( stats::quantile( v, c( 0.25, 0.5, 0.75 ), names = FALSE ) ) )
-                signal <- signal | check.signal( as.numeric( rowsum( as.numeric( v > cut ), bin ) ) / bin.n, ch )
+                signal <- signal | check.signal( tabulate( bin[ v > cut ], n.bins ) / bin.n, ch )
         }
     }
 

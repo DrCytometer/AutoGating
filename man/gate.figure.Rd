@@ -24,14 +24,16 @@ origin's channels; see \code{\link{effective.gate.def}}).}
 \item{seed}{Seed of the subsample.}
 }
 \value{
-A \pkg{ggplot2} object, or \code{NULL} when the gate was not
-applied or a channel has no axis.
+An \code{ag.gate.figure} object (drawn by its \code{print}
+method), or \code{NULL} when the gate was not applied or a channel has
+no axis.
 }
 \description{
-Draws a gate on its parent population's events as applied in a gating
-result; see the file header of \code{gate_figures.R}.  At most
-\code{ap$figure.max.events} events are drawn (a seeded subsample, the
-caller's random number stream is left as it was).
+Collects what is drawn of a gate on its parent population's events as
+applied in a gating result; see the file header of
+\code{gate_figures.R}.  At most \code{ap$figure.max.events} events are
+drawn (a seeded subsample, the caller's random number stream is left as
+it was).  Printing the figure draws it on the current device.
 }
 \details{
 Figure of one gate

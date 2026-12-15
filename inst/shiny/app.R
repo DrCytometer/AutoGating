@@ -683,7 +683,8 @@ server <- function( input, output, session ) {
                 as.character( val( paste0( "ed_pop_", region.id( r ) ), f$populations[ r ] %||% "" ) ),
                 character( 1 ) ), regions ),
             width.sd = val( "ed_width", f$width.sd ), debris.algorithm = val( "ed_debris", f$debris.algorithm ),
-            edge.density = val( "ed_edge", f$edge.density ), origin = val( "ed_origin", f$origin ),
+            edge.density = val( "ed_edge", f$edge.density ),
+            debris.fsc.weight = val( "ed_fsc_weight", f$debris.fsc.weight ), origin = val( "ed_origin", f$origin ),
             mode = val( "ed_mode", f$mode ) )
         for ( axis in c( "x", "y" ) ) {
             for ( key in c( "axis.lo", "axis.hi", "tail.fraction", "threshold.factor", "fixed.threshold" ) ) {
@@ -691,9 +692,12 @@ server <- function( input, output, session ) {
                 v[[ paste0( key, ".", axis ) ]] <- val( id, f[[ paste0( key, ".", axis ) ]] )
             }
             v[[ paste0( "replicate.", axis ) ]] <- val( paste0( "ed_rep_", axis ), f[[ paste0( "replicate.", axis ) ]] )
+            v[[ paste0( "boundary.shape.", axis ) ]] <-
+                val( paste0( "ed_shape_", axis ), f[[ paste0( "boundary.shape.", axis ) ]] )
             v[[ paste0( "replicate.algorithm.", axis ) ]] <-
                 val( paste0( "ed_repalg_", axis ), f[[ paste0( "replicate.algorithm.", axis ) ]] )
         }
+        v$slope.negatives <- val( "ed_slope_neg", f$slope.negatives )
         c( v, list( old.name = f$old.name ) )
     }
 
@@ -721,10 +725,12 @@ server <- function( input, output, session ) {
                                        paste( "Population", population.keys( defs() ) ) ) )
         tags$details(
             tags$summary( title ),
+            radioButtons( ids( "shape" ), "Boundary", c( "Straight" = "straight", "Sloped" = "sloped" ),
+                          value( "boundary.shape" ), inline = TRUE ),
             numericInput( ids( "fixed_threshold" ), "Manual threshold (display units)", value( "fixed.threshold" ), step = 0.001 ),
             numericInput( ids( "axis_lo" ), "Search from (display units)", value( "axis.lo" ), min = 0, max = 1, step = 0.01 ),
             numericInput( ids( "axis_hi" ), "Search to (display units)", value( "axis.hi" ), min = 0, max = 1, step = 0.01 ),
-            numericInput( ids( "tail_fraction" ), "Tail fraction (tail algorithm)", value( "tail.fraction" ), min = 0, step = 1e-4 ),
+            numericInput( ids( "tail_fraction" ), "Tail fraction (tail algorithm, sloped boundary)", value( "tail.fraction" ), min = 0, step = 1e-4 ),
             numericInput( ids( "threshold_factor" ), "Threshold factor (raw units)", value( "threshold.factor" ), min = 0, step = 0.05 ),
             selectInput( ids( "rep" ), "Replicate from (replicate algorithm)", sources, value( "replicate" ) ),
             selectInput( ids( "repalg" ), "Algorithm on the population", setdiff( ag.threshold.algorithms, "replicate" ),
@@ -771,11 +777,18 @@ server <- function( input, output, session ) {
                 if ( type == "1dsep" ) threshold.fields( f, "x", "Threshold settings" ),
                 if ( type == "2dsep" ) tagList( threshold.fields( f, "x", "X threshold settings" ),
                                                 threshold.fields( f, "y", "Y threshold settings" ) ),
+                if ( type %in% ag.threshold.types ) radioButtons( "ed_slope_neg", "Sloped boundary traces",
+                    c( "Main population" = "main", "Rare population" = "rare" ), f$slope.negatives, inline = TRUE ),
                 if ( type == "singlets" ) numericInput( "ed_width", "Band half-width (robust SDs)", f$width.sd, min = 0.5, step = 0.5 ),
                 if ( type == "free" ) tagList(
                     selectInput( "ed_debris", "Debris cut algorithm (cells)",
                                  c( "Default" = "", setdiff( ag.threshold.algorithms, "replicate" ) ), f$debris.algorithm ),
-                    numericInput( "ed_edge", "Edge density (cells)", f$edge.density, min = 0, step = 0.001 ) ) ),
+                    numericInput( "ed_edge", "Edge density (cells)", f$edge.density, min = 0, step = 0.001 ),
+                    numericInput( "ed_threshold_factor_x", "Factor on the debris cut (cells, not_debris)",
+                                  f$threshold.factor.x, min = 0, step = 0.05 ),
+                    numericInput( "ed_fsc_weight", "Forward-scatter weight of the debris curve (not_debris)",
+                                  f$debris.fsc.weight, min = ag.defaults$debris.fsc.weight.range[ 1 ],
+                                  max = ag.defaults$debris.fsc.weight.range[ 2 ], step = 0.05 ) ) ),
             radioButtons( "ed_mode", "On each sample", c( "Fixed boundary" = "fixed", "Recalculate" = "recalculate" ),
                           f$mode, inline = TRUE )
         )

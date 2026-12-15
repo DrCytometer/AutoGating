@@ -3,10 +3,12 @@
 # One-dimensional threshold algorithms on the transformed (display) scale,
 # as in Honeychrome Automated Gating.
 #
-#   tail     the negative population is assumed symmetric about its mode
-#            (the highest density peak); the events below the mode are
-#            mirrored to model it, and the threshold leaves a fraction
-#            tail.fraction of that population above it.
+#   tail     the negative population is assumed symmetric about its peak
+#            (the tallest density peak in the lower half of the range, so a
+#            positive population larger than the negatives is not taken
+#            for them); the events below the peak are mirrored to model
+#            it, and the threshold leaves a fraction tail.fraction of that
+#            population above it.
 #   mixture  a Gaussian mixture (2 or 3 components, unequal variances) is
 #            fitted; the threshold is where two components are equally
 #            dense: the lowest and highest ("outer"), the lowest two
@@ -224,14 +226,47 @@ find.peaks <- function( d ) {
 }
 
 
+#' Peak of the negative population
+#'
+#' @title Negative Peak
+#'
+#' @description
+#' The tallest density peak in the lower \code{tail.peak.window} (half) of
+#' the range of \code{x}, counting only peaks that reach
+#' \code{tail.peak.min} (5\%) of the highest density, so that a positive
+#' population larger than the negatives (CD4 T cells outnumbering CD8 and
+#' DN cells on CD4) is not mirrored instead.  With no such peak, the highest
+#' density (as \code{\link{kde.mode}}).
+#'
+#' @param x Numeric vector.
+#'
+#' @return Numeric.
+#'
+#' @keywords internal
+negative.peak <- function( x ) {
+    x <- as.numeric( x )
+    if ( length( x ) < 3L || max( x ) == min( x ) )
+        return( if ( length( x ) ) stats::median( x ) else 0 )
+    k <- kde.grid( x )
+    cut <- min( x ) + ag.defaults$tail.peak.window * ( max( x ) - min( x ) )
+    peaks <- find.peaks( k$density )
+    peaks <- peaks[ k$grid[ peaks ] <= cut &
+                    k$density[ peaks ] >= ag.defaults$tail.peak.min * max( k$density ) ]
+    if ( length( peaks ) == 0L )
+        return( k$grid[ which.max( k$density ) ] )
+    k$grid[ peaks[ which.max( k$density[ peaks ] ) ] ]
+}
+
+
 #' Tail threshold
 #'
 #' @title Tail Threshold
 #'
 #' @description
-#' Upper tail of the negative population, assumed symmetric about its mode:
-#' \eqn{2 \cdot mode - Q_{2 f}(\mathrm{lower\ half})} for tail fraction
-#' \eqn{f}.
+#' Upper tail of the negative population, assumed symmetric about its peak
+#' (\code{\link{negative.peak}}):
+#' \eqn{2 \cdot peak - Q_{2 f}(\mathrm{events\ below\ the\ peak})} for
+#' tail fraction \eqn{f}.
 #'
 #' @param x Numeric vector.
 #' @param tail.fraction Fraction of the negative population left above the
@@ -244,12 +279,12 @@ threshold.tail <- function( x, tail.fraction = ag.defaults$tail.fraction ) {
     x <- as.numeric( x )
     if ( length( x ) < ag.defaults$min.events )
         return( if ( length( x ) ) stats::median( x ) else 0 )
-    mode <- kde.mode( x )
-    lower <- x[ x <= mode ]
+    peak <- negative.peak( x )
+    lower <- x[ x <= peak ]
     if ( length( lower ) < 5L )
         return( stats::quantile( x, 1 - tail.fraction, names = FALSE ) )
     q <- min( max( 2 * tail.fraction, 0 ), 1 )
-    2 * mode - stats::quantile( lower, q, names = FALSE )
+    2 * peak - stats::quantile( lower, q, names = FALSE )
 }
 
 
@@ -342,16 +377,26 @@ fit.mixture <- function( x, n.components, tol = 1e-3, max.iter = 200L ) {
     k <- as.integer( n.components )
     reg <- 1e-6
 
+    # One-dimensional k-means: the centres stay sorted, so each cluster is
+    # the run of sorted events between the midpoints of neighbouring
+    # centres (an event on a midpoint joins the lower cluster).
     centres <- stats::quantile( x, ( seq_len( k ) - 0.5 ) / k, names = FALSE )
-    for ( it in seq_len( 300L ) ) {
-        cl <- if ( k == 1L ) rep( 1L, n ) else
-            max.col( -abs( outer( x, centres, "-" ) ), ties.method = "first" )
-        new <- vapply( seq_len( k ), function( j ) {
-            if ( any( cl == j ) ) mean( x[ cl == j ] ) else centres[ j ]
-        }, numeric( 1 ) )
-        if ( all( new == centres ) ) break
-        centres <- new
+    used <- centres
+    if ( k > 1L ) {
+        xs <- sort( x )
+        for ( it in seq_len( 300L ) ) {
+            used <- centres
+            ends <- c( findInterval( ( used[ -k ] + used[ -1L ] ) / 2, xs ), n )
+            starts <- c( 0L, ends[ -k ] ) + 1L
+            new <- vapply( seq_len( k ), function( j )
+                if ( ends[ j ] >= starts[ j ] ) mean( xs[ starts[ j ]:ends[ j ] ] ) else used[ j ],
+                numeric( 1 ) )
+            if ( all( new == used ) ) break
+            centres <- new
+        }
     }
+    cl <- if ( k == 1L ) rep( 1L, n ) else
+        findInterval( x, ( used[ -k ] + used[ -1L ] ) / 2, left.open = TRUE ) + 1L
     resp <- matrix( 0, n, k )
     resp[ cbind( seq_len( n ), cl ) ] <- 1
 

@@ -4,15 +4,27 @@
 \alias{parse.population.key}
 \title{Parse Population Key}
 \usage{
-parse.population.key(key)
+parse.population.key(key, gates = NULL)
 }
 \arguments{
-\item{key}{Character \code{"gate/pop"} (split at the first \code{"/"}).}
+\item{key}{Character \code{"gate/pop"}.}
+
+\item{gates}{Gate names (character), or a named list of gate
+definitions, or \code{NULL}.}
 }
 \value{
 Character vector \code{c(gate, pop)}.
 }
 \description{
+Gate and population names should not contain \code{"/"} (see
+\code{\link{safe.name}}), but models saved before that rule may.  With
+\code{gates}, each \code{"/"} is tried from the left and the first split
+whose gate is one of them is used, preferring one whose population that
+gate has when \code{gates} is a named list of gate definitions.  Without
+\code{gates}, or when no split names one of them, the key is split at its
+first \code{"/"}.
+}
+\details{
 Gate and population of a population key
 }
 \keyword{internal}

@@ -16,9 +16,10 @@ threshold.}
 Numeric threshold.
 }
 \description{
-Upper tail of the negative population, assumed symmetric about its mode:
-\eqn{2 \cdot mode - Q_{2 f}(\mathrm{lower\ half})} for tail fraction
-\eqn{f}.
+Upper tail of the negative population, assumed symmetric about its peak
+(\code{\link{negative.peak}}):
+\eqn{2 \cdot peak - Q_{2 f}(\mathrm{events\ below\ the\ peak})} for
+tail fraction \eqn{f}.
 }
 \details{
 Tail threshold

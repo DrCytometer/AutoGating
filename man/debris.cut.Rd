@@ -17,9 +17,9 @@ Numeric cut.
 \description{
 Forward-scatter value separating debris and dead cells from the cells,
 before any threshold factor.  Off-scale events and a saturated pile are
-left out (\code{\link{saturation.cut}}) and the rest quantile-trimmed; the density used below leaves out the top 1\\% of the
-values (off-scale events would otherwise stretch its grid).  Then, in
-order:
+left out (\code{\link{saturation.cut}}) and the rest quantile-trimmed;
+the density used below leaves out the top 1\\% of the values (off-scale
+events would otherwise stretch its grid).  Then, in order:
 \enumerate{
 \item the density minimum between the two highest density peaks, when
 it is a dip (density at most \code{debris.valley.max}, default 0.5,
@@ -27,9 +27,15 @@ of the lower peak) with at least half of the events above it (debris
 and cells as two peaks, e.g. adipose tissue);
 \item else the gate's \code{debris.algorithm} (default "mixture") on
 the values cropped to the \code{axis.lo}/\code{axis.hi} window, with
-the gate's own parameters, when the cut lies below the density peak
-where the density is at most \code{debris.max.density} (default 0.25)
-of the peak;
+the gate's own parameters, when the density at the cut is at most
+\code{debris.max.density} (default 0.5) of the highest density above
+it (the cells' peak, whether or not debris is the tallest peak
+overall).  The mixture is fitted on log10 scatter, where debris, dead
+cells and live cells are each close to a normal distribution (on a
+linear axis the cells' long right tail takes a component of its
+own), with \code{mixture.components} components (default 3) cut at
+\code{mixture.cut} (default "upper", between the two highest): debris
+and dead cells below, live cells above;
 \item else the lower point where the density falls to
 \code{edge.density} (default 0.002) of its peak: there is no debris
 population to separate (e.g. spleen after singlet gating).

@@ -23,6 +23,9 @@
 # Colour shows the rank of each event's density (a binned two-dimensional
 # kernel density estimate over the plot), so the scale adapts to every plot
 # rather than to the single densest point.
+#
+# Figures are drawn with base graphics: the events are rasterised onto the
+# device pixels of the plot region, densest last, and drawn as one image.
 
 
 #' Axis ticks of a channel
@@ -229,8 +232,8 @@ figure.channels <- function( gate.def, boundary ) {
 #' @title Gate Annotations
 #'
 #' @description
-#' Thresholds become lines across the plot; polygons and drawn shapes
-#' become outlines.  Each population label shows its share of the parent:
+#' Thresholds become lines across the plot (a sloped threshold a path
+#' along its curve); polygons and drawn shapes become outlines.  Each population label shows its share of the parent:
 #' threshold populations are labelled in the outer corner of their region
 #' (for three quadrants, the corner opposite the missing one), polygon
 #' populations above their outline (below it when the outline reaches the
@@ -259,6 +262,8 @@ gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL ) {
                           hjust = numeric( 0 ), vjust = numeric( 0 ), stringsAsFactors = FALSE )
     add.line <- function( axis, at, lim )
         lines[ nrow( lines ) + 1L, ] <<- list( axis, clamp( at, lim ) )
+    add.path <- function( x, y, group )
+        paths <<- rbind( paths, data.frame( x = x, y = y, group = group, stringsAsFactors = FALSE ) )
     add.label <- function( p, x, y, hjust, vjust ) {
         lab <- gate.def$populations[[ p ]]$label
         if ( !has.value( lab ) ) lab <- p
@@ -304,7 +309,12 @@ gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL ) {
         t <- first$threshold.x
         if ( !has.value( t ) ) return( list( lines = lines, paths = paths, labels = labels ) )
         on.y <- !histogram && separation.axis( gate.def ) == "y"
-        if ( on.y ) add.line( "y", t, lim.y ) else add.line( "x", t, lim.x )
+        knots <- if ( histogram ) NULL else entry.curve( first, "x" )
+        if ( !is.null( knots ) ) {
+            cp <- curve.points( knots, if ( on.y ) lim.x[ 1 ] else lim.y[ 1 ],
+                                if ( on.y ) lim.x[ 2 ] else lim.y[ 2 ] )
+            add.path( if ( on.y ) cp$c else cp$t, if ( on.y ) cp$t else cp$c, "threshold.x" )
+        } else if ( on.y ) add.line( "y", t, lim.y ) else add.line( "x", t, lim.x )
         for ( p in names( boundary ) ) {
             below <- identical( regions[ p ][[ 1 ]], "below" )
             if ( on.y )
@@ -320,8 +330,16 @@ gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL ) {
 
     tx <- first$threshold.x
     ty <- first$threshold.y
-    if ( has.value( tx ) ) add.line( "x", tx, lim.x )
-    if ( has.value( ty ) ) add.line( "y", ty, lim.y )
+    kx <- entry.curve( first, "x" )
+    ky <- entry.curve( first, "y" )
+    if ( !is.null( kx ) ) {
+        cp <- curve.points( kx, lim.y[ 1 ], lim.y[ 2 ] )
+        add.path( cp$t, cp$c, "threshold.x" )
+    } else if ( has.value( tx ) ) add.line( "x", tx, lim.x )
+    if ( !is.null( ky ) ) {
+        cp <- curve.points( ky, lim.x[ 1 ], lim.x[ 2 ] )
+        add.path( cp$c, cp$t, "threshold.y" )
+    } else if ( has.value( ty ) ) add.line( "y", ty, lim.y )
     flip <- function( s ) if ( s == "-" ) "+" else "-"
     for ( p in names( boundary ) ) {
         q <- region.quadrants( regions[ p ][[ 1 ]] )
@@ -345,10 +363,11 @@ gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL ) {
 #' @title Gate Figure
 #'
 #' @description
-#' Draws a gate on its parent population's events as applied in a gating
-#' result; see the file header of \code{gate_figures.R}.  At most
-#' \code{ap$figure.max.events} events are drawn (a seeded subsample, the
-#' caller's random number stream is left as it was).
+#' Collects what is drawn of a gate on its parent population's events as
+#' applied in a gating result; see the file header of
+#' \code{gate_figures.R}.  At most \code{ap$figure.max.events} events are
+#' drawn (a seeded subsample, the caller's random number stream is left as
+#' it was).  Printing the figure draws it on the current device.
 #'
 #' @param gate.def Gate definition (a replicate gate is drawn with its
 #'   origin's channels; see \code{\link{effective.gate.def}}).
@@ -360,14 +379,9 @@ gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL ) {
 #' @param title Optional text put before the gate name (e.g. the sample).
 #' @param seed Seed of the subsample.
 #'
-#' @return A \pkg{ggplot2} object, or \code{NULL} when the gate was not
-#'   applied or a channel has no axis.
-#'
-#' @importFrom ggplot2 ggplot aes geom_histogram geom_vline geom_hline geom_path
-#' @importFrom ggplot2 geom_label scale_x_continuous scale_y_continuous
-#' @importFrom ggplot2 scale_colour_gradientn labs theme_bw theme element_blank
-#' @importFrom ggplot2 element_text guides guide_axis expansion coord_cartesian
-#' @importFrom scattermore geom_scattermore
+#' @return An \code{ag.gate.figure} object (drawn by its \code{print}
+#'   method), or \code{NULL} when the gate was not applied or a channel has
+#'   no axis.
 #'
 #' @export
 gate.figure <- function( gate.def, result, data, axes, ap, title = NULL, seed = 0L ) {
@@ -391,53 +405,21 @@ gate.figure <- function( gate.def, result, data, axes, ap, title = NULL, seed = 
         pmin( pmax( v, lim[ 1 ] ), lim[ 2 ] )
     }
     x <- squish( data[ rows, chans[ 1 ] ], ax$limits )
-    ann <- gate.annotations( gate.def, boundary, chans, ax$limits, ay$limits )
-
-    scale.for <- function( a, axis, limits = a$limits ) {
-        f <- if ( axis == "x" ) scale_x_continuous else scale_y_continuous
-        f( name = a$title, breaks = a$breaks, labels = a$labels, minor_breaks = a$minor,
-           limits = limits, expand = expansion( mult = 0.01 ) )
-    }
-
-    if ( histogram ) {
-        fig <- ggplot( data.frame( x = x ), aes( x = x ) ) +
-            geom_histogram( bins = 128L, boundary = ax$limits[ 1 ], fill = "grey55", colour = NA,
-                            na.rm = TRUE ) +
-            scale.for( ax, "x" ) +
-            scale_y_continuous( name = "Events", expand = expansion( mult = c( 0, 0.12 ) ),
-                                limits = if ( length( x ) ) NULL else c( 0, 1 ) )
-    } else {
+    y <- z <- NULL
+    point.size <- NA_real_
+    if ( !histogram ) {
         y <- squish( data[ rows, chans[ 2 ] ], ay$limits )
         z <- event.density( x, y, ax$limits, ay$limits, n = as.integer( ap$density.grid.n %||% 128L ),
                             bandwidth.factor = ap$bandwidth.factor %||% 1 )
         z <- if ( length( z ) ) rank( z ) / length( z ) else z
-        raster <- as.integer( round( 0.7 * min( ap$figure.width %||% 6, ap$figure.height %||% 6 ) *
-                                     ( ap$figure.resolution %||% 150 ) ) )
         o <- order( z )
+        x <- x[ o ]
+        y <- y[ o ]
+        z <- z[ o ]
         # Sparse populations: points grow up to 3 times figure.point.size,
         # as sqrt( 20000 / events drawn ), so a few hundred events stay visible.
         point.size <- ( ap$figure.point.size %||% 1 ) * min( 3, max( 1, sqrt( 20000 / max( length( x ), 1L ) ) ) )
-        fig <- ggplot( data.frame( x = x[ o ], y = y[ o ], z = z[ o ] ), aes( x = x, y = y, colour = z ) ) +
-            geom_scattermore( pointsize = point.size, pixels = rep( raster, 2L ) ) +
-            scale_colour_gradientn( colours = c( "#0000FF", "#00FFFF", "#00FF00", "#FFFF00", "#FF0000" ),
-                                    limits = c( 0, 1 ), guide = "none" ) +
-            scale.for( ax, "x", NULL ) + scale.for( ay, "y", NULL ) +
-            coord_cartesian( xlim = ax$limits, ylim = ay$limits, expand = TRUE )
     }
-
-    v <- ann$lines[ ann$lines$axis == "x", , drop = FALSE ]
-    h <- ann$lines[ ann$lines$axis == "y", , drop = FALSE ]
-    if ( nrow( v ) ) fig <- fig + geom_vline( data = v, aes( xintercept = at ), colour = "black", linewidth = 0.6 )
-    if ( nrow( h ) ) fig <- fig + geom_hline( data = h, aes( yintercept = at ), colour = "black", linewidth = 0.6 )
-    if ( nrow( ann$paths ) )
-        fig <- fig + geom_path( data = ann$paths, aes( x = x, y = y, group = group ),
-                                inherit.aes = FALSE, colour = "black", linewidth = 0.6 )
-    if ( nrow( ann$labels ) )
-        fig <- fig + geom_label( data = ann$labels,
-                                 aes( x = x, y = y, label = text, hjust = hjust, vjust = vjust ),
-                                 inherit.aes = FALSE, size = ap$figure.label.size %||% 3.5,
-                                 lineheight = 0.9,
-                                 fill = sprintf( "#FFFFFF%02X", as.integer( round( 255 * ap$figure.label.alpha %||% 0.7 ) ) ) )
 
     parent <- if ( has.value( gate.def$parent.gate ) )
         sprintf( "%s/%s", gate.def$parent.gate, gate.def$parent.popul %||% "" ) else "all events"
@@ -449,20 +431,158 @@ gate.figure <- function( gate.def, result, data, axes, ap, title = NULL, seed = 
         sub <- paste0( sub, "; flagged ", status$flag,
                        if ( nzchar( status$message %||% "" ) ) paste0( ": ", status$message ) else "" )
     text.size <- ap$figure.text.size %||% 11
-    wrap <- function( s, size ) paste( strwrap( s, width = max( 20L, floor( 0.8 * 72 * ( ap$figure.width %||% 6 ) /
-                                                                          ( 0.6 * size ) ) ) ),
-                                       collapse = "\n" )
-    fig <- fig + labs( title = wrap( if ( is.null( title ) ) name else paste0( title, ": ", name ),
-                                     1.2 * text.size ),
-                       subtitle = wrap( sub, 0.75 * text.size ) ) +
-        theme_bw( base_size = text.size ) +
-        theme( aspect.ratio = 1, panel.grid = element_blank(),
-               plot.subtitle = element_text( size = 0.75 * text.size ) )
-    if ( utils::packageVersion( "ggplot2" ) >= "3.5.0" ) {
-        minor.guide <- function() guide_axis( minor.ticks = TRUE )
-        fig <- fig + guides( x = minor.guide(), y = if ( histogram ) "axis" else minor.guide() )
+    wrap <- function( s, size ) strwrap( s, width = max( 20L, floor( 0.8 * 72 * ( ap$figure.width %||% 6 ) /
+                                                                   ( 0.6 * size ) ) ) )
+
+    structure( list(
+        histogram  = histogram,
+        x = x, y = y, z = z,
+        ax = ax, ay = ay,
+        annotations = gate.annotations( gate.def, boundary, chans, ax$limits, ay$limits ),
+        title      = wrap( if ( is.null( title ) ) name else paste0( title, ": ", name ), 1.2 * text.size ),
+        subtitle   = wrap( sub, 0.75 * text.size ),
+        point.size = point.size,
+        text.size  = text.size,
+        label.size = ap$figure.label.size %||% 3.5,
+        label.alpha = ap$figure.label.alpha %||% 0.7
+    ), class = "ag.gate.figure" )
+}
+
+
+#' Draw a gate figure
+#'
+#' @title Print Gate Figure
+#'
+#' @description
+#' Draws a figure made by \code{\link{gate.figure}} on the current device
+#' with base graphics.  Events are rasterised onto the device pixels of the
+#' plot region in order of increasing density, so each pixel shows the
+#' densest event drawn on it; a point covers the pixels within half its
+#' size of its centre.  The device is left with the plot region's
+#' coordinates, so locations on the figure (e.g. clicks) read in display
+#' units.
+#'
+#' @param x An \code{ag.gate.figure} object.
+#' @param ... Ignored.
+#'
+#' @return \code{x}, invisibly.
+#'
+#' @importFrom graphics par plot.new plot.window rasterImage rect abline lines
+#' @importFrom graphics text strwidth strheight axis box mtext
+#' @importFrom grDevices dev.size colorRampPalette as.raster
+#'
+#' @export
+print.ag.gate.figure <- function( x, ... ) {
+    fig <- x
+    pt.per.mm <- 72.27 / 25.4
+    lwd.mm <- function( mm ) mm * pt.per.mm
+    n.title <- length( fig$title )
+    n.sub <- length( fig$subtitle )
+    sub.base <- 0.5
+    title.base <- sub.base + 0.75 * n.sub + 0.35
+    par( ps = fig$text.size, mar = c( 3.1, 4.2, title.base + 1.2 * n.title + 0.3, 1 ),
+         pty = "s", las = 1, mgp = c( 2, 0.5, 0 ), tcl = -0.3, xpd = FALSE, lheight = 0.9 )
+    plot.new()
+
+    ax <- fig$ax
+    pad <- function( lim ) lim + c( -0.01, 0.01 ) * diff( lim )
+    xlim <- pad( ax$limits )
+    if ( fig$histogram ) {
+        breaks <- seq( ax$limits[ 1 ], ax$limits[ 2 ], length.out = 129L )
+        counts <- if ( length( fig$x ) )
+            tabulate( findInterval( fig$x, breaks, rightmost.closed = TRUE, all.inside = TRUE ), 128L )
+        else integer( 128L )
+        ylim <- c( 0, if ( any( counts > 0 ) ) 1.12 * max( counts ) else 1 )
+        plot.window( xlim, ylim, xaxs = "i", yaxs = "i" )
+        rect( breaks[ -129L ], 0, breaks[ -1L ], counts, col = "grey55", border = "grey55", lwd = 0.5 )
+    } else {
+        ay <- fig$ay
+        ylim <- pad( ay$limits )
+        plot.window( xlim, ylim, xaxs = "i", yaxs = "i" )
+        if ( length( fig$x ) ) {
+            usr <- par( "usr" )
+            px <- dev.size( "px" ) * par( "pin" ) / par( "din" )
+            w <- max( 1L, round( px[ 1 ] ) )
+            h <- max( 1L, round( px[ 2 ] ) )
+            col <- pmin( pmax( floor( ( fig$x - usr[ 1 ] ) / ( usr[ 2 ] - usr[ 1 ] ) * w ), 0 ), w - 1 )
+            row <- pmin( pmax( floor( ( usr[ 4 ] - fig$y ) / ( usr[ 4 ] - usr[ 3 ] ) * h ), 0 ), h - 1 )
+            img <- rep( NA_real_, w * h )
+            img[ col * h + row + 1 ] <- fig$z
+            img <- matrix( img, h, w )
+            r <- fig$point.size / 2 + 0.5
+            k <- floor( r )
+            if ( k >= 1L ) {
+                out <- img
+                for ( dx in -k:k ) for ( dy in -k:k ) {
+                    if ( ( dx == 0 && dy == 0 ) || dx^2 + dy^2 >= r^2 ) next
+                    shifted <- matrix( NA_real_, h, w )
+                    rs <- max( 1, 1 + dy ):min( h, h + dy )
+                    cs <- max( 1, 1 + dx ):min( w, w + dx )
+                    shifted[ rs, cs ] <- img[ rs - dy, cs - dx ]
+                    out <- pmax( out, shifted, na.rm = TRUE )
+                }
+                img <- out
+            }
+            palette <- colorRampPalette( c( "#0000FF", "#00FFFF", "#00FF00", "#FFFF00", "#FF0000" ),
+                                         space = "Lab" )( 256L )
+            colours <- matrix( "transparent", h, w )
+            on <- !is.na( img )
+            colours[ on ] <- palette[ pmin( 256L, floor( img[ on ] * 255 ) + 1L ) ]
+            rasterImage( as.raster( colours ), usr[ 1 ], usr[ 3 ], usr[ 2 ], usr[ 4 ], interpolate = FALSE )
+        }
     }
-    fig
+
+    ann <- fig$annotations
+    lwd <- lwd.mm( 0.6 )
+    if ( nrow( ann$lines ) ) {
+        abline( v = ann$lines$at[ ann$lines$axis == "x" ], lwd = lwd )
+        abline( h = ann$lines$at[ ann$lines$axis == "y" ], lwd = lwd )
+    }
+    for ( g in unique( ann$paths$group ) ) {
+        p <- ann$paths[ ann$paths$group == g, , drop = FALSE ]
+        lines( p$x, p$y, lwd = lwd )
+    }
+    if ( nrow( ann$labels ) ) {
+        cex <- fig$label.size * pt.per.mm / fig$text.size
+        fill <- sprintf( "#FFFFFF%02X", as.integer( round( 255 * fig$label.alpha ) ) )
+        usr <- par( "usr" )
+        for ( i in seq_len( nrow( ann$labels ) ) ) {
+            l <- ann$labels[ i, ]
+            y.at <- if ( is.finite( l$y ) ) l$y else usr[ 4 ]
+            pad.x <- 0.5 * strwidth( "m", cex = cex )
+            pad.y <- 0.35 * strheight( "M", cex = cex )
+            bw <- strwidth( l$text, cex = cex ) + 2 * pad.x
+            bh <- strheight( l$text, cex = cex ) + 2 * pad.y
+            x0 <- l$x - l$hjust * bw
+            y0 <- y.at - l$vjust * bh
+            rect( x0, y0, x0 + bw, y0 + bh, col = fill, border = "black", lwd = lwd.mm( 0.25 ) )
+            text( x0 + pad.x + l$hjust * ( bw - 2 * pad.x ), y0 + bh / 2, l$text, cex = cex,
+                  adj = c( l$hjust, 0.5 ) )
+        }
+    }
+
+    tick.axis <- function( side, a ) {
+        if ( length( a$minor ) )
+            axis( side, at = a$minor, labels = FALSE, tcl = -0.15, lwd = 0, lwd.ticks = 0.8, col.ticks = "grey20" )
+        axis( side, at = a$breaks, labels = a$labels, lwd = 0, lwd.ticks = 0.8, col.ticks = "grey20",
+              col.axis = "grey30", cex.axis = 0.8 )
+    }
+    tick.axis( 1, ax )
+    mtext( ax$title, side = 1, line = 1.9 )
+    if ( fig$histogram ) {
+        axis( 2, lwd = 0, lwd.ticks = 0.8, col.ticks = "grey20", col.axis = "grey30", cex.axis = 0.8 )
+        mtext( "Events", side = 2, line = 3, las = 0 )
+    } else {
+        tick.axis( 2, ay )
+        mtext( ay$title, side = 2, line = 3, las = 0 )
+    }
+    box( col = "grey20", lwd = 0.8 )
+
+    for ( i in seq_len( n.sub ) )
+        mtext( fig$subtitle[ i ], side = 3, line = sub.base + 0.75 * ( n.sub - i ), adj = 0, cex = 0.75 )
+    for ( i in seq_len( n.title ) )
+        mtext( fig$title[ i ], side = 3, line = title.base + 1.2 * ( n.title - i ), adj = 0, cex = 1.2 )
+    invisible( x )
 }
 
 
@@ -487,6 +607,8 @@ gate.figure <- function( gate.def, result, data, axes, ap, title = NULL, seed = 
 #'
 #' @return Character vector of the files written, invisibly.
 #'
+#' @importFrom grDevices dev.off
+#'
 #' @export
 write.gate.figures <- function( gate.defs, result, data, fcs.setup, ap, dir, title = NULL,
                                 seed = ap$seed %||% 0L ) {
@@ -505,9 +627,9 @@ write.gate.figures <- function( gate.defs, result, data, fcs.setup, ap, dir, tit
         number <- if ( has.value( g$gate.number ) ) as.integer( g$gate.number ) else i
         file <- file.path( dir, sprintf( "%0*d_%s.png", width, number,
                                          gsub( "[^A-Za-z0-9._+-]+", "_", g$gate.name ) ) )
-        ggplot2::ggsave( file, fig, device = ragg::agg_png,
-                         width = ap$figure.width %||% 6, height = ap$figure.height %||% 6,
-                         units = "in", dpi = ap$figure.resolution %||% 150 )
+        ragg::agg_png( file, width = ap$figure.width %||% 6, height = ap$figure.height %||% 6,
+                       units = "in", res = ap$figure.resolution %||% 150 )
+        tryCatch( print( fig ), finally = dev.off() )
         files <- c( files, file )
     }
     invisible( files )

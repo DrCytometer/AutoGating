@@ -20,19 +20,31 @@ Named list with one boundary entry.
 }
 \description{
 A trapezoid around the main diagonal of the area and height (or width)
-channels.  The line is a robust (Huber M-estimator) fit,
-\code{\link[MASS]{rlm}} of height on area, after Carlos's
-\code{gate.singlet} for the Symphony.  The spread about it grows with
-the signal, so the residuals are taken relative to the area value and
-the half-width at area \eqn{x} is \code{width.sd} SDs times \eqn{x}.
-The SD comes from the residuals above the line only (the singlet side;
-doublets lie below it): the median positive relative residual divided by
-\eqn{\Phi^{-1}(0.75)}, the half-normal median, so doublets do not widen
-the band.  The band is symmetric about the line.  The left end is the debris cut on the
-area channel (\code{\link{debris.cut}}) and the right end the point where
-the area channel's density falls to \code{edge.density} of its peak (or
-just below a saturated pile).  Events below the left end, including
-those with an area value at or below zero, are left out of the fit.
+channels.  The line runs through the origin, with the slope a robust
+(Huber M-estimator, \code{\link[MASS]{rlm}}) estimate of the
+height-to-area ratio: a single particle's pulse height is proportional
+to its area, from debris to the largest cells, while a line with an
+intercept, fitted to the cells, misses the small events.  The spread
+about it grows with the signal, so the residuals are taken relative to
+the area value and the half-width at area \eqn{x} is \code{width.sd} SDs
+times \eqn{x}.  The SD comes from the residuals above the line only (the
+singlet side; doublets lie below it): the median positive relative
+residual divided by \eqn{\Phi^{-1}(0.75)}, the half-normal median, so
+doublets do not widen the band.
+
+The band runs between the lowest and highest points where the area
+channel's density is at least \code{edge.density} (default 0.002) of its
+peak, ending just below a saturated pile on the area channel.  The gate
+removes doublets only: debris and dead cells on the diagonal stay in it,
+for the scatter gates to separate.  Saturated events and events at or
+below zero on the area channel are left out of the fit.
+
+The \code{"singlets_mixture"} algorithm instead takes the band from the
+populations on the height-to-area ratio (\code{\link{singlet.ratio.band}}),
+so populations with different ratios (neutrophils and lymphocytes) are
+not mistaken for spread, and runs it from the lowest event to the
+saturation cut or the top of the axis.  It needs debris removed upstream
+(a \code{"not_debris"} gate).
 }
 \details{
 Singlet gate

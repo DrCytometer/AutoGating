@@ -26,11 +26,17 @@ List with \code{boundaries} and \code{report} (named character
 vector channel -> "same", "remapped" or "unknown").
 }
 \description{
-Moves thresholds, ranges and polygon vertices from the transforms they
-were calculated in to other transforms (raw units in between).
-Thresholds convert exactly; polygons of polygon gates and shapes as drawn
-are first densified along each edge.  Channels whose transforms match, or
-that lack parameters on either side, are left unchanged.
+Moves thresholds, the knots of sloped thresholds (on both channels),
+ranges and polygon vertices from the transforms they were calculated in
+to other transforms (raw units in between).
+Thresholds convert exactly.  With \code{points.per.edge} above 1, the
+edges of polygon gates and shapes as drawn longer than
+\code{ag.defaults$densify.spacing} are cut into pieces (at most
+\code{points.per.edge}) before conversion, and the converted outline is
+simplified to within \code{ag.defaults$simplify.tolerance}, so repeated
+conversions keep the vertices the shape needs rather than multiplying
+them.  Channels whose transforms match, or that lack parameters on
+either side, are left unchanged.
 }
 \details{
 Convert gate boundaries between channel transforms

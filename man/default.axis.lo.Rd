@@ -13,7 +13,7 @@ default.axis.lo(algorithm)
 Numeric fraction of the range.
 }
 \description{
-\code{tail} mirrors the events below the negative population's mode, so
+\code{tail} mirrors the events below the negative population's peak, so
 it starts uncropped; other algorithms drop the lowest 1\\% of the range.
 }
 \details{

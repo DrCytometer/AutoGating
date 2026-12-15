@@ -20,7 +20,11 @@
 #
 # Marker medians.  The median of each lineage and activation channel in
 # each population (display scale), from samples where the population has
-# at least min.marker.events events (default 20).  The channels that define
+# at least min.marker.events events (default 20).  A population is tested
+# only when its median event count across the samples (zero where absent)
+# reaches 30, since medians of a population sparse in most samples are
+# mostly sampling noise, and when it is measured in at least 3 samples of
+# every group.  The channels that define
 # a population (those of its own gate and the gates above it) are left
 # out.  With population.first (default), each population is a family: it
 # is screened on all its markers together (Simes) and its markers are
@@ -47,7 +51,8 @@
 
 ds.defaults <- list( min.samples.per.group = 3L, min.measured.samples = 3L,
                      min.nonzero.samples = 3L, min.parent.events = 20L,
-                     min.marker.events = 20L, pval.threshold = 0.05,
+                     min.marker.events = 20L, min.median.marker.events = 30L,
+                     pval.threshold = 0.05,
                      fc.threshold = 0.5, marker.threshold = 0.03 )
 
 
@@ -166,14 +171,24 @@ ancestor.channels <- function( gate.defs, gate.name ) {
 #' @param exclude.gating.markers Leave out the channels defining each
 #'   population.
 #' @param min.events Smallest population whose medians are used.
+#' @param min.median.events Populations whose median event count across
+#'   \code{samples} (zero where absent) is below this are dropped.
+#' @param groups Group of each sample (named by sample), or \code{NULL}.
+#'   When given, a population must be measured in at least
+#'   \code{ds.defaults$min.samples.per.group} samples of every group among
+#'   \code{samples}, so no group's mean rests on one or two medians.
 #'
 #' @return List with values (samples x features), meta (feature,
-#'   population, label, channel) and dropped (population keys).
+#'   population, label, channel), dropped (every dropped population key),
+#'   sparse (dropped by the median event count) and thin.groups (dropped by
+#'   the per-group rule).
 #'
 #' @keywords internal
 marker.median.table <- function( medians, population.table, samples, gate.defs,
                                  exclude.gating.markers = TRUE,
-                                 min.events = ds.defaults$min.marker.events ) {
+                                 min.events = ds.defaults$min.marker.events,
+                                 min.median.events = ds.defaults$min.median.marker.events,
+                                 groups = NULL ) {
     pt <- population.table[ population.table$sample %in% samples, , drop = FALSE ]
     md <- medians[ medians$sample %in% samples, , drop = FALSE ]
     n <- stats::setNames( pt$n.events, paste( pt$sample, pt$key, sep = "\r" ) )
@@ -182,12 +197,30 @@ marker.median.table <- function( medians, population.table, samples, gate.defs,
     values <- list()
     meta <- list()
     dropped <- character( 0 )
+    sparse <- character( 0 )
+    thin.groups <- character( 0 )
+    group.names <- if ( is.null( groups ) ) character( 0 ) else
+        sort( unique( as.character( groups[ intersect( samples, names( groups ) ) ] ) ) )
+    group.names <- group.names[ !is.na( group.names ) & nzchar( group.names ) ]
     for ( key in keys ) {
         k <- n[ paste( samples, key, sep = "\r" ) ]
+        if ( length( samples ) && stats::median( ifelse( is.na( k ), 0, k ) ) < min.median.events ) {
+            dropped <- c( dropped, key )
+            sparse <- c( sparse, key )
+            next
+        }
         measured <- samples[ !is.na( k ) & k >= min.events & samples %in% md$sample[ md$key == key ] ]
         if ( length( measured ) < ds.defaults$min.measured.samples ) {
             dropped <- c( dropped, key )
             next
+        }
+        if ( length( group.names ) ) {
+            per.group <- table( factor( as.character( groups[ measured ] ), levels = group.names ) )
+            if ( min( per.group ) < ds.defaults$min.samples.per.group ) {
+                dropped <- c( dropped, key )
+                thin.groups <- c( thin.groups, key )
+                next
+            }
         }
         gate <- parse.population.key( key )[ 1L ]
         skip <- if ( exclude.gating.markers ) ancestor.channels( gate.defs, gate ) else character( 0 )
@@ -208,7 +241,7 @@ marker.median.table <- function( medians, population.table, samples, gate.defs,
           meta = if ( length( meta ) ) do.call( rbind, meta ) else
               data.frame( feature = character( 0 ), population = character( 0 ), label = character( 0 ),
                           channel = character( 0 ), stringsAsFactors = FALSE ),
-          dropped = dropped )
+          dropped = dropped, sparse = sparse, thin.groups = thin.groups )
 }
 
 
@@ -565,11 +598,20 @@ differential.statistics <- function(
     mt <- NULL
     if ( run.markers ) {
         mt <- marker.median.table( gating$medians, gating$population.table, samples,
-                                   gating$model$gate.definitions, exclude.gating.markers, min.marker.events )
-        if ( length( mt$dropped ) )
+                                   gating$model$gate.definitions, exclude.gating.markers, min.marker.events,
+                                   groups = stats::setNames( group, samples ) )
+        too.few <- setdiff( mt$dropped, c( mt$sparse, mt$thin.groups ) )
+        if ( length( mt$sparse ) )
+            notes <- c( notes, sprintf( "Populations with a median of fewer than %d events per sample were left out of the marker tests: %s",
+                                        ds.defaults$min.median.marker.events, paste( mt$sparse, collapse = ", " ) ) )
+        if ( length( too.few ) )
             notes <- c( notes, sprintf( "Populations with %d or more events in fewer than %d samples were left out of the marker tests: %s",
                                         min.marker.events, ds.defaults$min.measured.samples,
-                                        paste( mt$dropped, collapse = ", " ) ) )
+                                        paste( too.few, collapse = ", " ) ) )
+        if ( length( mt$thin.groups ) )
+            notes <- c( notes, sprintf( "Populations with %d or more events in fewer than %d samples of some group were left out of the marker tests: %s",
+                                        min.marker.events, ds.defaults$min.samples.per.group,
+                                        paste( mt$thin.groups, collapse = ", " ) ) )
         if ( ncol( mt$values ) >= 3L ) {
             markers <- test( mt$values )
             markers <- merge( markers, mt$meta, by = "feature", sort = FALSE )
