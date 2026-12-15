@@ -18,8 +18,8 @@ fj.piece(pop, source, mapping, exp)
 \value{
 List with pop, channels, shape (template entry without
 population fields), extent (per channel c(lo, hi), NA open-ended),
-signs (per channel "+", "-", or NA for a scatter channel of a 2-D
-gate), notes and singlets.
+signs (per channel "+", "-", or NA for both channels of a shape drawn
+on two scatter channels), notes and singlets.
 }
 \description{
 One FlowJo population on the display scale

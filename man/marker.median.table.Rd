@@ -10,7 +10,9 @@ marker.median.table(
   samples,
   gate.defs,
   exclude.gating.markers = TRUE,
-  min.events = ds.defaults$min.marker.events
+  min.events = ds.defaults$min.marker.events,
+  min.median.events = ds.defaults$min.median.marker.events,
+  groups = NULL
 )
 }
 \arguments{
@@ -27,10 +29,20 @@ marker.median.table(
 population.}
 
 \item{min.events}{Smallest population whose medians are used.}
+
+\item{min.median.events}{Populations whose median event count across
+\code{samples} (zero where absent) is below this are dropped.}
+
+\item{groups}{Group of each sample (named by sample), or \code{NULL}.
+When given, a population must be measured in at least
+\code{ds.defaults$min.samples.per.group} samples of every group among
+\code{samples}, so no group's mean rests on one or two medians.}
 }
 \value{
 List with values (samples x features), meta (feature,
-population, label, channel) and dropped (population keys).
+population, label, channel), dropped (every dropped population key),
+sparse (dropped by the median event count) and thin.groups (dropped by
+the per-group rule).
 }
 \description{
 Marker medians per sample

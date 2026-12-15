@@ -12,8 +12,10 @@ boundary.drift(gate.def, boundary, reference)
 \item{boundary, reference}{Boundary entries.}
 }
 \value{
-Largest threshold shift (threshold gates) or centroid distance
-(polygon gates), in transformed units; \code{NA} when not comparable.
+Largest threshold shift (threshold gates; for a sloped threshold
+the largest shift along it, over the other channel's range covered by
+either boundary's knots) or centroid distance (polygon gates), in
+transformed units; \code{NA} when not comparable.
 }
 \description{
 Distance a recalculated boundary moved

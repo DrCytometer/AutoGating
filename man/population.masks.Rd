@@ -20,7 +20,9 @@ Named list population -> logical vector over the rows of
 \code{data}; empty when a channel is missing or the boundary is empty.
 }
 \description{
-Threshold gates are open-ended (\code{x >= t} is the positive side);
+Threshold gates are open-ended (\code{x >= t} is the positive side; a
+sloped threshold \code{t} is taken at each event's value on the other
+channel);
 polygons and ranges contain the events inside them, with events beyond
 the display limits tested on the axis edge.
 }

@@ -100,8 +100,13 @@ Each gate has a type, a parent population and an algorithm:
 
 - **singlets**: a band around the line of FSC-H against FSC-A; doublets fall
   below it. The band is 3 robust standard deviations wide (`width.sd`).
+  "singlets_mixture" instead spans the populations on the height-to-area
+  ratio (neutrophils and lymphocytes sit at different ratios); it needs
+  debris removed above it.
 - **free**: "cells" draws a rectangle on FSC and SSC from the debris cut up
-  to where the cells' density fades; "all" is the outline of every event.
+  to where the cells' density fades; "not_debris" keeps everything above a
+  curve that cuts off the debris corner, so cells low on FSC but higher on
+  SSC stay in; "all" is the outline of every event.
 - **1dsep**: one threshold on one channel, giving the populations below and
   above it. It can be shown against a second channel.
 - **2dsep**: a threshold on each of two channels, giving four quadrants;

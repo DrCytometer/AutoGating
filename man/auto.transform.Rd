@@ -8,7 +8,8 @@ auto.transform(
   fcs.setup,
   events = NULL,
   channels = NULL,
-  headroom = ag.defaults$auto.w.headroom
+  headroom = ag.defaults$auto.w.headroom,
+  samples = NULL
 )
 }
 \arguments{
@@ -20,6 +21,9 @@ auto.transform(
 \item{channels}{Channels to fit (default every logicle channel).}
 
 \item{headroom}{Passed to \code{\link{parks.moore.w}}.}
+
+\item{samples}{Samples whose events W is fitted on (default every
+loaded sample).}
 }
 \value{
 The setup with \code{fcs.expr.data} and \code{ap$transform},
@@ -29,13 +33,14 @@ fitted channels (\code{\link{retransform.channel}}).
 \description{
 Sets the logicle width W of every logicle channel of a setup from its
 own events (\code{\link{parks.moore.w}} on the raw values of the
-\code{events}, pooled over the samples), keeping T, M and A, and
-re-expresses all events on the new transforms.  Pass the events of a
-cells or singlets population: off-scale and debris events spread far
-below zero and widen W (Honeychrome fits W on its Singlets or Cells
-population).  \code{\link{define.gates}} and
-\code{\link{run.autogating}} convert a model's boundaries to these
-transforms (\code{\link{remap.model}}).
+\code{events}, read per sample), keeping T, M and A, and re-expresses
+all events on the new transforms.  Pass the events of a cells or
+singlets population: off-scale and debris events spread far below zero
+and widen W (Honeychrome fits W on its Singlets or Cells population).
+A channel with no negative population in any sample (under 1\\% of the
+events below zero) is left unchanged, with a message naming it.
+\code{\link{define.gates}} and \code{\link{run.autogating}} convert a
+model's boundaries to these transforms (\code{\link{remap.model}}).
 }
 \details{
 Logicle widths fitted to the data

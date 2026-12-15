@@ -17,8 +17,10 @@ List with \code{model} and \code{messages}.
 \description{
 Fills the defaults Honeychrome fills (empty populations, parameters and
 statistics parents, a "root" parent, per-gate application modes),
-repairs statistics parents ending in "/", checks the hierarchy for
-cycles and names untrained gates.
+repairs statistics parents ending in "/", replaces "/" in gate and
+population names (\code{\link{replace.name.slashes}}), checks the
+hierarchy for cycles, simplifies the outlines of shapes as drawn
+(\code{\link{simplify.templates}}) and names untrained gates.
 }
 \details{
 Validate and complete a model read from a file

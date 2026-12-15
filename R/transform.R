@@ -147,20 +147,78 @@ same.transform <- function( a, b, tol = 1e-9 ) {
 #' transform.
 #'
 #' @param coords Polygon vertices (n x 2 matrix).
-#' @param points.per.edge Points per edge, including its first vertex.
+#' @param points.per.edge Pieces each edge is cut into.
+#' @param max.spacing When given, an edge is cut only into as many pieces
+#'   (up to \code{points.per.edge}) as keep them no longer than this, so a
+#'   polygon whose edges are already short gains no points and repeated
+#'   conversions do not multiply its vertices.
 #'
-#' @return Matrix with \code{(n - 1) * points.per.edge + 1} rows.
+#' @return Matrix of the vertices with the added points.
 #'
 #' @keywords internal
-densify.polygon <- function( coords, points.per.edge = 64L ) {
+densify.polygon <- function( coords, points.per.edge = 64L, max.spacing = NULL ) {
     n <- nrow( coords )
     if ( n < 2L )
         return( coords )
-    t <- seq( 0, 1, length.out = points.per.edge + 1L )[ seq_len( points.per.edge ) ]
-    idx <- rep( seq_len( n - 1L ), each = points.per.edge )
+    pieces <- rep( as.integer( points.per.edge ), n - 1L )
+    if ( !is.null( max.spacing ) && max.spacing > 0 ) {
+        len <- sqrt( rowSums( ( coords[ -1L, , drop = FALSE ] - coords[ -n, , drop = FALSE ] )^2 ) )
+        pieces <- pmin( pieces, pmax( 1L, as.integer( ceiling( len / max.spacing ) ) ) )
+    }
+    idx <- rep( seq_len( n - 1L ), times = pieces )
+    t <- unlist( lapply( pieces, function( k ) ( seq_len( k ) - 1 ) / k ) )
     a <- coords[ idx, , drop = FALSE ]
     b <- coords[ idx + 1L, , drop = FALSE ]
-    unname( rbind( a + rep( t, times = n - 1L ) * ( b - a ), coords[ n, , drop = FALSE ] ) )
+    unname( rbind( a + t * ( b - a ), coords[ n, , drop = FALSE ] ) )
+}
+
+
+#' Drop polygon vertices that do not change its outline
+#'
+#' @title Simplify Polygon
+#'
+#' @description
+#' Drops the vertices of a closed polygon that lie within \code{tolerance}
+#' of the straight line through the vertices kept on either side of them
+#' (Douglas-Peucker).  The outline moves by at most \code{tolerance}; the
+#' first and last vertex are kept, so a closed polygon stays closed.
+#'
+#' @param coords Polygon vertices (n x 2 matrix).
+#' @param tolerance Largest distance of a dropped vertex from the outline.
+#'
+#' @return Matrix of the kept vertices.
+#'
+#' @keywords internal
+simplify.polygon <- function( coords, tolerance ) {
+    n <- nrow( coords )
+    if ( n < 4L )
+        return( coords )
+    keep <- logical( n )
+    keep[ c( 1L, n ) ] <- TRUE
+    split <- which.max( sqrt( ( coords[ , 1 ] - coords[ 1, 1 ] )^2 + ( coords[ , 2 ] - coords[ 1, 2 ] )^2 ) )
+    keep[ split ] <- TRUE
+    stack <- list( c( 1L, split ), c( split, n ) )
+    while ( length( stack ) ) {
+        ij <- stack[[ length( stack ) ]]
+        stack[[ length( stack ) ]] <- NULL
+        i <- ij[ 1L ]
+        j <- ij[ 2L ]
+        if ( j - i < 2L ) next
+        a <- coords[ i, ]
+        ab <- coords[ j, ] - a
+        pts <- coords[ ( i + 1L ):( j - 1L ), , drop = FALSE ]
+        len <- sqrt( sum( ab^2 ) )
+        dist <- if ( len == 0 ) sqrt( ( pts[ , 1 ] - a[ 1 ] )^2 + ( pts[ , 2 ] - a[ 2 ] )^2 )
+                else abs( ab[ 1 ] * ( pts[ , 2 ] - a[ 2 ] ) - ab[ 2 ] * ( pts[ , 1 ] - a[ 1 ] ) ) / len
+        k <- which.max( dist )
+        if ( dist[ k ] > tolerance ) {
+            m <- i + k
+            keep[ m ] <- TRUE
+            stack[[ length( stack ) + 1L ]] <- c( i, m )
+            stack[[ length( stack ) + 1L ]] <- c( m, j )
+        }
+    }
+    coords[ keep, , drop = FALSE ]
 }
 
 
@@ -169,11 +227,17 @@ densify.polygon <- function( coords, points.per.edge = 64L ) {
 #' @title Remap Boundaries
 #'
 #' @description
-#' Moves thresholds, ranges and polygon vertices from the transforms they
-#' were calculated in to other transforms (raw units in between).
-#' Thresholds convert exactly; polygons of polygon gates and shapes as drawn
-#' are first densified along each edge.  Channels whose transforms match, or
-#' that lack parameters on either side, are left unchanged.
+#' Moves thresholds, the knots of sloped thresholds (on both channels),
+#' ranges and polygon vertices from the transforms they were calculated in
+#' to other transforms (raw units in between).
+#' Thresholds convert exactly.  With \code{points.per.edge} above 1, the
+#' edges of polygon gates and shapes as drawn longer than
+#' \code{ag.defaults$densify.spacing} are cut into pieces (at most
+#' \code{points.per.edge}) before conversion, and the converted outline is
+#' simplified to within \code{ag.defaults$simplify.tolerance}, so repeated
+#' conversions keep the vertices the shape needs rather than multiplying
+#' them.  Channels whose transforms match, or that lack parameters on
+#' either side, are left unchanged.
 #'
 #' @param gate.defs List of gate definitions.
 #' @param boundaries Named list gate -> population -> boundary entry.
@@ -228,15 +292,29 @@ remap.boundaries <- function( gate.defs, boundaries, src.params, dst.params,
                 if ( k <= length( convs ) && !is.null( convs[[ k ]] ) && has.value( e[[ key ]] ) )
                     e[[ key ]] <- convs[[ k ]]( e[[ key ]] )
             }
+            for ( axis in c( "x", "y" ) ) {
+                knots <- entry.curve( e, axis )
+                if ( is.null( knots ) || length( shape ) ) next
+                along <- converter( axis.channel( eff, axis ) )
+                cond <- condition.channel( eff, axis )
+                across <- if ( is.null( cond ) ) NULL else converter( cond )
+                if ( !is.null( along ) ) knots[ , 2 ] <- along( knots[ , 2 ] )
+                if ( !is.null( across ) ) knots[ , 1 ] <- across( knots[ , 1 ] )
+                e[[ paste0( "curve.", axis ) ]] <- clean.knots( knots )
+            }
             if ( !is.null( e[[ "range" ]] ) && !is.null( convs[[ 1L ]] ) )
                 e[[ "range" ]] <- convs[[ 1L ]]( e[[ "range" ]] )
             b <- e[[ "boundary" ]]
             if ( is.matrix( b ) && ncol( b ) == 2L && nrow( b ) > 0L ) {
-                if ( isTRUE( eff$gate.type %in% ag.polygon.types ) || length( shape ) )
-                    b <- densify.polygon( b, points.per.edge )
+                dense <- points.per.edge > 1L &&
+                    ( isTRUE( eff$gate.type %in% ag.polygon.types ) || length( shape ) > 0L )
+                if ( dense )
+                    b <- densify.polygon( b, points.per.edge, max.spacing = ag.defaults$densify.spacing )
                 for ( k in seq_len( min( 2L, length( convs ) ) ) )
                     if ( !is.null( convs[[ k ]] ) )
                         b[ , k ] <- convs[[ k ]]( b[ , k ] )
+                if ( dense )
+                    b <- simplify.polygon( b, ag.defaults$simplify.tolerance )
                 e[[ "boundary" ]] <- b
             }
             entries[[ p ]] <- e
@@ -304,6 +382,55 @@ remap.model <- function( model, dst.params ) {
 }
 
 
+#' Negative reference value of one channel
+#'
+#' @title Negative Reference
+#'
+#' @description
+#' The negative value \eqn{r} of Parks, Roederer & Moore 2006 for one
+#' channel.  A sample counts only when its negative events are a population
+#' (at least \code{min.fraction} of its events): in a channel where nearly
+#' every event is positive, the few negative events are outliers whose 5th
+#' percentile can lie a hundred times further out than the spread at zero.
+#' \eqn{r} is the median over the samples with at least \code{min.events}
+#' negative events of each one's 5th percentile of the negative events, so
+#' one sample cannot set it; when no sample has that many, the 5th
+#' percentile of the counted samples' negative events pooled, if they reach
+#' \code{min.events} together.
+#'
+#' @param x List of numeric vectors of raw values, one per sample (a
+#'   numeric vector is one sample).
+#' @param min.fraction Smallest share of a sample's events below zero for
+#'   its negatives to count.
+#' @param min.events Fewest negative events for a sample's own estimate.
+#'
+#' @return Numeric \eqn{r}, or \code{NULL} when no sample counts.
+#'
+#' @keywords internal
+negative.reference <- function( x, min.fraction = ag.defaults$auto.w.min.negative.fraction,
+                                min.events = ag.defaults$auto.w.min.negative.events ) {
+    if ( !is.list( x ) ) x <- list( x )
+    own <- numeric( 0 )
+    counted <- list()
+    for ( a in x ) {
+        a <- as.numeric( a )
+        a <- a[ is.finite( a ) ]
+        if ( length( a ) == 0L ) next
+        neg <- a[ a < 0 ]
+        if ( length( neg ) == 0L || length( neg ) < min.fraction * length( a ) ) next
+        counted[[ length( counted ) + 1L ]] <- neg
+        if ( length( neg ) >= min.events )
+            own <- c( own, stats::quantile( neg, 0.05, names = FALSE ) )
+    }
+    if ( length( own ) )
+        return( stats::median( own ) )
+    pooled <- unlist( counted )
+    if ( length( pooled ) && length( pooled ) >= min.events )
+        return( stats::quantile( pooled, 0.05, names = FALSE ) )
+    NULL
+}
+
+
 #' Logicle width from the negative events
 #'
 #' @title Parks-Moore Logicle Width
@@ -311,28 +438,28 @@ remap.model <- function( model, dst.params ) {
 #' @description
 #' Logicle width basis for one channel after Parks, Roederer & Moore,
 #' Cytometry A 2006 (Eq. 6): \eqn{W = (M - \log_{10}(T / (k |r|))) / 2},
-#' with \eqn{r} the 5th percentile of the negative raw values, \eqn{k} the
-#' headroom, \eqn{T} the top of scale and \eqn{M} the channel's logicle M;
-#' 0.5 without negative values.  Clamped to \eqn{[0, M/2]}.  The same rule
-#' as Honeychrome's auto-transform (\code{parks_moore_w}).
+#' with \eqn{r} from \code{\link{negative.reference}} (one vector of
+#' events per sample), \eqn{k} the headroom, \eqn{T} the top of scale and
+#' \eqn{M} the channel's logicle M.  Clamped to \eqn{[0, M/2]}.  The same
+#' rule as Honeychrome's auto-transform (\code{parks_moore_w}).
 #'
-#' @param x Numeric vector of raw (compensated) values, pooled over the
-#'   samples.
+#' @param x List of numeric vectors of raw (compensated) values, one per
+#'   sample; a numeric vector is one sample.
 #' @param top Top of scale \eqn{T} in raw units.
 #' @param decades Logicle \eqn{M}.
 #' @param headroom \eqn{k} (default \code{ag.defaults$auto.w.headroom}, 2).
 #'
-#' @return Numeric W.
+#' @return Numeric W, or \code{NULL} when the channel has no negative
+#'   population to set W from.
 #'
 #' @export
 parks.moore.w <- function( x, top, decades, headroom = ag.defaults$auto.w.headroom ) {
-    neg <- x[ is.finite( x ) & x < 0 ]
-    if ( length( neg ) == 0L )
-        return( 0.5 )
-    r <- as.numeric( stats::quantile( neg, 0.05, names = FALSE ) )
-    if ( r == 0 )
-        return( 0.5 )
+    r <- negative.reference( x )
+    if ( is.null( r ) || r == 0 )
+        return( NULL )
     w <- ( decades - log10( top / ( headroom * abs( r ) ) ) ) / 2
+    if ( !is.finite( w ) )
+        return( NULL )
     max( 0, min( decades / 2, w ) )
 }
 
@@ -344,19 +471,22 @@ parks.moore.w <- function( x, top, decades, headroom = ag.defaults$auto.w.headro
 #' @description
 #' Sets the logicle width W of every logicle channel of a setup from its
 #' own events (\code{\link{parks.moore.w}} on the raw values of the
-#' \code{events}, pooled over the samples), keeping T, M and A, and
-#' re-expresses all events on the new transforms.  Pass the events of a
-#' cells or singlets population: off-scale and debris events spread far
-#' below zero and widen W (Honeychrome fits W on its Singlets or Cells
-#' population).  \code{\link{define.gates}} and
-#' \code{\link{run.autogating}} convert a model's boundaries to these
-#' transforms (\code{\link{remap.model}}).
+#' \code{events}, read per sample), keeping T, M and A, and re-expresses
+#' all events on the new transforms.  Pass the events of a cells or
+#' singlets population: off-scale and debris events spread far below zero
+#' and widen W (Honeychrome fits W on its Singlets or Cells population).
+#' A channel with no negative population in any sample (under 1\% of the
+#' events below zero) is left unchanged, with a message naming it.
+#' \code{\link{define.gates}} and \code{\link{run.autogating}} convert a
+#' model's boundaries to these transforms (\code{\link{remap.model}}).
 #'
 #' @param fcs.setup Setup from \code{\link{setup.autogating}}.
 #' @param events Row indices (or logical) of the events W is fitted on;
 #'   \code{NULL} (default) uses every event.
 #' @param channels Channels to fit (default every logicle channel).
 #' @param headroom Passed to \code{\link{parks.moore.w}}.
+#' @param samples Samples whose events W is fitted on (default every
+#'   loaded sample).
 #'
 #' @return The setup with \code{fcs.expr.data} and \code{ap$transform},
 #'   \code{ap$transform.inv} and \code{ap$transform.params} replaced on the
@@ -364,18 +494,39 @@ parks.moore.w <- function( x, top, decades, headroom = ag.defaults$auto.w.headro
 #'
 #' @export
 auto.transform <- function( fcs.setup, events = NULL, channels = NULL,
-                            headroom = ag.defaults$auto.w.headroom ) {
-    rows <- if ( is.null( events ) ) seq_len( nrow( fcs.setup$fcs.expr.data ) ) else events
+                            headroom = ag.defaults$auto.w.headroom, samples = NULL ) {
+    n <- nrow( fcs.setup$fcs.expr.data )
+    rows <- if ( is.null( events ) ) seq_len( n ) else if ( is.logical( events ) ) which( events ) else events
+    by.sample <- fcs.setup$fcs.event.sample
+    if ( length( by.sample ) != n )
+        by.sample <- factor( rep( "all", n ) )
+    if ( !is.null( samples ) ) {
+        unknown <- setdiff( samples, levels( by.sample ) )
+        if ( length( unknown ) )
+            stop( "Samples not in the setup: ", paste( unknown, collapse = ", " ) )
+        rows <- rows[ by.sample[ rows ] %in% samples ]
+    }
+    groups <- droplevels( by.sample[ rows ] )
     params <- fcs.setup$ap$transform.params
     is.logicle <- vapply( params, function( p ) !is.null( p ) && identical( as.numeric( p$id ), 1 ), logical( 1 ) )
     chans <- intersect( names( params )[ is.logicle ], colnames( fcs.setup$fcs.expr.data ) )
     if ( !is.null( channels ) )
         chans <- intersect( chans, channels )
+    skipped <- character( 0 )
     for ( ch in chans ) {
         p <- params[[ ch ]]
         raw <- fcs.setup$ap$transform.inv[[ ch ]]( fcs.setup$fcs.expr.data[ rows, ch ] )
-        p$logicle.w <- parks.moore.w( raw, as.numeric( p$scale.t ), as.numeric( p$logicle.m ), headroom )
+        w <- parks.moore.w( split( raw, groups ), as.numeric( p$scale.t ), as.numeric( p$logicle.m ), headroom )
+        if ( is.null( w ) ) {
+            skipped <- c( skipped, ch )
+            next
+        }
+        p$logicle.w <- w
         fcs.setup <- retransform.channel( fcs.setup, ch, p )
     }
+    if ( length( skipped ) )
+        message( sprintf( "Left unchanged, with no negative population in any sample (under %s of the events below zero): %s.",
+                          paste0( 100 * ag.defaults$auto.w.min.negative.fraction, "%" ),
+                          paste( skipped, collapse = ", " ) ) )
     fcs.setup
 }

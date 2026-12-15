@@ -8,10 +8,8 @@
 # parameter object and function arguments.
 
 utils::globalVariables( c(
-    # gate figures
-    "x", "y", "z", "at", "group", "text", "hjust", "vjust",
     # statistics figures
-    "logFC", "neglog10p", "significance", "display", "comparison",
+    "group", "logFC", "neglog10p", "significance", "display", "comparison",
     "value", "group.position", "star"
 ) )
 

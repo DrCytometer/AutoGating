@@ -86,3 +86,31 @@ test_that( "an import that leaves no gate stops with the reasons", {
     expect_error( suppressMessages( import.flowjo.workspace( path, fcs.setup, list() ) ),
                   "No gates could be imported.*Dropped 'Cells'" )
 } )
+
+box.piece <- function( x0, x1, y0, y1 ) list( shape = list( boundary = rect.polygon( x0, x1, y0, y1 ) ) )
+
+test_that( "a sibling layout keeps a parameter that separates no two shapes", {
+    plan <- fj.quadrant.layout( list( box.piece( 0.35, 0.8, 0.25, 0.7 ), box.piece( 0.05, 0.3, 0.05, 0.7 ) ) )
+    expect_equal( plan$gate.type, "2dsep" )
+    expect_equal( plan$regions, c( "x+y+", "x-y-|x-y+" ) )
+} )
+
+test_that( "sibling shapes keep an axis whose edges leave out events", {
+    set.seed( 2 )
+    n <- 6000
+    kind <- sample( 0:2, n, replace = TRUE, prob = c( 0.6, 0.35, 0.05 ) )
+    data <- cbind( CD16 = ifelse( kind == 1, stats::rnorm( n, 0.75, 0.05 ), stats::rnorm( n, 0.2, 0.05 ) ),
+                   SSC = ifelse( kind == 0, stats::rnorm( n, 0.15, 0.04 ), stats::rnorm( n, 0.7, 0.06 ) ) )
+    drawn <- function( neut, eos ) list( gate.name = "Gran", gate.type = "2dsep", gate.marker.x = "CD16",
+        gate.marker.y = "SSC", algorithm = "imported",
+        populations = list( Neut = list( region = "x+y+" ), Eos = list( region = "x-y+" ) ),
+        template = list( Neut = list( shape.channels = c( "CD16", "SSC" ), boundary = neut ),
+                         Eos = list( shape.channels = c( "CD16", "SSC" ), boundary = eos ) ) )
+    expect_null( fj.separating.axis.dropped( drawn( rect.polygon( 0.55, 1, 0.4, 1 ),
+                                                    rect.polygon( 0, 0.45, 0.5, 1 ) ), data ) )
+    whole <- drawn( rect.polygon( 0.55, 1, -0.2, 1.2 ), rect.polygon( -0.2, 0.45, -0.2, 1.2 ) )
+    expect_identical( fj.separating.axis.dropped( whole, data ), "y" )
+    one <- fj.without.axis( whole, "y" )
+    expect_equal( c( one$gate.type, one$gate.marker.x ), c( "1dsep", "CD16" ) )
+    expect_equal( vapply( one$populations, `[[`, "", "region" ), c( Neut = "above", Eos = "below" ) )
+} )

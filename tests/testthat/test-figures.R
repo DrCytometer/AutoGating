@@ -79,6 +79,12 @@ test_that( "a gate figure is drawn from the gating result", {
     axes <- lapply( c( a = "a", b = "b" ), function( ch ) list( title = ch, kind = "fluorescence",
         limits = c( 0, 1 ), breaks = c( 0, 0.5, 1 ), labels = c( "0", "0.5", "1" ), minor = numeric( 0 ) ) )
     fig <- gate.figure( gate, res, data, axes, list( figure.max.events = 200L ) )
-    expect_s3_class( fig, "ggplot" )
+    expect_s3_class( fig, "ag.gate.figure" )
+    expect_length( fig$x, 200L )
+    file <- tempfile( fileext = ".png" )
+    ragg::agg_png( file, width = 4, height = 4, units = "in", res = 72 )
+    print( fig )
+    grDevices::dev.off()
+    expect_true( file.exists( file ) )
     expect_null( gate.figure( modifyList( gate, list( gate.name = "missing" ) ), res, data, axes, list() ) )
 } )

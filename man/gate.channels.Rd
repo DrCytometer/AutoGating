@@ -10,7 +10,8 @@ gate.channels(gate.def)
 \item{gate.def}{Gate definition.}
 }
 \value{
-Character vector: x, plus y for 2dsep, singlets and free gates.
+Character vector: x, plus y for 2dsep, singlets and free gates
+and for a 1dsep gate whose threshold slopes with its view channel.
 }
 \description{
 Channels a gate reads

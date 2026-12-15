@@ -7,7 +7,8 @@
 fj.quadrant.layout(grp)
 }
 \arguments{
-\item{grp}{List of pieces drawn on two fluorescence channels.}
+\item{grp}{List of pieces drawn on two threshold channels (fluorescence,
+or fluorescence and scatter).}
 }
 \value{
 List with gate.type, sep and regions, or \code{NULL} when no
@@ -20,9 +21,15 @@ quadrant goes to the shape covering most of it when that shape covers at
 least a quarter of it and most of what is drawn there.  A shape's region
 is the union of its quadrants.  The layout with the fewest mismatched
 cells wins (drawn but given to another shape or none, plus a quarter of
-those given but not drawn).  The gate separates on one parameter only
-when one threshold alone does nearly as well and the other threshold
-separates no two shapes.
+those given but not drawn).
+
+Both parameters are kept whenever a two-parameter layout exists: the
+drawn area cannot tell whether a threshold that separates no two shapes
+leaves out events (lymphocytes below granulocytes drawn on side scatter,
+say).  Whether it does is decided on the review events when the gate is
+converted (\code{\link{fj.separating.axis.dropped}}).  The gate
+separates on one parameter (1dsep) only when no two-parameter layout
+gives every shape a region and a one-parameter layout does.
 }
 \details{
 Quadrant layout reproducing sibling shapes

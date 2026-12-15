@@ -4,15 +4,20 @@
 \alias{densify.polygon}
 \title{Densify Polygon}
 \usage{
-densify.polygon(coords, points.per.edge = 64L)
+densify.polygon(coords, points.per.edge = 64L, max.spacing = NULL)
 }
 \arguments{
 \item{coords}{Polygon vertices (n x 2 matrix).}
 
-\item{points.per.edge}{Points per edge, including its first vertex.}
+\item{points.per.edge}{Pieces each edge is cut into.}
+
+\item{max.spacing}{When given, an edge is cut only into as many pieces
+(up to \code{points.per.edge}) as keep them no longer than this, so a
+polygon whose edges are already short gains no points and repeated
+conversions do not multiply its vertices.}
 }
 \value{
-Matrix with \code{(n - 1) * points.per.edge + 1} rows.
+Matrix of the vertices with the added points.
 }
 \description{
 Inserts evenly spaced points along each edge, so that a polygon keeps its

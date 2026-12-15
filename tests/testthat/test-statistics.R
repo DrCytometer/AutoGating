@@ -26,3 +26,18 @@ test_that( "frequencies are compared on the samples where the parent is large en
     expect_equal( unique( res$frequencies$comparison ), "treated arm vs ctrl" )
     expect_true( all( res$frequencies$logFC > 0 ) )
 } )
+
+test_that( "marker medians of sparse populations and thin groups are not tested", {
+    samples <- sprintf( "s%d", 1:8 )
+    groups <- stats::setNames( rep( c( "a", "b" ), each = 4 ), samples )
+    n <- list( `g/common` = rep( 500, 8 ), `g/sparse` = c( 40, 40, 40, 10, 10, 10, 10, 10 ),
+               `g/onesided` = c( 300, 300, 300, 300, 300, 0, 0, 0 ) )
+    pt <- do.call( rbind, lapply( names( n ), function( k )
+        data.frame( sample = samples, key = k, label = k, n.events = n[[ k ]], stringsAsFactors = FALSE ) ) )
+    pt <- pt[ pt$n.events > 0, ]
+    md <- data.frame( sample = pt$sample, key = pt$key, channel = "M", median = 0.5, stringsAsFactors = FALSE )
+    mt <- marker.median.table( md, pt, samples, list(), groups = groups )
+    expect_equal( mt$meta$population, "g/common" )
+    expect_equal( mt$sparse, "g/sparse" )
+    expect_equal( mt$thin.groups, "g/onesided" )
+} )

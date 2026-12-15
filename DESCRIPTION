@@ -1,6 +1,6 @@
 Package: AutoGating
 Title: Automated Flow Cytometry Gating Pipeline
-Version: 0.3.0
+Version: 0.4.0
 Authors@R: c(
     person(
       "Oliver", "Burton",
@@ -46,10 +46,10 @@ Imports:
     jsonlite,
     MASS (>= 7.3-55),
     ggplot2 (>= 3.4.0),
+    graphics,
     grDevices,
     limma,
     ragg,
-    scattermore (>= 0.8),
     stats,
     tools,
     utils,
@@ -69,4 +69,4 @@ Remotes:
     DrCytometer/AutoSpectral
 URL: https://github.com/DrCytometer/AutoGating
 BugReports: https://github.com/DrCytometer/AutoGating/issues
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

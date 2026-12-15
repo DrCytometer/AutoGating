@@ -17,12 +17,20 @@
 #   axis.lo/.hi, tail.fraction, threshold.factor, fixed.threshold
 #                         per axis "x" and "y" (1dsep: "x" only); NA leaves
 #                         the engine default
+#   boundary.shape        per axis: "straight" or "sloped" (see
+#                         sloped_thresholds.R)
+#   slope.negatives       "main" or "rare": the negatives a sloped
+#                         threshold traces
 #   replicate             per axis: "gate:<name>" copies that gate's
 #                         threshold on the same channel; "population:<key>"
 #                         calculates it on that population with
 #                         replicate.algorithm
 #   width.sd              singlets band half-width (robust SDs)
 #   debris.algorithm, edge.density   cells gate
+#   debris.fsc.weight     not_debris gate: forward-scatter weight of its
+#                         curve
+#   threshold.factor.x    free gates: factor on the debris cut (cells) or
+#                         the debris curve (not_debris)
 #   origin                origin gate of a "replicate" gate
 #   mode                  "fixed" or "recalculate" when applied to samples
 #
@@ -114,7 +122,7 @@ gate.form.values <- function( gate.def = NULL, mode = "fixed" ) {
         algorithm.y = gp$algorithm.y %||% gate.def$algorithm %||% "",
         populations = names.by.region,
         width.sd = num( "width.sd" ), debris.algorithm = gp$debris.algorithm %||% "",
-        edge.density = num( "edge.density" ),
+        edge.density = num( "edge.density" ), debris.fsc.weight = num( "debris.fsc.weight" ),
         origin = gate.def$origin.gate %||% "", mode = mode )
     for ( axis in c( "x", "y" ) ) {
         s <- suffix( axis )
@@ -129,7 +137,12 @@ gate.form.values <- function( gate.def = NULL, mode = "fixed" ) {
             else ""
         v[[ paste0( "replicate.algorithm.", axis ) ]] <-
             if ( is.list( src ) && has.value( src$algorithm ) ) src$algorithm else "mixture"
+        shape <- gp[[ paste0( "boundary.shape", s ) ]]
+        v[[ paste0( "boundary.shape.", axis ) ]] <-
+            if ( ( two || axis == "x" ) && isTRUE( shape %in% c( "sloped", "hinge", "curve" ) ) ) "sloped"
+            else "straight"
     }
+    v$slope.negatives <- if ( identical( gp$slope.negatives, "rare" ) ) "rare" else "main"
     v
 }
 
@@ -142,7 +155,8 @@ gate.form.values <- function( gate.def = NULL, mode = "fixed" ) {
 #' Builds a gate definition from the fields described in the file header of
 #' \code{gate_editing.R}.  Fields of \code{old} the form does not show
 #' (number, statistics parents, drawn shapes, other parameters, population
-#' flags) are kept.
+#' flags) are kept, except that an axis switched to the mixture algorithm
+#' from another starts from the default mixture (2 components, outer cut).
 #'
 #' @param v Named list of form fields.
 #' @param old Gate definition being edited, or \code{NULL}.
@@ -183,8 +197,18 @@ gate.from.form <- function( v, old = NULL ) {
             s <- if ( two ) paste0( ".", axis ) else ""
             for ( key in c( "axis.lo", "axis.hi", "tail.fraction", "threshold.factor" ) )
                 set( paste0( key, s ), v[[ paste0( key, ".", axis ) ]] )
-            set( paste0( "fixed.threshold.", axis ), v[[ paste0( "fixed.threshold.", axis ) ]] )
             algo <- if ( two ) v[[ paste0( "algorithm.", axis ) ]] else v$algorithm
+            if ( identical( algo, "mixture" ) && !is.null( old ) &&
+                 !identical( axis.algorithm( old, axis ), "mixture" ) )
+                for ( key in c( "mixture.components", "mixture.cut" ) )
+                    gp[[ paste0( key, s ) ]] <- NULL
+            shape <- v[[ paste0( "boundary.shape.", axis ) ]]
+            if ( !is.null( shape ) ) {
+                key <- paste0( "boundary.shape", s )
+                gp[[ key ]] <- if ( identical( shape, "sloped" ) ) "sloped"
+                    else if ( !is.null( gp[[ key ]] ) ) "straight" else NULL
+            }
+            set( paste0( "fixed.threshold.", axis ), v[[ paste0( "fixed.threshold.", axis ) ]] )
             src <- v[[ paste0( "replicate.", axis ) ]] %||% ""
             gp[[ paste0( "replicate.", axis ) ]] <- if ( identical( algo, "replicate" ) ) {
                 if ( startsWith( src, "gate:" ) ) list( gate = substring( src, 6L ) )
@@ -194,6 +218,8 @@ gate.from.form <- function( v, old = NULL ) {
                 else stop( sprintf( "Axis %s replicates a threshold: choose its source.", axis ) )
             } else NULL
         }
+        if ( !is.null( v$slope.negatives ) )
+            gp$slope.negatives <- if ( identical( v$slope.negatives, "rare" ) ) "rare" else NULL
         if ( two ) {
             gp$algorithm.x <- v$algorithm.x
             gp$algorithm.y <- v$algorithm.y
@@ -208,6 +234,8 @@ gate.from.form <- function( v, old = NULL ) {
         g$algorithm <- v$algorithm %||% "cells"
         gp$debris.algorithm <- value( v$debris.algorithm )
         set( "edge.density", v$edge.density )
+        set( "debris.fsc.weight", v$debris.fsc.weight )
+        set( "threshold.factor", v$threshold.factor.x )
     } else {
         g$algorithm <- "replicate"
     }

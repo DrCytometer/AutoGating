@@ -7,7 +7,7 @@
 fj.separating.axis.dropped(gate.def, parent)
 }
 \arguments{
-\item{gate.def}{2dsep gate definition with one population.}
+\item{gate.def}{2dsep gate definition with drawn shapes.}
 
 \item{parent}{Parent events.}
 }
@@ -15,6 +15,14 @@ fj.separating.axis.dropped(gate.def, parent)
 "x", "y" or \code{NULL}.
 }
 \description{
-Axis of a single drawn shape that separates nothing
+For each axis, the largest share, over the gate's drawn shapes, of the
+parent's events within a shape's band on the other axis that the
+shape's edges on this axis leave out.  An axis whose share is at most
+\code{fj.review$separates.min} separates nothing; when both do, the one
+leaving out fewer events.  An axis is not judged when a shape's band
+holds fewer than 20 events.
+}
+\details{
+Axis of a drawn 2dsep gate that separates nothing
 }
 \keyword{internal}

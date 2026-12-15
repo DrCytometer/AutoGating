@@ -22,10 +22,21 @@
 #     otherwise the 25% rule: "mixture" when more than 25% of the parent is
 #             drawn positive, else "tail"
 #   2dsep gates: the best-fitting combination of candidates per axis, else
-#     the 25% rule per axis.  A single shape whose edges on one axis leave
-#     out at most 1% of the parent's events within its band on the other
-#     axis separates nothing there, and the gate becomes 1dsep on the other
-#     axis.
+#     the 25% rule per axis.  When no drawn shape's edges on one axis leave
+#     out more than 1% of the parent's events within the shape's band on
+#     the other axis, that axis separates nothing, and the gate becomes
+#     1dsep on the other axis.  So does a single shape with one leaning edge that is the
+#     separating edge of both axes (a quadrant drawn under a diagonal
+#     stream): its '-' axis is dropped and the other separates, sloped.
+#   Sloped thresholds: a threshold gate is proposed with a sloped threshold
+#     on a channel when a drawn shape's separating edge leans across the
+#     plot: it moves at least fj.review$sloped.edge.min transformed units
+#     over the middle 80% of the shape's extent on the other channel, and
+#     steadily (|Spearman| at least fj.review$sloped.edge.monotone, which an
+#     ellipse's rounded edge is not).  The rare-population negatives are
+#     proposed when the shapes as drawn hold less than
+#     fj.review$rare.positive.fraction of the parent on the positive side of
+#     every sloped axis.
 #   scatter shapes: "cells".  The side kept comes from the drawn shape: the
 #     debris side only when its upper edge on the forward-scatter axis lies
 #     below the density peak.
@@ -43,7 +54,9 @@
 fj.review <- list( centred.below.zero = 0.40, spans.zero.below = 0.05, replicate.positive = 0.40,
                    separates.min = 0.01, fit.max.events = 10000L, evidence.min.events = 50L,
                    score.min.positive = 0.02, bimodal.delta.bic = 10,
-                   overlap.limit = 0.5, overlap.min.events = 20L, overlap.same.as.ancestor = 0.9 )
+                   overlap.limit = 0.5, overlap.min.events = 20L, overlap.same.as.ancestor = 0.9,
+                   sloped.edge.min = 0.05, sloped.edge.monotone = 0.8, sloped.edge.rows = 25L,
+                   rare.positive.fraction = 0.02 )
 
 # 3-component mixtures are not conversion candidates (Oliver, 2026-11-20):
 # their cut is unstable between training sets; set one by hand if needed.
@@ -110,33 +123,166 @@ fj.shape.extent <- function( gate.def, pop, channel ) {
 }
 
 
-#' Axis of a single drawn shape that separates nothing
+#' Axis of a drawn 2dsep gate that separates nothing
 #' @title Separating Axis Dropped
-#' @param gate.def 2dsep gate definition with one population.
+#' @description
+#' For each axis, the largest share, over the gate's drawn shapes, of the
+#' parent's events within a shape's band on the other axis that the
+#' shape's edges on this axis leave out.  An axis whose share is at most
+#' \code{fj.review$separates.min} separates nothing; when both do, the one
+#' leaving out fewer events.  An axis is not judged when a shape's band
+#' holds fewer than 20 events.
+#' @param gate.def 2dsep gate definition with drawn shapes.
 #' @param parent Parent events.
 #' @return "x", "y" or \code{NULL}.
 #' @keywords internal
 fj.separating.axis.dropped <- function( gate.def, parent ) {
-    if ( !identical( gate.def$gate.type, "2dsep" ) || length( gate.def$populations ) != 1L ||
+    pops <- names( gate.def$populations )
+    if ( !identical( gate.def$gate.type, "2dsep" ) || length( pops ) == 0L ||
          !is.shape.boundary( gate.def$template ) )
         return( NULL )
-    pop <- names( gate.def$populations )
     chans <- c( x = gate.def$gate.marker.x, y = gate.def$gate.marker.y )
     if ( !all( chans %in% colnames( parent ) ) ) return( NULL )
-    ext <- lapply( chans, function( ch ) fj.shape.extent( gate.def, pop, ch ) )
-    if ( any( vapply( ext, is.null, logical( 1 ) ) ) ) return( NULL )
-    inside <- lapply( c( x = "x", y = "y" ), function( a ) {
-        v <- parent[ , chans[[ a ]] ]
-        v >= ext[[ a ]][ 1L ] & v <= ext[[ a ]][ 2L ]
-    } )
-    cuts <- c()
-    for ( a in c( "x", "y" ) ) {
-        band <- inside[[ if ( a == "x" ) "y" else "x" ]]
-        if ( sum( band ) >= 20L ) cuts[ a ] <- 1 - mean( inside[[ a ]][ band ] )
+    cuts <- list( x = numeric( 0 ), y = numeric( 0 ) )
+    for ( pop in pops ) {
+        ext <- lapply( chans, function( ch ) fj.shape.extent( gate.def, pop, ch ) )
+        if ( any( vapply( ext, is.null, logical( 1 ) ) ) ) return( NULL )
+        inside <- lapply( c( x = "x", y = "y" ), function( a ) {
+            v <- parent[ , chans[[ a ]] ]
+            v >= ext[[ a ]][ 1L ] & v <= ext[[ a ]][ 2L ]
+        } )
+        for ( a in c( "x", "y" ) ) {
+            band <- inside[[ if ( a == "x" ) "y" else "x" ]]
+            cuts[[ a ]] <- c( cuts[[ a ]], if ( sum( band ) >= 20L ) 1 - mean( inside[[ a ]][ band ] ) else NA_real_ )
+        }
     }
+    cuts <- unlist( lapply( cuts, function( v ) if ( length( v ) && !anyNA( v ) ) max( v ) ) )
     if ( length( cuts ) != 2L ) return( NULL )
     axis <- names( cuts )[ which.min( cuts ) ]
     if ( cuts[[ axis ]] <= fj.review$separates.min ) axis else NULL
+}
+
+
+#' Separating edge of a drawn shape
+#' @title Separating Edge
+#' @param coords Closed polygon (n x 2 matrix).
+#' @param k Column of the separation channel.
+#' @param sign \code{"+"} (a population above the threshold: the lowest
+#'   crossing) or \code{"-"} (the highest).
+#' @return List with \code{c} (rows across the middle 80\% of the shape's
+#'   extent on the other column) and \code{edge} (the edge's position at
+#'   each).
+#' @keywords internal
+fj.separating.edge <- function( coords, k, sign ) {
+    sep <- coords[ , k ]
+    cond <- coords[ , 3L - k ]
+    lo <- min( cond )
+    hi <- max( cond )
+    if ( !( hi > lo ) ) return( list( c = numeric( 0 ), edge = numeric( 0 ) ) )
+    rows <- seq( lo + 0.1 * ( hi - lo ), hi - 0.1 * ( hi - lo ), length.out = fj.review$sloped.edge.rows )
+    nxt <- c( seq_along( sep )[ -1L ], 1L )
+    a.s <- sep
+    b.s <- sep[ nxt ]
+    a.c <- cond
+    b.c <- cond[ nxt ]
+    cs <- edges <- numeric( 0 )
+    for ( r in rows ) {
+        hit <- ( a.c <= r & b.c > r ) | ( b.c <= r & a.c > r )
+        if ( !any( hit ) ) next
+        frac <- ( r - a.c[ hit ] ) / ( b.c[ hit ] - a.c[ hit ] )
+        crossings <- a.s[ hit ] + frac * ( b.s[ hit ] - a.s[ hit ] )
+        cs <- c( cs, r )
+        edges <- c( edges, if ( sign == "+" ) min( crossings ) else max( crossings ) )
+    }
+    list( c = cs, edge = edges )
+}
+
+
+#' Channels along which a drawn edge leans
+#' @title Sloped Edge Channels
+#' @param gate.def Imported threshold gate definition.
+#' @return Separation channels along which a drawn shape's separating edge
+#'   leans across the plot (see the file header), so that a sloped threshold
+#'   fits it better than a straight one.
+#' @keywords internal
+fj.sloped.edge.channels <- function( gate.def ) {
+    template <- gate.def$template
+    if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) || !is.shape.boundary( template ) )
+        return( character( 0 ) )
+    regions <- population.regions( gate.def )
+    out <- character( 0 )
+    for ( axis in threshold.axes( gate.def ) ) {
+        ch <- axis.channel( gate.def, axis )
+        other <- condition.channel( gate.def, axis )
+        if ( !has.value( ch ) || is.null( other ) ) next
+        for ( p in names( template ) ) {
+            e <- template[[ p ]]
+            chans <- unlist( e$shape.channels )
+            chans <- chans[ vapply( chans, has.value, logical( 1 ) ) ]
+            if ( length( chans ) != 2L || !setequal( chans, c( ch, other ) ) ) next
+            region <- regions[ p ][[ 1 ]]
+            sign <- if ( identical( gate.def$gate.type, "1dsep" ) )
+                switch( region %||% "", above = "+", below = "-", NULL )
+            else region.sign( region, axis )
+            coords <- e$boundary
+            if ( is.null( sign ) || !is.matrix( coords ) || ncol( coords ) != 2L || nrow( coords ) < 3L ) next
+            se <- fj.separating.edge( coords, match( ch, chans ), sign )
+            if ( length( se$edge ) < 5L || diff( range( se$edge ) ) < fj.review$sloped.edge.min ) next
+            rho <- suppressWarnings( stats::cor( se$c, se$edge, method = "spearman" ) )
+            if ( is.finite( rho ) && abs( rho ) >= fj.review$sloped.edge.monotone ) {
+                out <- c( out, ch )
+                break
+            }
+        }
+    }
+    unique( out )
+}
+
+
+#' Axis of a quadrant whose cut is the other axis's leaning edge
+#' @title Diagonal Axis Dropped
+#' @description
+#' A shape drawn below a diagonal stream (Spike+ cells under a stream of
+#' CD57 spillover, say, drawn as x+y-) has one leaning edge, which is the
+#' separating edge of both axes: the lowest crossing on x at each height and
+#' the highest on y at each column trace the same line (within
+#' \code{fj.review$sloped.edge.min} for at least half the points).  Such a
+#' gate is one sloped separation, not two cuts: the axis whose population
+#' lies below (sign "-") is dropped and the other separates, drawn against
+#' it.
+#' @param gate.def 2dsep gate definition drawn as one shape.
+#' @return "x", "y" or \code{NULL} (also when both or neither side is "-").
+#' @keywords internal
+fj.diagonal.axis.dropped <- function( gate.def ) {
+    template <- gate.def$template
+    if ( !identical( gate.def$gate.type, "2dsep" ) || length( template ) != 1L ||
+         !is.shape.boundary( template ) )
+        return( NULL )
+    pop <- names( template )
+    e <- template[[ 1L ]]
+    chx <- gate.def$gate.marker.x
+    chy <- gate.def$gate.marker.y
+    chans <- unlist( e$shape.channels )
+    chans <- chans[ vapply( chans, has.value, logical( 1 ) ) ]
+    if ( length( chans ) != 2L || !setequal( chans, c( chx, chy ) ) || identical( chx, chy ) )
+        return( NULL )
+    if ( !setequal( fj.sloped.edge.channels( gate.def ), c( chx, chy ) ) )
+        return( NULL )
+    region <- population.regions( gate.def )[ pop ][[ 1 ]]
+    signs <- c( x = region.sign( region, "x" ) %||% "", y = region.sign( region, "y" ) %||% "" )
+    if ( !identical( sort( unname( signs ) ), c( "+", "-" ) ) )
+        return( NULL )
+    coords <- e$boundary
+    ex <- fj.separating.edge( coords, match( chx, chans ), signs[[ "x" ]] )
+    ey <- fj.separating.edge( coords, match( chy, chans ), signs[[ "y" ]] )
+    if ( length( ex$c ) < 2L || length( ey$c ) < 2L ) return( NULL )
+    inside <- ey$edge >= min( ex$c ) & ey$edge <= max( ex$c )
+    if ( sum( inside ) < 2L ) return( NULL )
+    o <- order( ex$c )
+    gap <- abs( stats::approx( ex$c[ o ], ex$edge[ o ], xout = ey$edge[ inside ], rule = 2,
+                               ties = mean )$y - ey$c[ inside ] )
+    if ( mean( gap <= fj.review$sloped.edge.min ) < 0.5 ) return( NULL )
+    if ( signs[[ "x" ]] == "-" ) "x" else "y"
 }
 
 
@@ -173,7 +319,8 @@ fj.without.axis <- function( gate.def, axis ) {
     out$populations <- pops
     gp <- gate.def$gate.param %||% list()
     new <- gp[ !( grepl( "\\.[xy]$", names( gp ) ) | names( gp ) == "algorithm" ) ]
-    for ( key in c( "tail.fraction", "mixture.components", "axis.lo", "axis.hi", "threshold.factor" ) )
+    for ( key in c( "tail.fraction", "mixture.components", "axis.lo", "axis.hi", "threshold.factor",
+                    "boundary.shape" ) )
         if ( !is.null( gp[[ paste0( key, ".", keep ) ]] ) ) new[[ key ]] <- gp[[ paste0( key, ".", keep ) ]]
     if ( is.list( gp[[ paste0( "replicate.", keep ) ]] ) ) new$replicate.x <- gp[[ paste0( "replicate.", keep ) ]]
     out$gate.param <- json.object( new )
@@ -365,6 +512,7 @@ fj.conversion.evidence <- function( gate.def, gate.defs, data, result, zeros, an
         return( ev )
     definition <- gate.def
     drop <- fj.separating.axis.dropped( gate.def, parent )
+    if ( is.null( drop ) ) drop <- fj.diagonal.axis.dropped( gate.def )
     if ( !is.null( drop ) ) {
         d <- tryCatch( fj.without.axis( gate.def, drop ), error = function( e ) NULL )
         if ( !is.null( d ) ) {
@@ -538,6 +686,21 @@ fj.proposed.definition <- function( gate.def, ev ) {
     }
     if ( !is.null( ev$cell.side ) && identical( base$gate.type, "free" ) && is.null( gp$cell.side ) )
         gp$cell.side <- ev$cell.side
+    if ( gate.type.of( base ) %in% ag.threshold.types ) {
+        leaning <- fj.sloped.edge.channels( gate.def )
+        for ( a in threshold.axes( base ) ) {
+            key <- boundary.shape.key( base, a )
+            if ( axis.channel( base, a ) %in% leaning && !is.null( condition.channel( base, a ) ) &&
+                 is.null( gp[[ key ]] ) )
+                gp[[ key ]] <- "sloped"
+        }
+        out$gate.param <- gp
+        sloped <- sloped.axes( out )
+        shares <- lapply( sloped, function( a ) ev$positive[[ a ]] )
+        if ( length( sloped ) && !any( vapply( shares, is.null, logical( 1 ) ) ) &&
+             max( unlist( shares ) ) < fj.review$rare.positive.fraction && is.null( gp$slope.negatives ) )
+            gp$slope.negatives <- "rare"
+    }
     out$gate.param <- json.object( gp )
     list( definition = out, reasons = reasons )
 }

@@ -20,6 +20,10 @@
 #   origin.gate     source of a "replicate" gate
 #   template        shapes as drawn, for algorithm "imported"
 #
+# A threshold can be sloped (gate.param boundary.shape, see
+# sloped_thresholds.R): its value then changes with the other plot channel,
+# and a sloped 1dsep gate reads its view channel too.
+#
 # Regions: "below" / "above" the threshold of a 1dsep gate; quadrants
 # "x-y-", "x+y-", "x-y+", "x+y+" of a 2dsep gate, joined with "|" for
 # several (three make an L); "inside" for polygon gates.
@@ -33,31 +37,65 @@ ag.threshold.types <- c( "1dsep", "2dsep" )
 ag.polygon.types <- c( "singlets", "free" )
 ag.threshold.algorithms <- c( "mixture", "tail", "otsu", "bimodal", "kde_min" )
 ag.algorithms.by.type <- list(
-    singlets  = c( "singlets", "imported" ),
+    singlets  = c( "singlets", "singlets_mixture", "imported" ),
     `1dsep`   = c( "mixture", "tail", "replicate", "otsu", "bimodal", "kde_min",
                    "imported" ),
     `2dsep`   = c( "mixture", "tail", "replicate", "otsu", "bimodal", "kde_min",
                    "imported" ),
-    free      = c( "cells", "all", "imported" ),
+    free      = c( "cells", "not_debris", "all", "imported" ),
     replicate = "replicate"
 )
 ag.quadrant.regions <- c( "x-y-", "x+y-", "x-y+", "x+y+" )
 
+# Scatter gate defaults:
+#   debris.max.density, debris.mixture.components, debris.mixture.cut
+#       debris cut of a "cells" gate (see debris.cut)
+#   debris.gap, debris.fsc.weight, debris.fsc.weight.range,
+#   not.debris.max.components
+#       "not_debris" gate (see not.debris.cut and calc.not.debris)
+#   singlet.max.components, singlet.min.weight, singlet.ratio.step
+#       "singlets_mixture" gate (see singlet.ratio.band)
+#   scatter.fit.events
+#       events the scatter mixtures are fitted on (a seeded subsample)
+# Auto-transform defaults:
+#   auto.w.headroom, auto.w.min.negative.fraction, auto.w.min.negative.events
+#       see parks.moore.w and negative.reference
+# Polygon conversion between transforms (display scale, an axis spans about
+# 0 to 1):
+#   densify.spacing     longest piece of an edge before conversion
+#   simplify.tolerance  largest shift when the converted outline is
+#                       simplified again
 ag.defaults <- list(
     tail.fraction         = 1e-4,
     threshold.factor      = 1,
     edge.density          = 0.002,
     debris.algorithm      = "mixture",
-    debris.max.density    = 0.25,
+    debris.max.density    = 0.5,
+    debris.mixture.components = 3L,
+    debris.mixture.cut    = "upper",
     debris.valley.max     = 0.5,
+    debris.gap            = 0.8,
+    debris.fsc.weight     = 1,
+    debris.fsc.weight.range = c( 0.25, 1.75 ),
+    not.debris.max.components = 5L,
+    singlet.max.components = 4L,
+    singlet.min.weight    = 0.05,
+    singlet.ratio.step    = 1.4,
+    scatter.fit.events    = 20000L,
     kde.min.fallback.tail = 0.01,
+    tail.peak.window      = 0.5,
+    tail.peak.min         = 0.05,
     drift.limit           = 0.05,
     min.events            = 10L,
     kde.exact.max.events  = 20000L,
     quantile.trim         = 0.001,
     axis.hi               = 0.99,
     scale.top             = 1,
-    auto.w.headroom       = 2
+    auto.w.headroom       = 2,
+    auto.w.min.negative.fraction = 0.01,
+    auto.w.min.negative.events   = 50L,
+    densify.spacing       = 1 / 256,
+    simplify.tolerance    = 1e-4
 )
 
 
@@ -262,7 +300,7 @@ default.populations.for.type <- function( gate.type ) {
 #' @title Default Axis Crop
 #'
 #' @description
-#' \code{tail} mirrors the events below the negative population's mode, so
+#' \code{tail} mirrors the events below the negative population's peak, so
 #' it starts uncropped; other algorithms drop the lowest 1\% of the range.
 #'
 #' @param algorithm Character algorithm name.
@@ -373,17 +411,58 @@ population.key <- function( gate.name, pop.name ) paste0( gate.name, "/", pop.na
 #'
 #' @title Parse Population Key
 #'
-#' @param key Character \code{"gate/pop"} (split at the first \code{"/"}).
+#' @description
+#' Gate and population names should not contain \code{"/"} (see
+#' \code{\link{safe.name}}), but models saved before that rule may.  With
+#' \code{gates}, each \code{"/"} is tried from the left and the first split
+#' whose gate is one of them is used, preferring one whose population that
+#' gate has when \code{gates} is a named list of gate definitions.  Without
+#' \code{gates}, or when no split names one of them, the key is split at its
+#' first \code{"/"}.
+#'
+#' @param key Character \code{"gate/pop"}.
+#' @param gates Gate names (character), or a named list of gate
+#'   definitions, or \code{NULL}.
 #'
 #' @return Character vector \code{c(gate, pop)}.
 #'
 #' @keywords internal
-parse.population.key <- function( key ) {
+parse.population.key <- function( key, gates = NULL ) {
     key <- as.character( key )
-    k <- regexpr( "/", key, fixed = TRUE )
-    if ( k < 0 ) return( c( key, "" ) )
-    c( substr( key, 1L, k - 1L ), substr( key, k + 1L, nchar( key ) ) )
+    slashes <- gregexpr( "/", key, fixed = TRUE )[[ 1L ]]
+    if ( slashes[ 1L ] < 0 ) return( c( key, "" ) )
+    split.at <- function( k ) c( substr( key, 1L, k - 1L ), substr( key, k + 1L, nchar( key ) ) )
+    if ( !is.null( gates ) ) {
+        names.known <- if ( is.list( gates ) ) names( gates ) else as.character( gates )
+        fallback <- NULL
+        for ( k in slashes ) {
+            gp <- split.at( k )
+            if ( !( gp[ 1L ] %in% names.known ) ) next
+            pops <- if ( is.list( gates ) ) names( gates[[ gp[ 1L ] ]]$populations ) else NULL
+            if ( is.null( pops ) || gp[ 2L ] %in% pops ) return( gp )
+            if ( is.null( fallback ) ) fallback <- gp
+        }
+        if ( !is.null( fallback ) ) return( fallback )
+    }
+    split.at( slashes[ 1L ] )
 }
+
+
+#' Name without slashes
+#'
+#' @title Safe Name
+#'
+#' @description
+#' \code{"/"} separates gate and population in population keys, so gate and
+#' population names may not contain it; it is replaced by a division slash,
+#' which looks the same.
+#'
+#' @param name Character.
+#'
+#' @return Character.
+#'
+#' @keywords internal
+safe.name <- function( name ) gsub( "/", "\u2215", as.character( name ), fixed = TRUE )
 
 
 #' Gates a gate depends on
@@ -523,13 +602,15 @@ effective.gate.def <- function( gate.def, by.name ) {
 #'
 #' @param gate.def Gate definition.
 #'
-#' @return Character vector: x, plus y for 2dsep, singlets and free gates.
+#' @return Character vector: x, plus y for 2dsep, singlets and free gates
+#'   and for a 1dsep gate whose threshold slopes with its view channel.
 #'
 #' @keywords internal
 gate.channels <- function( gate.def ) {
     chans <- gate.def$gate.marker.x
-    if ( gate.type.of( gate.def ) %in% c( "2dsep", "singlets", "free" ) &&
-         has.value( gate.def$gate.marker.y ) )
+    two.d <- gate.type.of( gate.def ) %in% c( "2dsep", "singlets", "free" ) ||
+        length( sloped.axes( gate.def ) ) > 0L
+    if ( two.d && has.value( gate.def$gate.marker.y ) )
         chans <- c( chans, gate.def$gate.marker.y )
     chans[ vapply( chans, has.value, logical( 1 ) ) ]
 }

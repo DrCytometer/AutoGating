@@ -82,3 +82,62 @@ test_that( "boundaries move with a change of transform", {
     expect_equal( out$model$transforms$A$scale.t, 2000 )
     expect_length( out$messages, 1L )
 } )
+
+test_that( "repeated remaps keep polygon vertices bounded", {
+    lg <- function( w ) list( id = 1L, scale.t = 262144, logicle.w = w, logicle.m = 4.5, logicle.a = 0 )
+    src <- list( A = lg( 0.5 ), B = lg( 0.5 ) )
+    dst <- list( A = lg( 2 ), B = lg( 1.5 ) )
+    g <- list( list( gate.name = "F", gate.number = 1L, gate.type = "free", gate.marker.x = "A",
+                     gate.marker.y = "B", populations = list( `in` = list( region = "inside" ) ),
+                     algorithm = "all", gate.param = list() ) )
+    poly <- rbind( c( 0.05, 0.05 ), c( 0.9, 0.1 ), c( 0.8, 0.9 ), c( 0.1, 0.7 ), c( 0.05, 0.05 ) )
+    current <- list( F = list( `in` = list( boundary = poly, region = "inside" ) ) )
+    counts <- integer( 0 )
+    for ( k in 1:6 ) {
+        current <- remap.boundaries( g, current, if ( k %% 2 ) src else dst, if ( k %% 2 ) dst else src )$boundaries
+        counts <- c( counts, nrow( current$F$`in`$boundary ) )
+    }
+    expect_gt( counts[ 1 ], 5L )
+    expect_lte( max( counts ), 2L * counts[ 1 ] )
+} )
+
+test_that( "outlines of shapes as drawn lose the vertices on straight edges", {
+    square <- rbind( c( 0.1, 0.1 ), c( 0.6, 0.1 ), c( 0.6, 0.5 ), c( 0.1, 0.5 ), c( 0.1, 0.1 ) )
+    dense <- densify.polygon( square, 64L )
+    wobble <- dense
+    odd <- seq( 2L, nrow( dense ), by = 2L )
+    wobble[ odd, 2 ] <- wobble[ odd, 2 ] + 0.5 * ag.defaults$simplify.tolerance
+    g <- list( gate.name = "F", gate.type = "free", gate.marker.x = "A", gate.marker.y = "B",
+               template = list( `in` = list( shape.channels = c( "A", "B" ), boundary = wobble ) ),
+               template.original = list( `in` = list( shape.channels = c( "A", "B" ), boundary = dense ) ) )
+    out <- simplify.templates( list( g ) )[[ 1L ]]
+    expect_equal( nrow( out$template$`in`$boundary ), 5L )
+    expect_equal( nrow( out$template.original$`in`$boundary ), 5L )
+} )
+
+test_that( "slashes in gate and population names are replaced on reading", {
+    lin <- list( id = 0L, scale.t = 1000, linear.a = 0 )
+    defs <- list(
+        list( gate.name = "CD4/CD8", gate.number = 1L, gate.type = "1dsep", gate.marker.x = "A",
+              populations = list( `CD4+/hi` = list( label = "CD4+/hi", region = "above" ),
+                                  lo = list( label = "lo", region = "below" ) ),
+              algorithm = "tail", gate.param = list() ),
+        list( gate.name = "child", gate.number = 2L, gate.type = "1dsep", gate.marker.x = "A",
+              parent.gate = "CD4/CD8", parent.popul = "CD4+/hi",
+              populations = list( pos = list( label = "pos", region = "above" ) ),
+              stats.parent = list( pos = "CD4/CD8/CD4+/hi" ),
+              algorithm = "replicate",
+              gate.param = list( replicate.x = list( population = "CD4/CD8/lo", algorithm = "tail" ) ) ) )
+    model <- list( gate.definitions = defs, transforms = list( A = lin ),
+                   trained.boundaries = list( `CD4/CD8` = list( `CD4+/hi` = list( threshold.x = 0.5, region = "above" ) ) ) )
+    res <- normalize.agmodel( model, 2L )
+    expect_match( res$messages, "division slash", all = FALSE )
+    back <- res$model
+    g <- gates.by.name( back$gate.definitions )
+    s <- "∕"
+    expect_named( g, c( paste0( "CD4", s, "CD8" ), "child" ) )
+    expect_equal( g$child$parent.popul, paste0( "CD4+", s, "hi" ) )
+    expect_equal( g$child$stats.parent$pos, paste0( "CD4", s, "CD8/CD4+", s, "hi" ) )
+    expect_equal( g$child$gate.param$replicate.x$population, paste0( "CD4", s, "CD8/lo" ) )
+    expect_named( back$trained.boundaries[[ 1 ]], paste0( "CD4+", s, "hi" ) )
+} )
