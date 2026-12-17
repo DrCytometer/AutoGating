@@ -19,7 +19,9 @@
 # gate): slope.negatives ("main", or "rare" for positives too rare to form
 # a population of their own), slope.slices, slope.min.events, slope.body.
 # The traced edge is the tail.fraction quantile (per axis on a 2dsep gate)
-# whatever the gate's algorithm.
+# whatever the gate's algorithm; with algorithm "mixture" the mirrored edge
+# is then shifted so that it crosses the straight mixture threshold at the
+# negatives' median on the other channel.
 
 ag.boundary.shapes <- c( "straight", "sloped" )
 ag.slope.negatives <- c( "main", "rare" )
@@ -451,6 +453,10 @@ rare.slice.boundary <- function( x, q ) {
 #'     its end slope, and flat beyond that.
 #'   \item The edge is mirrored about the negatives' density peak:
 #'     boundary = 2 x peak - edge.
+#'   \item With \code{algorithm = "mixture"} the mirrored edge is shifted so
+#'     that, at the negatives' median on the other channel, it equals the
+#'     straight mixture threshold: the line keeps the traced shape but runs
+#'     through the mixture's cut instead of just above the negatives.
 #' }
 #' With \code{slope.negatives = "rare"} (positives too rare to form a
 #' population of their own, such as antigen-specific T cells beside a
@@ -535,6 +541,9 @@ fit.sloped.threshold <- function( values, cond, algorithm, params = list() ) {
     c.ext <- c( centres[ 1L ] - reach, centres, centres[ n ] + reach )
     l.ext <- c( smooth[ 1L ] - slope.lo * reach, smooth, smooth[ n ] + slope.hi * reach )
     boundary <- if ( rare ) l.ext else 2 * kde.mode( vn ) - l.ext
+    if ( !rare && identical( algorithm, "mixture" ) )
+        boundary <- boundary + t0 - stats::approx( c.ext, boundary, xout = stats::median( cn ),
+                                                   rule = 2, ties = mean )$y
     list( knots = clean.knots( cbind( c.ext, boundary ) ), note = "" )
 }
 
