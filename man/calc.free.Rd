@@ -16,7 +16,7 @@ gates, see \code{\link{effective.gate.def}}).}
 \item{ctx}{Calculation context (\code{\link{gate.context}}).}
 }
 \value{
-Named list with one boundary entry.
+Named list of boundary entries (\code{\link{free.entries}}).
 }
 \description{
 Polygon gate (cells, all, ellipse)

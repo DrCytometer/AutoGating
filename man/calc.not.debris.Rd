@@ -4,7 +4,7 @@
 \alias{calc.not.debris}
 \title{Not-Debris Gate Boundary}
 \usage{
-calc.not.debris(data, gate.def, ctx, pop)
+calc.not.debris(data, gate.def, ctx, pops)
 }
 \arguments{
 \item{data}{Matrix of the parent population's events (transformed),
@@ -15,10 +15,10 @@ gates, see \code{\link{effective.gate.def}}).}
 
 \item{ctx}{Calculation context (\code{\link{gate.context}}).}
 
-\item{pop}{Population name.}
+\item{pops}{Populations (\code{\link{free.populations}}).}
 }
 \value{
-Named list with one boundary entry.
+Named list of boundary entries (\code{\link{free.entries}}).
 }
 \description{
 The events of a forward against side scatter plot above the curve
@@ -29,6 +29,12 @@ a population that moves between samples (neutrophils in fixed whole
 blood) is not cut by a forward-scatter threshold.  With no debris
 population the gate is the whole plot.
 
+With \code{debris.majority = TRUE} the corner population is the large
+majority (e.g. PBMC below granulocytes on side scatter against CD15) and
+the cells kept are the minority above it (\code{\link{not.debris.cut}});
+with no such minority the polygon is empty.  A population with region
+"outside" holds the events below the curve.
+
 The cut is placed with equal weights (\eqn{w = 1}); its pivot is the
 point on that curve at the median log forward-to-side ratio of the events
 near it.  \code{debris.fsc.weight} (\eqn{w}, default 1, within
@@ -38,7 +44,8 @@ forward scatter, below 1 towards a cut on side scatter.
 \code{threshold.factor} then moves the curve out from the corner (above
 \enumerate{
 \item or in towards it (below 1) by that factor on both axes.
-\code{debris.gap} is passed to \code{\link{not.debris.cut}}.
+\code{debris.gap} and \code{debris.majority} are passed to
+\code{\link{not.debris.cut}}.
 }
 }
 \details{

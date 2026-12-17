@@ -4,7 +4,7 @@
 \alias{calc.cells}
 \title{Cells Gate Boundary}
 \usage{
-calc.cells(data, gate.def, ctx, pop)
+calc.cells(data, gate.def, ctx, pops)
 }
 \arguments{
 \item{data}{Matrix of the parent population's events (transformed),
@@ -15,10 +15,10 @@ gates, see \code{\link{effective.gate.def}}).}
 
 \item{ctx}{Calculation context (\code{\link{gate.context}}).}
 
-\item{pop}{Population name.}
+\item{pops}{Populations (\code{\link{free.populations}}).}
 }
 \value{
-Named list with one boundary entry.
+Named list of boundary entries (\code{\link{free.entries}}).
 }
 \description{
 A rectangle whose lower side on the forward-scatter axis
