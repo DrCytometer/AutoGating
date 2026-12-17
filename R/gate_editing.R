@@ -13,7 +13,8 @@
 #                         1dsep "below", "above"; 2dsep the four quadrants
 #                         (quadrants with the same name form one population,
 #                         an empty name leaves the quadrant out); singlets
-#                         and free gates "inside"
+#                         "inside"; free gates "inside" and "outside" (the
+#                         rest of the gate's events)
 #   axis.lo/.hi, tail.fraction, threshold.factor, fixed.threshold
 #                         per axis "x" and "y" (1dsep: "x" only); NA leaves
 #                         the engine default
@@ -29,6 +30,8 @@
 #   debris.algorithm, edge.density   cells gate
 #   debris.fsc.weight     not_debris gate: forward-scatter weight of its
 #                         curve
+#   debris.majority       not_debris gate: TRUE when the corner population is
+#                         the majority and the cells kept a minority above it
 #   threshold.factor.x    free gates: factor on the debris cut (cells) or
 #                         the debris curve (not_debris)
 #   origin                origin gate of a "replicate" gate
@@ -73,7 +76,7 @@ form.regions <- function( gate.type ) {
             `1dsep` = c( "below", "above" ),
             `2dsep` = ag.quadrant.regions,
             singlets = "inside",
-            free = "inside",
+            free = c( "inside", "outside" ),
             character( 0 ) )
 }
 
@@ -123,6 +126,7 @@ gate.form.values <- function( gate.def = NULL, mode = "fixed" ) {
         populations = names.by.region,
         width.sd = num( "width.sd" ), debris.algorithm = gp$debris.algorithm %||% "",
         edge.density = num( "edge.density" ), debris.fsc.weight = num( "debris.fsc.weight" ),
+        debris.majority = isTRUE( as.logical( gp$debris.majority ) ),
         origin = gate.def$origin.gate %||% "", mode = mode )
     for ( axis in c( "x", "y" ) ) {
         s <- suffix( axis )
@@ -235,6 +239,7 @@ gate.from.form <- function( v, old = NULL ) {
         gp$debris.algorithm <- value( v$debris.algorithm )
         set( "edge.density", v$edge.density )
         set( "debris.fsc.weight", v$debris.fsc.weight )
+        gp$debris.majority <- if ( isTRUE( as.logical( v$debris.majority ) ) ) TRUE else NULL
         set( "threshold.factor", v$threshold.factor.x )
     } else {
         g$algorithm <- "replicate"
@@ -257,6 +262,8 @@ gate.from.form <- function( v, old = NULL ) {
             stop( "Name at least one population." )
         if ( type == "1dsep" && length( used ) < sum( nzchar( pop.names ) ) )
             stop( "The two sides of a 1dsep gate need different names." )
+        if ( type == "free" && length( used ) < sum( nzchar( pop.names ) ) )
+            stop( "Inside and outside of a free gate need different names." )
         pops <- list()
         for ( p in used ) {
             region <- if ( two ) join.quadrants( regions[ pop.names == p ] ) else regions[ pop.names == p ]

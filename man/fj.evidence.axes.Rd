@@ -10,7 +10,8 @@ fj.evidence.axes(ev)
 \item{ev}{Conversion evidence.}
 }
 \value{
-Named list axis -> list(algorithm, reason, params).
+Named list axis -> list(algorithm, reason, params, and, for an
+axis decided by the fit, agreement.tail, agreement.mixture).
 }
 \description{
 Algorithms the evidence proposes per axis

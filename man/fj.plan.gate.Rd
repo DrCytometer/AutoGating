@@ -7,7 +7,8 @@
 fj.plan.gate(grp)
 }
 \arguments{
-\item{grp}{List of pieces.}
+\item{grp}{List of pieces; a group made by \code{fj.group.siblings} may
+carry its layout as attribute \code{"layout"}.}
 }
 \value{
 List with gate.type, sep (separation channel index of a 1dsep

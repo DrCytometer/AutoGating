@@ -24,7 +24,9 @@ Threshold gates are open-ended (\code{x >= t} is the positive side; a
 sloped threshold \code{t} is taken at each event's value on the other
 channel);
 polygons and ranges contain the events inside them, with events beyond
-the display limits tested on the axis edge.
+the display limits tested on the axis edge; a free-gate population with
+region "outside" holds the other events (all of them when the polygon is
+empty).
 }
 \details{
 Population masks of one gate

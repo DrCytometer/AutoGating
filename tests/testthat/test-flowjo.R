@@ -114,3 +114,126 @@ test_that( "sibling shapes keep an axis whose edges leave out events", {
     expect_equal( c( one$gate.type, one$gate.marker.x ), c( "1dsep", "CD16" ) )
     expect_equal( vapply( one$populations, `[[`, "", "region" ), c( Neut = "above", Eos = "below" ) )
 } )
+
+shape.piece <- function( name, boundary, chans = c( "PE", "APC" ) )
+    list( pop = list( key = name, name = name ), channels = chans, signs = c( "+", "+" ), singlets = FALSE,
+          notes = character( 0 ), shape = list( shape.channels = chans, boundary = boundary ) )
+
+group.regions <- function( pieces ) {
+    groups <- fj.group.siblings( pieces, TRUE )
+    lapply( groups, function( g ) stats::setNames( fj.plan.gate( g )$regions,
+                                                   vapply( g, function( p ) p$pop$name, "" ) ) )
+}
+
+test_that( "single-marker siblings keep their double positives", {
+    out <- group.regions( list( shape.piece( "CD25+", rect.polygon( 0.45, 1, -0.02, 1 ) ),
+                                shape.piece( "CD69+", rect.polygon( -0.02, 1, 0.5, 1 ) ) ) )
+    expect_equal( out, list( c( `CD25+` = "x+y-|x+y+", `CD69+` = "x-y+|x+y+" ) ) )
+} )
+
+test_that( "overlapping quadrant siblings form one gate", {
+    l.shape <- rbind( c( -0.02, -0.02 ), c( 1, -0.02 ), c( 1, 0.31 ), c( 0.416, 0.31 ), c( 0.416, 1 ),
+                      c( -0.02, 1 ), c( -0.02, -0.02 ) )
+    out <- group.regions( list( shape.piece( "Tnaive", rect.polygon( 0.416, 1, 0.31, 1 ) ),
+                                shape.piece( "Tcm", rect.polygon( -0.02, 0.416, 0.31, 1 ) ),
+                                shape.piece( "Tem", rect.polygon( -0.02, 0.416, -0.02, 0.31 ) ),
+                                shape.piece( "Temra", rect.polygon( 0.416, 1, -0.02, 0.31 ) ),
+                                shape.piece( "Memory", l.shape ) ) )
+    expect_equal( out, list( c( Tnaive = "x+y+", Tcm = "x-y+", Tem = "x-y-", Temra = "x+y-",
+                                Memory = "x-y-|x+y-|x-y+" ) ) )
+} )
+
+test_that( "a shape with another edge goes to its own gate", {
+    out <- group.regions( list( shape.piece( "PD1+", rect.polygon( -0.02, 1, 0.39, 1 ) ),
+                                shape.piece( "CXCR5+", rect.polygon( 0.4, 1, -0.02, 1 ) ),
+                                shape.piece( "gcTfh", rect.polygon( 0.4, 1, 0.669, 1 ) ),
+                                shape.piece( "mTfh", rect.polygon( 0.4, 1, -0.02, 0.669 ) ) ) )
+    expect_equal( out, list( c( `PD1+` = "x-y+|x+y+" ),
+                             c( `CXCR5+` = "x+y-|x+y+", gcTfh = "x+y+", mTfh = "x+y-" ) ) )
+} )
+
+test_that( "scatter siblings apart on one channel become a 1dsep gate", {
+    scatter <- function( name, b ) {
+        p <- shape.piece( name, b, c( "FSC-A", "SSC-A" ) )
+        p$signs <- c( NA_character_, NA_character_ )
+        p
+    }
+    groups <- fj.group.siblings( list( scatter( "Mono", rect.polygon( 0.2, 0.8, 0.35, 0.7 ) ),
+                                       scatter( "Other", rect.polygon( 0.15, 0.7, 0.05, 0.33 ) ) ), TRUE )
+    expect_length( groups, 1L )
+    plan <- fj.plan.gate( groups[[ 1L ]] )
+    expect_equal( plan[ c( "gate.type", "sep", "regions" ) ],
+                  list( gate.type = "1dsep", sep = 2L, regions = c( "above", "below" ) ) )
+    apart <- fj.group.siblings( list( scatter( "A", rect.polygon( 0.2, 0.8, 0.2, 0.7 ) ),
+                                      scatter( "B", rect.polygon( 0.3, 0.9, 0.3, 0.8 ) ) ), TRUE )
+    expect_length( apart, 2L )
+    expect_equal( fj.plan.gate( apart[[ 1L ]] )$gate.type, "free" )
+} )
+
+drawn.gate <- function( name, type, x, y, shapes, regions, parent = NULL, parent.pop = "root" ) {
+    chans <- c( x, y )
+    template <- lapply( names( shapes ), function( p ) {
+        s <- shapes[[ p ]]
+        if ( is.numeric( s ) && !is.matrix( s ) )
+            list( shape.channels = x, range = s, boundary = rect.polygon( s[ 1L ], s[ 2L ] ) )
+        else list( shape.channels = chans, boundary = s )
+    } )
+    names( template ) <- names( shapes )
+    pops <- lapply( names( shapes ), function( p ) list( label = p, label.pos = 1L, region = regions[[ p ]] ) )
+    names( pops ) <- names( shapes )
+    g <- list( gate.name = name, gate.type = type, gate.marker.x = x )
+    g[ "gate.marker.y" ] <- list( y )
+    g[ "parent.gate" ] <- list( parent )
+    c( g, list( parent.popul = parent.pop, sep.axis = "x", algorithm = "imported", proposal.rule = "fraction",
+                gate.param = list(), populations = pops, template = template ) )
+}
+
+test_that( "a gate repeating the gate above it is reported", {
+    top <- drawn.gate( "Q", "2dsep", "A", "B", list( PP = rect.polygon( 0.5, 1, 0.4, 1 ), NN = rect.polygon( 0, 0.5, 0, 0.4 ) ),
+                       list( PP = "x+y+", NN = "x-y-" ) )
+    again <- drawn.gate( "Q again", "2dsep", "A", "B",
+                         list( PP2 = rect.polygon( 0.51, 1, 0.41, 1 ), NN2 = rect.polygon( 0, 0.51, 0, 0.41 ) ),
+                         list( PP2 = "x+y+", NN2 = "x-y-" ), "Q", "PP" )
+    other <- drawn.gate( "Q other", "2dsep", "A", "B", list( P3 = rect.polygon( 0.7, 1, 0.4, 1 ) ),
+                         list( P3 = "x+y+" ), "Q", "PP" )
+    defs <- list( top, again, other )
+    expect_identical( fj.repeated.ancestor( again, defs ), "Q" )
+    expect_null( fj.repeated.ancestor( other, defs ) )
+    expect_null( fj.repeated.ancestor( top, defs ) )
+} )
+
+test_that( "siblings with two edges offer three-component cuts", {
+    pos <- drawn.gate( "M+", "1dsep", "M", NULL, list( `M+` = c( 0.35, 1 ) ), list( `M+` = "above" ), "Sub", "Sub" )
+    bright <- drawn.gate( "M++", "1dsep", "M", NULL, list( `M++` = c( 0.65, 1 ) ), list( `M++` = "above" ), "Sub", "Sub" )
+    expect_equal( fj.three.component.cuts( pos, list( pos, bright ) ), list( M = "lower" ) )
+    expect_equal( fj.three.component.cuts( bright, list( pos, bright ) ), list( M = "upper" ) )
+    expect_equal( fj.three.component.cuts( bright, list( bright ) ), list() )
+} )
+
+test_that( "tail is kept unless a mixture agrees clearly better", {
+    expect_equal( fj.pick.fit( c( tail = 0.80, mixture = 0.84 ) ), "tail" )
+    expect_equal( fj.pick.fit( c( tail = 0.80, mixture = 0.86 ) ), "mixture" )
+    fit <- c( `tail|tail` = 0.70, `tail|mixture` = 0.90, `mixture|tail` = 0.72, `mixture|mixture` = 0.93 )
+    expect_equal( fj.pick.fit( fit ), c( "tail", "mixture" ) )
+    agree <- fj.axis.agreements( fit, c( "tail", "mixture" ) )
+    expect_equal( agree[[ 1L ]], list( tail = 0.90, mixture = 0.93, label = "mixture" ) )
+    expect_equal( agree[[ 2L ]], list( tail = 0.70, mixture = 0.90, label = "mixture" ) )
+    expect_equal( fj.pick.fit( c( `|tail` = 0.6, `|mixture` = 0.7 ) ), c( "", "mixture" ) )
+} )
+
+test_that( "a scatter shape that cuts no debris becomes a threshold gate", {
+    set.seed( 8 )
+    data <- rbind( cbind( FSC = stats::rnorm( 6000, 0.45, 0.06 ), SSC = stats::rnorm( 6000, 0.2, 0.04 ) ),
+                   cbind( FSC = stats::rnorm( 3000, 0.5, 0.06 ), SSC = stats::rnorm( 3000, 0.55, 0.06 ) ) )
+    nk <- drawn.gate( "NK", "free", "FSC", "SSC", list( NK = rect.polygon( 0.2, 0.75, 0.05, 0.35 ) ),
+                      list( NK = "inside" ) )
+    nk$gate.number <- 1L
+    nk$proposal.rule <- NULL
+    nk$proposed.algorithm <- "cells"
+    conv <- convert.imported.gates( list( nk ), data )
+    g <- conv$gate.definitions[[ 1L ]]
+    expect_equal( c( g$gate.type, g$gate.marker.x, g$gate.marker.y, g$sep.axis ), c( "1dsep", "SSC", "FSC", "y" ) )
+    expect_equal( g$populations$NK$region, "below" )
+    expect_true( g$algorithm %in% c( "tail", "mixture" ) )
+    expect_equal( conv$proposals$imported.type, "free" )
+} )

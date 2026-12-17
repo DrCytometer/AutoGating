@@ -26,7 +26,8 @@
 #
 # Regions: "below" / "above" the threshold of a 1dsep gate; quadrants
 # "x-y-", "x+y-", "x-y+", "x+y+" of a 2dsep gate, joined with "|" for
-# several (three make an L); "inside" for polygon gates.
+# several (three make an L); "inside" for polygon gates, or "outside" (the
+# rest of the gate's events) for a free gate.
 #
 # Threshold gates are open-ended: a population is every event on its side
 # of the thresholds, however far outside the display range.
@@ -50,8 +51,8 @@ ag.quadrant.regions <- c( "x-y-", "x+y-", "x-y+", "x+y+" )
 # Scatter gate defaults:
 #   debris.max.density, debris.mixture.components, debris.mixture.cut
 #       debris cut of a "cells" gate (see debris.cut)
-#   debris.gap, debris.fsc.weight, debris.fsc.weight.range,
-#   not.debris.max.components
+#   debris.gap, debris.majority, debris.fsc.weight,
+#   debris.fsc.weight.range, not.debris.max.components
 #       "not_debris" gate (see not.debris.cut and calc.not.debris)
 #   singlet.max.components, singlet.min.weight, singlet.ratio.step
 #       "singlets_mixture" gate (see singlet.ratio.band)
@@ -75,6 +76,7 @@ ag.defaults <- list(
     debris.mixture.cut    = "upper",
     debris.valley.max     = 0.5,
     debris.gap            = 0.8,
+    debris.majority       = FALSE,
     debris.fsc.weight     = 1,
     debris.fsc.weight.range = c( 0.25, 1.75 ),
     not.debris.max.components = 5L,
@@ -693,7 +695,7 @@ referenced.channels <- function( gate.def ) {
 #' set; otherwise they are inferred: a 1dsep population takes the side the
 #' others leave free, else population order decides (first below, the rest
 #' above); 2dsep populations follow DN, X+, Y+, DP order; polygon gates are
-#' "inside".
+#' "inside" (a free gate's population set to "outside" stays so).
 #'
 #' @param gate.def Gate definition.
 #' @param boundary Optional named list of boundary entries.

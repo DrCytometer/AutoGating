@@ -9,13 +9,23 @@ fj.group.siblings(pieces, merge)
 \arguments{
 \item{pieces}{List of pieces with one parent.}
 
-\item{merge}{Merge siblings drawn on the same channels, in either axis
-order (a piece drawn the other way round is transposed to match).}
+\item{merge}{Merge siblings drawn on the same channels.}
 }
 \value{
-List of groups (lists of pieces).
+List of groups (lists of pieces; see \code{fj.plan.gate} for
+their layout attribute).
 }
 \description{
+Siblings drawn on the same channels (a piece drawn with the axes the
+other way round is transposed to match the first) are grouped: on two
+threshold channels by their drawn edges (\code{\link{fj.edge.groups}});
+on one channel into gates whose populations take different sides; two
+scatter-only shapes lying apart along one channel into one 1dsep gate
+(\code{\link{fj.scatter.split}}).  Singlet shapes, other scatter-only
+shapes and, without \code{merge}, every piece stay on their own.  Groups
+come in the order of their first piece.
+}
+\details{
 Group sibling pieces into gates
 }
 \keyword{internal}

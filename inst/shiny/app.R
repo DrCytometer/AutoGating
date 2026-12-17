@@ -29,7 +29,7 @@ start.value <- function( key, default = "" ) {
 region.id <- function( region ) gsub( "+", "p", gsub( "-", "m", region, fixed = TRUE ), fixed = TRUE )
 region.labels <- c( below = "Below the threshold", above = "Above the threshold",
                     `x-y-` = "X- Y-", `x+y-` = "X+ Y-", `x-y+` = "X- Y+", `x+y+` = "X+ Y+",
-                    inside = "Inside" )
+                    inside = "Inside", outside = "Outside" )
 path.types <- list(
     panel_file = "csv", experiment_file = "csv", compensation_file = "csv", transformation_file = "csv",
     agmodel_file = "agmodel", flowjo_file = c( "wsp", "wspt" ),
@@ -684,7 +684,8 @@ server <- function( input, output, session ) {
                 character( 1 ) ), regions ),
             width.sd = val( "ed_width", f$width.sd ), debris.algorithm = val( "ed_debris", f$debris.algorithm ),
             edge.density = val( "ed_edge", f$edge.density ),
-            debris.fsc.weight = val( "ed_fsc_weight", f$debris.fsc.weight ), origin = val( "ed_origin", f$origin ),
+            debris.fsc.weight = val( "ed_fsc_weight", f$debris.fsc.weight ),
+            debris.majority = val( "ed_debris_majority", f$debris.majority ), origin = val( "ed_origin", f$origin ),
             mode = val( "ed_mode", f$mode ) )
         for ( axis in c( "x", "y" ) ) {
             for ( key in c( "axis.lo", "axis.hi", "tail.fraction", "threshold.factor", "fixed.threshold" ) ) {
@@ -788,7 +789,10 @@ server <- function( input, output, session ) {
                                   f$threshold.factor.x, min = 0, step = 0.05 ),
                     numericInput( "ed_fsc_weight", "Forward-scatter weight of the debris curve (not_debris)",
                                   f$debris.fsc.weight, min = ag.defaults$debris.fsc.weight.range[ 1 ],
-                                  max = ag.defaults$debris.fsc.weight.range[ 2 ], step = 0.05 ) ) ),
+                                  max = ag.defaults$debris.fsc.weight.range[ 2 ], step = 0.05 ),
+                    checkboxInput( "ed_debris_majority",
+                                   "Corner population is the majority; keep the minority above it (not_debris)",
+                                   isTRUE( f$debris.majority ) ) ) ),
             radioButtons( "ed_mode", "On each sample", c( "Fixed boundary" = "fixed", "Recalculate" = "recalculate" ),
                           f$mode, inline = TRUE )
         )

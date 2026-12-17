@@ -15,14 +15,24 @@
 #   - shapes drawn only on scatter parameters -> "free", proposed "cells"
 #     (a debris cut on forward scatter);
 #   - sibling gates drawn on the same parameters, with at least one
-#     fluorescence parameter, become one gate with one population each
+#     fluorescence parameter, are grouped into gates by their drawn edges
 #     (also when one is drawn with the axes the other way round: its axes
-#     are swapped to match the first);
-#     shapes on two threshold parameters (fluorescence, or fluorescence and
-#     scatter) take the quadrant layout that best reproduces them, keeping
-#     both parameters whenever a two-parameter layout exists (whether a
-#     parameter separates nothing is decided on the data when the gate is
-#     converted, see fj.separating.axis.dropped);
+#     are swapped to match the first).  Shapes on two threshold parameters
+#     (fluorescence, or fluorescence and scatter) whose edges agree on both
+#     parameters (each fits the same pair of thresholds within
+#     fj.layout$edge.tolerance) become one gate with one population each;
+#     a shape whose edge lies elsewhere (PD1 at 0.669 beside PD1+ at 0.39)
+#     goes to another gate.  Each shape's region is every quadrant it covers
+#     by at least fj.layout$min.cover, whatever the other shapes cover, so
+#     populations of one gate may overlap (CD25+ = x+y-|x+y+ beside CD69+ =
+#     x-y+|x+y+; Memory = the three quadrants around Tnaive).  Both
+#     parameters are kept; whether one separates nothing is decided on the
+#     data when the gate is converted (fj.separating.axis.dropped);
+#   - two sibling shapes drawn only on the same two scatter parameters and
+#     lying apart along one of them (their extents on it overlap by less
+#     than fj.layout$scatter.overlap of the shorter one) become one 1dsep
+#     gate on that parameter, the upper shape above the threshold, the
+#     lower below, drawn against the other parameter;
 #   - a histogram gate -> 1dsep with no view channel, proposed "tail", or
 #     "mixture" when its positive population held more than 25% of the
 #     parent in the recorded counts; other threshold gates are proposed
@@ -51,7 +61,8 @@
 
 fj.ellipse.vertices <- 10L
 fj.histogram.mixture.frequency <- 0.25
-fj.layout <- list( grid = 80L, min.cover = 0.25, tie = 0.01, undrawn.weight = 0.25 )
+fj.layout <- list( grid = 80L, min.cover = 0.25, undrawn.weight = 0.25, edge.tolerance = 0.1,
+                   display = c( -0.05, 1.05 ), scatter.overlap = 0.1 )
 fj.name.sep <- " \u203a "
 
 
@@ -261,13 +272,17 @@ fj.region.1d <- function( sign ) if ( identical( sign, "+" ) ) "above" else "bel
 
 #' Trainable form of sibling pieces on one plot
 #' @title FlowJo Gate Plan
-#' @param grp List of pieces.
+#' @param grp List of pieces; a group made by \code{fj.group.siblings} may
+#'   carry its layout as attribute \code{"layout"}.
 #' @return List with gate.type, sep (separation channel index of a 1dsep
 #'   gate), regions and algorithm.
 #' @keywords internal
 fj.plan.gate <- function( grp ) {
     first <- grp[[ 1L ]]
     n <- length( grp )
+    layout <- attr( grp, "layout" )
+    if ( !is.null( layout ) )
+        return( c( layout[ c( "gate.type", "sep", "regions" ) ], list( algorithm = "mixture" ) ) )
     if ( first$singlets )
         return( list( gate.type = "singlets", sep = NA_integer_, regions = rep( "inside", n ),
                       algorithm = "singlets" ) )
@@ -285,41 +300,30 @@ fj.plan.gate <- function( grp ) {
 }
 
 
-#' Quadrant layout reproducing sibling shapes
+#' Grid of sibling shapes for their layout
 #'
-#' @title FlowJo Quadrant Layout
+#' @title FlowJo Layout Grid
 #'
 #' @description
-#' Port of Honeychrome's quadrant layout.  Over a grid on the shapes' joint
-#' extent, each pair of thresholds splits the plot into quadrants; a
-#' quadrant goes to the shape covering most of it when that shape covers at
-#' least a quarter of it and most of what is drawn there.  A shape's region
-#' is the union of its quadrants.  The layout with the fewest mismatched
-#' cells wins (drawn but given to another shape or none, plus a quarter of
-#' those given but not drawn).
+#' Cells of an \code{fj.layout$grid}-square grid over the shapes' joint
+#' extent, clipped to the display range \code{fj.layout$display} (open
+#' rectangle sides reach far beyond it), and the cells each shape covers.
 #'
-#' Both parameters are kept whenever a two-parameter layout exists: the
-#' drawn area cannot tell whether a threshold that separates no two shapes
-#' leaves out events (lymphocytes below granulocytes drawn on side scatter,
-#' say).  Whether it does is decided on the review events when the gate is
-#' converted (\code{\link{fj.separating.axis.dropped}}).  The gate
-#' separates on one parameter (1dsep) only when no two-parameter layout
-#' gives every shape a region and a one-parameter layout does.
+#' @param polys List of closed polygons (n x 2 matrices).
 #'
-#' @param grp List of pieces drawn on two threshold channels (fluorescence,
-#'   or fluorescence and scatter).
-#'
-#' @return List with gate.type, sep and regions, or \code{NULL} when no
-#'   layout gives every shape a region of its own.
+#' @return List with n, lo, hi (grid limits), sums (per shape, cumulative
+#'   cover counts with a leading zero row and column; rows run along y,
+#'   columns along x), drawn (cells covered per shape) and union
+#'   (cumulative counts of the cells any shape covers); \code{NULL} when a
+#'   shape is not a polygon or the extent is empty.
 #'
 #' @keywords internal
-fj.quadrant.layout <- function( grp ) {
-    polys <- lapply( grp, function( p ) p$shape$boundary )
+fj.layout.grid <- function( polys ) {
     if ( any( vapply( polys, function( pl ) !is.matrix( pl ) || nrow( pl ) < 3L, logical( 1 ) ) ) )
         return( NULL )
     pts <- do.call( rbind, polys )
-    lo <- apply( pts, 2L, min )
-    hi <- apply( pts, 2L, max )
+    lo <- pmax( apply( pts, 2L, min ), fj.layout$display[ 1L ] )
+    hi <- pmin( apply( pts, 2L, max ), fj.layout$display[ 2L ] )
     if ( !all( hi > lo ) )
         return( NULL )
     n <- fj.layout$grid
@@ -328,94 +332,216 @@ fj.quadrant.layout <- function( grp ) {
     gx <- rep( cx, times = n )
     gy <- rep( cy, each = n )
     cover <- lapply( polys, function( pl ) matrix( inside.polygon( gx, gy, pl ), n, n, byrow = TRUE ) )
-    drawn <- Reduce( `|`, cover )
-    if ( !any( drawn ) || !all( vapply( cover, any, logical( 1 ) ) ) )
-        return( NULL )
-    total <- sum( drawn )
     cum <- function( a ) {
         m <- t( apply( apply( a * 1, 2L, cumsum ), 1L, cumsum ) )
         rbind( 0, cbind( 0, m ) )
     }
-    sums <- lapply( cover, cum )
-    sum.drawn <- cum( drawn )
+    list( n = n, lo = lo, hi = hi, sums = lapply( cover, cum ),
+          drawn = vapply( cover, sum, numeric( 1 ) ), union = cum( Reduce( `|`, cover ) ) )
+}
+
+
+#' Regions and costs of every pair of grid thresholds
+#'
+#' @title FlowJo Layout Costs
+#'
+#' @description
+#' For every pair of thresholds on the grid (x between columns, y between
+#' rows), each shape's region is the set of quadrants it covers by at least
+#' \code{fj.layout$min.cover} of the quadrant, whatever the other shapes
+#' cover.  Its cost is the cells it covers outside its region plus
+#' \code{fj.layout$undrawn.weight} times the cells of its region it does not
+#' cover; its conflict is the cells it covers outside its region plus the
+#' cells of its region that only other shapes cover (empty cells, as in a
+#' gap between shapes, are no conflict).
+#'
+#' @param grid Result of \code{fj.layout.grid}.
+#'
+#' @return List with i, j (grid index of the x and y threshold of each
+#'   pair), cost, conflict and code (shapes x pairs: the cost, the conflict,
+#'   and the region as a bit mask over \code{ag.quadrant.regions}, 0 for
+#'   none).
+#'
+#' @keywords internal
+fj.layout.costs <- function( grid ) {
+    n <- grid$n
+    i <- rep( seq_len( n - 1L ), times = n - 1L )
+    j <- rep( seq_len( n - 1L ), each = n - 1L )
+    zero <- rep( 0, length( i ) )
+    full <- rep( n, length( i ) )
     box <- function( C, r0, r1, c0, c1 )
         C[ cbind( r1 + 1, c1 + 1 ) ] - C[ cbind( r0 + 1, c1 + 1 ) ] -
             C[ cbind( r1 + 1, c0 + 1 ) ] + C[ cbind( r0 + 1, c0 + 1 ) ]
-    w <- fj.layout$undrawn.weight
-    mc <- fj.layout$min.cover
-
-    assign.cells <- function( cells ) {
-        cost <- 0
-        owner <- integer( 0 )
-        for ( lab in names( cells ) ) {
-            b <- cells[[ lab ]]
-            area <- ( b[ 2 ] - b[ 1 ] ) * ( b[ 4 ] - b[ 3 ] )
-            if ( area <= 0 ) next
-            got <- vapply( sums, box, numeric( 1 ), b[ 1 ], b[ 2 ], b[ 3 ], b[ 4 ] )
-            k <- which.max( got )
-            in.drawn <- box( sum.drawn, b[ 1 ], b[ 2 ], b[ 3 ], b[ 4 ] )
-            if ( got[ k ] >= mc * area && got[ k ] >= 0.5 * in.drawn ) {
-                owner[ lab ] <- k
-                cost <- cost + ( in.drawn - got[ k ] ) + w * ( area - got[ k ] )
-            } else cost <- cost + in.drawn
+    quads <- list( list( zero, j, zero, i ), list( zero, j, i, full ),
+                   list( j, full, zero, i ), list( j, full, i, full ) )
+    shapes <- length( grid$sums )
+    cost <- conflict <- matrix( 0, shapes, length( i ) )
+    code <- matrix( 0L, shapes, length( i ) )
+    union <- lapply( quads, function( b ) box( grid$union, b[[ 1 ]], b[[ 2 ]], b[[ 3 ]], b[[ 4 ]] ) )
+    for ( p in seq_len( shapes ) ) {
+        captured <- undrawn <- foreign <- numeric( length( i ) )
+        for ( q in seq_along( quads ) ) {
+            b <- quads[[ q ]]
+            area <- ( b[[ 2 ]] - b[[ 1 ]] ) * ( b[[ 4 ]] - b[[ 3 ]] )
+            got <- box( grid$sums[[ p ]], b[[ 1 ]], b[[ 2 ]], b[[ 3 ]], b[[ 4 ]] )
+            inside <- area > 0 & got >= fj.layout$min.cover * area
+            captured <- captured + ifelse( inside, got, 0 )
+            undrawn <- undrawn + ifelse( inside, area - got, 0 )
+            foreign <- foreign + ifelse( inside, union[[ q ]] - got, 0 )
+            code[ p, ] <- code[ p, ] + as.integer( inside ) * 2L^( q - 1L )
         }
-        list( cost = cost, owner = owner, cells = cells )
+        cost[ p, ] <- grid$drawn[ p ] - captured + fj.layout$undrawn.weight * undrawn
+        conflict[ p, ] <- grid$drawn[ p ] - captured + foreign
     }
-    quadrants <- function( i, j ) list( `x-y-` = c( 0, j, 0, i ), `x+y-` = c( 0, j, i, n ),
-                                        `x-y+` = c( j, n, 0, i ), `x+y+` = c( j, n, i, n ) )
+    list( i = i, j = j, cost = cost, conflict = conflict, code = code )
+}
 
-    ii <- rep( seq_len( n - 1L ), each = n - 1L )
-    jj <- rep( seq_len( n - 1L ), times = n - 1L )
-    zero <- rep( 0, length( ii ) )
-    full <- rep( n, length( ii ) )
-    bounds <- list( list( zero, jj, zero, ii ), list( zero, jj, ii, full ),
-                    list( jj, full, zero, ii ), list( jj, full, ii, full ) )
-    total.cost <- numeric( length( ii ) )
-    claimed <- matrix( FALSE, length( grp ), length( ii ) )
-    for ( b in bounds ) {
-        area <- ( b[[ 2 ]] - b[[ 1 ]] ) * ( b[[ 4 ]] - b[[ 3 ]] )
-        got <- do.call( rbind, lapply( sums, box, b[[ 1 ]], b[[ 2 ]], b[[ 3 ]], b[[ 4 ]] ) )
-        k <- max.col( t( got ), ties.method = "first" )
-        best <- got[ cbind( k, seq_along( k ) ) ]
-        in.drawn <- box( sum.drawn, b[[ 1 ]], b[[ 2 ]], b[[ 3 ]], b[[ 4 ]] )
-        owned <- area > 0 & best >= mc * area & best >= 0.5 * in.drawn
-        total.cost <- total.cost + ifelse( owned, ( in.drawn - best ) + w * ( area - best ), in.drawn )
-        for ( p in seq_along( grp ) )
-            claimed[ p, ] <- claimed[ p, ] | ( owned & k == p )
+
+#' Region of a layout code
+#' @title Layout Code Region
+#' @param code Bit mask over \code{ag.quadrant.regions}.
+#' @return Region.
+#' @keywords internal
+fj.code.region <- function( code )
+    join.quadrants( ag.quadrant.regions[ bitwAnd( as.integer( code ), c( 1L, 2L, 4L, 8L ) ) > 0L ] )
+
+
+#' Layout of some shapes at one pair of grid thresholds
+#' @title Layout at a Pair
+#' @param grid Result of \code{fj.layout.grid}.
+#' @param costs Result of \code{fj.layout.costs}.
+#' @param s Pair (column of \code{costs$code}).
+#' @param members Shapes (rows of \code{costs$code}).
+#' @return List with gate.type ("2dsep"), sep, regions and thresholds (x,
+#'   y; display units).
+#' @keywords internal
+fj.layout.at <- function( grid, costs, s, members ) {
+    step <- ( grid$hi - grid$lo ) / grid$n
+    list( gate.type = "2dsep", sep = NA_integer_,
+          regions = vapply( members, function( p ) fj.code.region( costs$code[ p, s ] ), character( 1 ) ),
+          thresholds = c( x = grid$lo[ 1L ] + costs$i[ s ] * step[ 1L ],
+                          y = grid$lo[ 2L ] + costs$j[ s ] * step[ 2L ] ) )
+}
+
+
+#' Quadrant layout reproducing sibling shapes
+#'
+#' @title FlowJo Quadrant Layout
+#'
+#' @description
+#' The pair of thresholds at which the shapes' regions (see
+#' \code{\link{fj.layout.costs}}) reproduce them best: every shape has a
+#' region, no two the same, and the summed cost is lowest.  Populations may
+#' overlap (a single-marker shape spanning the other parameter keeps its
+#' double positives).  Both parameters are kept: whether a threshold that
+#' separates no two shapes leaves out events (lymphocytes below
+#' granulocytes drawn on side scatter, say) is decided on the review events
+#' when the gate is converted (\code{\link{fj.separating.axis.dropped}}).
+#'
+#' @param grp List of pieces drawn on two threshold channels (fluorescence,
+#'   or fluorescence and scatter).
+#'
+#' @return Layout (see \code{fj.layout.at}), or \code{NULL} when no pair
+#'   gives every shape a region of its own.
+#'
+#' @keywords internal
+fj.quadrant.layout <- function( grp ) {
+    grid <- fj.layout.grid( lapply( grp, function( p ) p$shape$boundary ) )
+    if ( is.null( grid ) )
+        return( NULL )
+    costs <- fj.layout.costs( grid )
+    distinct <- apply( costs$code, 2L, function( v ) all( v > 0L ) && !anyDuplicated( v ) )
+    if ( !any( distinct ) )
+        return( NULL )
+    total <- colSums( costs$cost )
+    s <- which( distinct )[ which.min( total[ distinct ] ) ]
+    fj.layout.at( grid, costs, s, seq_along( grp ) )
+}
+
+
+#' Sibling shapes grouped by their drawn edges
+#'
+#' @title FlowJo Edge Groups
+#'
+#' @description
+#' A shape fits a pair of thresholds when its conflict there (see
+#' \code{\link{fj.layout.costs}}: its cells cut off, and cells of its region
+#' drawn only by other shapes) exceeds its lowest conflict by at most
+#' \code{fj.layout$edge.tolerance} of the cells it covers.  The pair that
+#' the most shapes fit (then the lowest summed relative cost) makes the
+#' first gate, of the shapes fitting it with regions of their own (the
+#' first in workspace order when two have the same region); the others are
+#' grouped again the same way.  A shape spanning one parameter (CXCR5+,
+#' full height) fits wherever its edge on the other parameter lies, so it
+#' joins the largest group.
+#'
+#' @param cls Pieces drawn on the same two threshold channels.
+#'
+#' @return List of groups (lists of pieces), each with attribute
+#'   \code{"layout"} (see \code{fj.layout.at}).
+#'
+#' @keywords internal
+fj.edge.groups <- function( cls ) {
+    grid <- fj.layout.grid( lapply( cls, function( p ) p$shape$boundary ) )
+    if ( is.null( grid ) )
+        return( lapply( cls, list ) )
+    costs <- fj.layout.costs( grid )
+    drawn <- pmax( grid$drawn, 1 )
+    fit <- costs$conflict <= apply( costs$conflict, 1L, min ) + fj.layout$edge.tolerance * drawn &
+        costs$code > 0L
+    remaining <- seq_along( cls )
+    groups <- list()
+    while ( length( remaining ) ) {
+        f <- fit[ remaining, , drop = FALSE ]
+        count <- colSums( f )
+        if ( max( count ) == 0 ) {
+            groups <- c( groups, lapply( cls[ remaining ], list ) )
+            break
+        }
+        rel <- colSums( f * costs$cost[ remaining, , drop = FALSE ] / drawn[ remaining ] )
+        best <- which( count == max( count ) )
+        s <- best[ which.min( rel[ best ] ) ]
+        members <- remaining[ f[ , s ] ]
+        members <- members[ !duplicated( costs$code[ members, s ] ) ]
+        grp <- cls[ members ]
+        attr( grp, "layout" ) <- fj.layout.at( grid, costs, s, members )
+        groups[[ length( groups ) + 1L ]] <- grp
+        remaining <- setdiff( remaining, members )
     }
-    valid <- apply( claimed, 2L, all )
-    layouts <- list()
-    if ( any( valid ) ) {
-        floor <- min( total.cost[ valid ] )
-        for ( s in which( valid & total.cost <= floor + fj.layout$tie * total ) )
-            layouts[[ length( layouts ) + 1L ]] <- assign.cells( quadrants( ii[ s ], jj[ s ] ) )
-    }
-    best2 <- if ( length( layouts ) )
-        layouts[[ which.min( vapply( layouts, `[[`, numeric( 1 ), "cost" ) ) ]] else NULL
-    best1 <- list()
-    for ( k.axis in 0:1 ) {
-        for ( i in seq_len( n - 1L ) ) {
-            cells <- if ( k.axis == 0L ) list( `-` = c( 0, n, 0, i ), `+` = c( 0, n, i, n ) )
-                     else list( `-` = c( 0, i, 0, n ), `+` = c( i, n, 0, n ) )
-            a <- assign.cells( cells )
-            key <- as.character( k.axis )
-            if ( length( unique( a$owner ) ) == length( grp ) &&
-                 ( is.null( best1[[ key ]] ) || a$cost < best1[[ key ]]$cost ) )
-                best1[[ key ]] <- c( a, list( axis = k.axis ) )
+    groups
+}
+
+
+#' Two scatter shapes lying apart along one parameter
+#'
+#' @title FlowJo Scatter Split
+#'
+#' @param cls Pieces drawn only on the same two scatter channels.
+#'
+#' @return For two pieces whose extents on one channel overlap by less than
+#'   \code{fj.layout$scatter.overlap} of the shorter extent (on both: the
+#'   channel with the wider gap), the layout of a 1dsep gate on that
+#'   channel: the upper shape above, the lower below.  Otherwise
+#'   \code{NULL}.
+#'
+#' @keywords internal
+fj.scatter.split <- function( cls ) {
+    if ( length( cls ) != 2L )
+        return( NULL )
+    best <- NULL
+    for ( k in 1:2 ) {
+        e <- lapply( cls, function( p ) range( p$shape$boundary[ , k ] ) )
+        short <- min( diff( e[[ 1L ]] ), diff( e[[ 2L ]] ) )
+        overlap <- min( e[[ 1L ]][ 2L ], e[[ 2L ]][ 2L ] ) - max( e[[ 1L ]][ 1L ], e[[ 2L ]][ 1L ] )
+        if ( !( short > 0 ) || overlap >= fj.layout$scatter.overlap * short ) next
+        if ( is.null( best ) || overlap < best$overlap ) {
+            upper <- if ( mean( e[[ 1L ]] ) > mean( e[[ 2L ]] ) ) 1L else 2L
+            best <- list( overlap = overlap,
+                          layout = list( gate.type = "1dsep", sep = k,
+                                         regions = ifelse( 1:2 == upper, "above", "below" ) ) )
         }
     }
-    if ( is.null( best2 ) ) {
-        if ( length( best1 ) == 0L )
-            return( NULL )
-        b1 <- best1[[ which.min( vapply( best1, `[[`, numeric( 1 ), "cost" ) ) ]]
-        regions <- rep( NA_character_, length( grp ) )
-        for ( side in names( b1$owner ) )
-            regions[ b1$owner[[ side ]] ] <- fj.region.1d( side )
-        return( list( gate.type = "1dsep", sep = b1$axis + 1L, regions = regions ) )
-    }
-    regions <- vapply( seq_along( grp ), function( p )
-        join.quadrants( names( best2$owner )[ best2$owner == p ] ), character( 1 ) )
-    list( gate.type = "2dsep", sep = NA_integer_, regions = regions )
+    best$layout
 }
 
 
@@ -449,31 +575,91 @@ fj.transpose.piece <- function( p ) {
 
 
 #' Group sibling pieces into gates
+#'
 #' @title FlowJo Sibling Groups
+#'
+#' @description
+#' Siblings drawn on the same channels (a piece drawn with the axes the
+#' other way round is transposed to match the first) are grouped: on two
+#' threshold channels by their drawn edges (\code{\link{fj.edge.groups}});
+#' on one channel into gates whose populations take different sides; two
+#' scatter-only shapes lying apart along one channel into one 1dsep gate
+#' (\code{\link{fj.scatter.split}}).  Singlet shapes, other scatter-only
+#' shapes and, without \code{merge}, every piece stay on their own.  Groups
+#' come in the order of their first piece.
+#'
 #' @param pieces List of pieces with one parent.
-#' @param merge Merge siblings drawn on the same channels, in either axis
-#'   order (a piece drawn the other way round is transposed to match).
-#' @return List of groups (lists of pieces).
+#' @param merge Merge siblings drawn on the same channels.
+#'
+#' @return List of groups (lists of pieces; see \code{fj.plan.gate} for
+#'   their layout attribute).
+#'
 #' @keywords internal
 fj.group.siblings <- function( pieces, merge ) {
-    groups <- list()
-    for ( p in pieces ) {
-        placed <- FALSE
-        if ( merge && !p$singlets && any( !is.na( p$signs ) ) ) {
-            for ( gi in seq_along( groups ) ) {
-                q <- groups[[ gi ]][[ 1L ]]
+    classes <- list()
+    for ( k in seq_along( pieces ) ) {
+        p <- pieces[[ k ]]
+        ci <- 0L
+        if ( merge && !p$singlets ) {
+            for ( c2 in seq_along( classes ) ) {
+                q <- classes[[ c2 ]]$pieces[[ 1L ]]
                 if ( q$singlets ) next
-                cand <- p
-                if ( !identical( q$channels, p$channels ) ) {
-                    if ( length( p$channels ) != 2L || !identical( q$channels, rev( p$channels ) ) ) next
-                    cand <- fj.transpose.piece( p )
-                }
-                regions <- fj.plan.gate( c( groups[[ gi ]], list( cand ) ) )$regions
-                if ( !anyDuplicated( regions ) ) {
-                    groups[[ gi ]] <- c( groups[[ gi ]], list( cand ) )
-                    placed <- TRUE
+                if ( identical( q$channels, p$channels ) ) {
+                    ci <- c2
                     break
                 }
+                if ( length( p$channels ) == 2L && identical( q$channels, rev( p$channels ) ) ) {
+                    p <- fj.transpose.piece( p )
+                    ci <- c2
+                    break
+                }
+            }
+        }
+        if ( ci == 0L ) {
+            classes[[ length( classes ) + 1L ]] <- list( index = k, pieces = list( p ) )
+        } else {
+            classes[[ ci ]]$index <- c( classes[[ ci ]]$index, k )
+            classes[[ ci ]]$pieces <- c( classes[[ ci ]]$pieces, list( p ) )
+        }
+    }
+    groups <- list()
+    starts <- integer( 0 )
+    for ( cls in classes ) {
+        ps <- cls$pieces
+        keys <- vapply( ps, function( p ) p$pop$key, character( 1 ) )
+        made <- if ( length( ps ) == 1L ) list( ps )
+            else if ( all( is.na( ps[[ 1L ]]$signs ) ) ) {
+                layout <- fj.scatter.split( ps )
+                if ( is.null( layout ) ) lapply( ps, list )
+                else list( structure( ps, layout = layout ) )
+            }
+            else if ( length( ps[[ 1L ]]$channels ) == 2L ) fj.edge.groups( ps )
+            else fj.distinct.groups( ps )
+        for ( g in made ) {
+            groups[[ length( groups ) + 1L ]] <- g
+            starts <- c( starts, min( cls$index[ match( vapply( g, function( p ) p$pop$key,
+                                                                character( 1 ) ), keys ) ] ) )
+        }
+    }
+    groups[ order( starts ) ]
+}
+
+
+#' Siblings on one channel grouped by side
+#' @title FlowJo Distinct Groups
+#' @param ps Pieces drawn on the same single channel.
+#' @return List of groups: a piece joins the first group in which every
+#'   population keeps a side of its own.
+#' @keywords internal
+fj.distinct.groups <- function( ps ) {
+    groups <- list()
+    for ( p in ps ) {
+        placed <- FALSE
+        for ( gi in seq_along( groups ) ) {
+            if ( !anyDuplicated( fj.plan.gate( c( groups[[ gi ]], list( p ) ) )$regions ) ) {
+                groups[[ gi ]] <- c( groups[[ gi ]], list( p ) )
+                placed <- TRUE
+                break
             }
         }
         if ( !placed )

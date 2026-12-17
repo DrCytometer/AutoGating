@@ -1,3 +1,60 @@
+# AutoGating 0.4.1
+
+## New
+
+* Free gates can have a population with region "outside": the events of
+  the gate outside its polygon, alongside (or instead of) the "inside"
+  population. It is labelled in a plot corner the polygon leaves out.
+* `not_debris` gate parameter `debris.majority` (default FALSE): the corner
+  population is the heaviest mixture component and the cells kept are the
+  components at least `debris.gap` above it (e.g. CD15+ granulocytes above
+  PBMC on SSC-A x CD15, with the monocytes on the PBMC side). With no such
+  component the "inside" population is empty.
+
+## Changed
+
+* FlowJo conversion, regions: each imported shape takes every quadrant it
+  covers, whatever its siblings cover, so populations of one gate may
+  overlap (a single-marker gate keeps its double positives; an L-shaped
+  gate takes the three quadrants around another). The layout grid is
+  clipped to the display range, so open rectangle sides no longer dilute
+  the cover of drawn polygons.
+* FlowJo conversion, grouping: sibling shapes on the same two channels are
+  grouped into gates by their drawn edges (`fj.edge.groups`) instead of
+  greedily in workspace order; a shape whose edge lies elsewhere (a
+  brighter subset beside a positive gate) gets a gate of its own.
+* FlowJo conversion, scatter shapes: two scatter-only siblings lying apart
+  along one channel become one 1dsep gate on that channel; a single scatter
+  shape stays a "cells" gate only when its lower forward-scatter edge cuts
+  off debris, otherwise it becomes a threshold gate on the edges that leave
+  out events.
+* Conversion algorithms: tail and a 2-component mixture are scored on every
+  threshold axis (tail is no longer dropped on axes that look bimodal);
+  tail is the default and an axis takes a mixture only when it agrees with
+  the drawn shapes at least 0.05 better. A 3-component mixture (lower or
+  upper cut) is a candidate on axes where sibling gates draw two distinct
+  edges. Without a fit, bimodality is judged by Ashman's D (at least 2) of
+  a 2-component fit (`bimodality.ashman.d`), which does not grow with the
+  number of events, instead of ΔBIC above 10.
+* `convert.imported.gates()` proposals report, per axis, the agreement with
+  tail and with the best mixture, and in `repeats` the gate above whose
+  thresholds a gate repeats (drawn on the same channels with the same
+  edges).
+* Sloped boundaries with algorithm "mixture" are shifted to cross the
+  straight mixture threshold at the negatives' median on the other channel,
+  instead of sitting where a tail threshold would.
+
+# AutoGating 0.4.0
+
+## New
+
+* Sloped threshold boundaries on 1dsep and 2dsep gates (traced from the
+  negatives' lower edge and mirrored), with rare-population negatives.
+* "not_debris" scatter gate (a curve forward x side scatter = constant
+  cutting off the debris corner) and "singlets_mixture" singlet band, as in
+  Honeychrome.
+* Faster gate figures.
+
 # AutoGating 0.3.0
 
 A rewrite on the model of Honeychrome Automated Gating.

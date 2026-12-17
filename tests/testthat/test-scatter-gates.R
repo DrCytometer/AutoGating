@@ -86,3 +86,65 @@ test_that( "not_debris without debris keeps everything", {
     s <- log10( stats::rlnorm( 6000, log( 0.45 ), 0.08 ) ) + log10( stats::rlnorm( 6000, log( 0.1 ), 0.2 ) )
     expect_null( not.debris.cut( s ) )
 } )
+
+majority.events <- function( high = TRUE ) {
+    set.seed( 21 )
+    pop <- function( n, m ) cbind( stats::rlnorm( n, log( m ), 0.15 ), stats::rlnorm( n, log( m ), 0.15 ) )
+    d <- rbind( pop( 8000, 0.03 ), pop( 1200, 0.03 * 10^0.3 ), if ( high ) pop( 600, 0.03 * 10^0.7 ) )
+    d <- pmin( pmax( d, 1e-4 ), 0.99 )
+    colnames( d ) <- c( "SSC", "CD15" )
+    d
+}
+
+majority.gate <- function( gate.param = list( debris.majority = TRUE ) )
+    list( gate.name = "g", gate.number = 1L, gate.type = "free", gate.marker.x = "SSC",
+          gate.marker.y = "CD15", algorithm = "not_debris", gate.param = gate.param,
+          populations = list( gran = list( label = "gran", region = "inside" ),
+                              pbmc = list( label = "pbmc", region = "outside" ) ) )
+
+test_that( "not_debris with the corner as the majority keeps only the high minority", {
+    data <- majority.events()
+    res <- train.scatter( majority.gate(), data )
+    ev <- res$events$g
+    expect_gt( mean( 9201:9800 %in% ev$gran ), 0.95 )
+    expect_lt( mean( 8001:9200 %in% ev$gran ), 0.05 )
+    expect_length( intersect( ev$gran, ev$pbmc ), 0L )
+    expect_equal( sort( c( ev$gran, ev$pbmc ) ), seq_len( nrow( data ) ) )
+    expect_identical( res$boundaries$g$gran$boundary, res$boundaries$g$pbmc$boundary )
+    expect_equal( res$boundaries$g$pbmc$region, "outside" )
+} )
+
+test_that( "not_debris with debris.majority FALSE is unchanged", {
+    data <- not.debris.events()
+    run <- function( ... ) train.scatter( scatter.gate( "free", "not_debris", "FSC", "SSC", list( ... ) ), data )
+    expect_identical( run( debris.majority = FALSE )$boundaries, run()$boundaries )
+} )
+
+test_that( "not_debris with the corner as the majority and no minority keeps nothing inside", {
+    data <- majority.events( high = FALSE )
+    res <- train.scatter( majority.gate(), data )
+    expect_length( res$events$g$gran, 0L )
+    expect_equal( res$events$g$pbmc, seq_len( nrow( data ) ) )
+} )
+
+test_that( "an outside population is the complement of the polygon in model files and figures", {
+    gate <- majority.gate()
+    data <- majority.events()
+    res <- train.scatter( gate, data )
+    model <- new.agmodel( list( gate ), res$boundaries )
+    path <- tempfile( fileext = ".agmodel" )
+    write.agmodel( model, path )
+    back <- read.agmodel( path )
+    expect_equal( back$gate.definitions[[ 1 ]]$populations$pbmc$region, "outside" )
+    expect_equal( back$trained.boundaries$g$pbmc$region, "outside" )
+    run <- function( m ) run.gating( m$gate.definitions, data, reference = m$trained.boundaries )
+    applied <- run( back )
+    expect_identical( applied$events, run( model )$events )
+    expect_equal( lengths( applied$events$g ), c( gran = 0, pbmc = 0 ) +
+                  c( length( res$events$g$gran ), nrow( data ) - length( res$events$g$gran ) ) )
+    ann <- gate.annotations( gate, applied$boundaries$g, c( "SSC", "CD15" ), c( 0, 1 ), c( 0, 1 ) )
+    expect_length( unique( ann$paths$group ), 1L )
+    expect_equal( nrow( ann$labels ), 2L )
+    expect_equal( unlist( ann$labels[ 2, c( "x", "y", "hjust", "vjust" ) ] ),
+                  c( x = 0.02, y = 0.02, hjust = 0, vjust = 0 ) )
+} )

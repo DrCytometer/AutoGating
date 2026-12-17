@@ -27,7 +27,9 @@ along its curve); polygons and drawn shapes become outlines.  Each population la
 threshold populations are labelled in the outer corner of their region
 (for three quadrants, the corner opposite the missing one), polygon
 populations above their outline (below it when the outline reaches the
-top of the plot).
+top of the plot).  A free gate's polygon is drawn once; a population
+with region "outside" is labelled in a plot corner the polygon leaves
+out.
 }
 \details{
 Lines, outlines and labels of a gate figure

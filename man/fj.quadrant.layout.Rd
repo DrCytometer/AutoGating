@@ -11,25 +11,18 @@ fj.quadrant.layout(grp)
 or fluorescence and scatter).}
 }
 \value{
-List with gate.type, sep and regions, or \code{NULL} when no
-layout gives every shape a region of its own.
+Layout (see \code{fj.layout.at}), or \code{NULL} when no pair
+gives every shape a region of its own.
 }
 \description{
-Port of Honeychrome's quadrant layout.  Over a grid on the shapes' joint
-extent, each pair of thresholds splits the plot into quadrants; a
-quadrant goes to the shape covering most of it when that shape covers at
-least a quarter of it and most of what is drawn there.  A shape's region
-is the union of its quadrants.  The layout with the fewest mismatched
-cells wins (drawn but given to another shape or none, plus a quarter of
-those given but not drawn).
-
-Both parameters are kept whenever a two-parameter layout exists: the
-drawn area cannot tell whether a threshold that separates no two shapes
-leaves out events (lymphocytes below granulocytes drawn on side scatter,
-say).  Whether it does is decided on the review events when the gate is
-converted (\code{\link{fj.separating.axis.dropped}}).  The gate
-separates on one parameter (1dsep) only when no two-parameter layout
-gives every shape a region and a one-parameter layout does.
+The pair of thresholds at which the shapes' regions (see
+\code{\link{fj.layout.costs}}) reproduce them best: every shape has a
+region, no two the same, and the summed cost is lowest.  Populations may
+overlap (a single-marker shape spanning the other parameter keeps its
+double positives).  Both parameters are kept: whether a threshold that
+separates no two shapes leaves out events (lymphocytes below
+granulocytes drawn on side scatter, say) is decided on the review events
+when the gate is converted (\code{\link{fj.separating.axis.dropped}}).
 }
 \details{
 Quadrant layout reproducing sibling shapes

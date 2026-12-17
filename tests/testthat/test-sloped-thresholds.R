@@ -311,3 +311,20 @@ test_that( "a sloped threshold is drawn along its curve", {
     expect_equal( range( ann$paths$y ), c( 0, 1 ) )
     expect_equal( ann$paths$x, curve.values( b$pos$curve.x, ann$paths$y ) )
 } )
+
+test_that( "a sloped mixture boundary passes through the straight mixture threshold", {
+    set.seed( 4 )
+    n <- 40000
+    c <- stats::runif( n )
+    neg <- stats::runif( n ) < 0.7
+    v <- ifelse( neg, 0.3 + stats::rnorm( n ) * ( 0.02 + 0.04 * c ), stats::rnorm( n, 0.7, 0.04 ) )
+    fit <- fit.sloped.threshold( v, c, "mixture" )
+    expect_equal( fit$note, "" )
+    calc <- crop.to.region( v, default.axis.lo( "mixture" ), ag.defaults$axis.hi )
+    t0 <- compute.threshold( calc, "mixture" )
+    mid <- stats::median( c[ v < t0 ] )
+    expect_equal( curve.values( fit$knots, mid ), t0, tolerance = 1e-3 )
+    tail <- fit.sloped.threshold( v, c, "tail" )
+    expect_gt( fit$knots[ nrow( fit$knots ), 2 ] - fit$knots[ 1L, 2 ], 0.05 )
+    expect_lt( curve.values( tail$knots, mid ), t0 - 0.02 )
+} )
