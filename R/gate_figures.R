@@ -237,7 +237,9 @@ figure.channels <- function( gate.def, boundary ) {
 #' threshold populations are labelled in the outer corner of their region
 #' (for three quadrants, the corner opposite the missing one), polygon
 #' populations above their outline (below it when the outline reaches the
-#' top of the plot).
+#' top of the plot).  A free gate's polygon is drawn once; a population
+#' with region "outside" is labelled in a plot corner the polygon leaves
+#' out.
 #'
 #' @param gate.def Effective gate definition.
 #' @param boundary Boundary entries as applied (with \code{fraction}).
@@ -285,7 +287,20 @@ gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL ) {
                        if ( min( poly[ , 2 ] ) - inset.y > lim.y[ 1 ] + inset.y ) 1 else 0 )
     }
 
+    corner.label <- function( p, poly ) {
+        cx <- rep( c( lim.x[ 1 ] + inset.x, lim.x[ 2 ] - inset.x ), 2L )
+        cy <- rep( c( lim.y[ 1 ] + inset.y, lim.y[ 2 ] - inset.y ), each = 2L )
+        free <- if ( is.matrix( poly ) && nrow( poly ) >= 3L ) !inside.polygon( cx, cy, poly )
+                else rep( TRUE, 4L )
+        k <- if ( any( free ) ) which( free )[ 1L ] else 1L
+        add.label( p, cx[ k ], cy[ k ], if ( k %in% c( 1L, 3L ) ) 0 else 1, if ( k <= 2L ) 0 else 1 )
+    }
+
     if ( is.shape.boundary( boundary ) || !( gate.type.of( gate.def ) %in% ag.threshold.types ) ) {
+        regions <- if ( is.shape.boundary( boundary ) ) character( 0 )
+                   else population.regions( gate.def, boundary )
+        outside <- names( regions )[ regions == "outside" ]
+        outline.drawn <- any( !( names( boundary ) %in% outside ) )
         for ( p in names( boundary ) ) {
             e <- boundary[[ p ]]
             if ( histogram && length( e$range ) == 2L ) {
@@ -294,6 +309,16 @@ gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL ) {
                 next
             }
             poly <- e$boundary
+            if ( !histogram && p %in% outside ) {
+                corner.label( p, poly )
+                if ( outline.drawn ) next
+                outline.drawn <- TRUE
+                if ( is.matrix( poly ) && nrow( poly ) >= 2L ) {
+                    if ( any( poly[ 1, ] != poly[ nrow( poly ), ] ) ) poly <- rbind( poly, poly[ 1, ] )
+                    add.path( poly[ , 1 ], poly[ , 2 ], p )
+                }
+                next
+            }
             if ( histogram || !is.matrix( poly ) || nrow( poly ) < 2L ) next
             if ( any( poly[ 1, ] != poly[ nrow( poly ), ] ) ) poly <- rbind( poly, poly[ 1, ] )
             paths <- rbind( paths, data.frame( x = poly[ , 1 ], y = poly[ , 2 ],

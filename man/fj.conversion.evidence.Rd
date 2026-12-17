@@ -34,9 +34,11 @@ fj.conversion.evidence(
 }
 \value{
 Empty list when the gate has no drawn shape or too few parent
-events; else a list with definition (the gate, or as 1dsep when an axis
-separates nothing), drop.axis, n, positive, below.zero, fit,
-reference, reference.positive and, for a scatter shape, cell.side.
+events; else a list with definition (the gate, as 1dsep when an axis
+separates nothing, or a single scatter shape as a threshold gate),
+drop.axis, scatter.threshold, repeats (\code{fj.repeated.ancestor}),
+n, positive, below.zero, bimodal, fit, reference, reference.positive
+and, for a scatter shape kept as a cell gate, cell.side.
 }
 \description{
 Evidence on converting one imported gate

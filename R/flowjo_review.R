@@ -3,29 +3,30 @@
 # Data-driven conversion of imported gates (shapes as drawn in FlowJo) into
 # trainable gates, following Honeychrome's review of imported gates
 # (ag_review).  The events are gated with the hierarchy as imported; each
-# imported gate is then judged on its parent population's events:
+# imported gate is then judged on its parent population's events.
 #
-#   An axis on which the parent is bimodal (bimodality.delta.bic above
-#   fj.review$bimodal.delta.bic, as recommend.algorithm()) never converts to
-#   "tail": tail mirrors the tallest peak, which on a bimodal marker may be
-#   the positive population.  Its candidates and rules below then leave out
-#   tail ("mixture" in place of tail in the 25% rule; the best fit in place
-#   of the 40% rule).
-#   1dsep gates, by the share of the parent below the channel's raw zero:
-#     >= 40%  "tail" (the negative population is centred on zero)
-#     >= 5%   the candidate whose thresholds best reproduce the shapes as
-#             drawn: tail or a 2-component mixture
-#     < 5% and more than 40% of the parent drawn positive: "replicate", the
-#             threshold calculated on the anchor population (viable cells)
-#             above the gate, with the 25% rule on the anchor's share above
-#             the drawn threshold
+#   Threshold axes: both tail and a 2-component mixture are scored on every
+#   axis by how well their thresholds reproduce the shapes as drawn (the
+#   agreement below), and on an axis whose drawn edge is the lower or upper
+#   of two distinct edges drawn on that channel by sibling gates (PD1+ at
+#   0.39 beside gcTfh at 0.669) also a 3-component mixture cut between its
+#   lower or upper two components.  Tail is the default: an axis takes a
+#   mixture only when that mixture agrees at least fj.review$mixture.margin
+#   better than tail (with the other axis as chosen).
+#   1dsep gates with less than 5% of the parent below the channel's raw
+#     zero and more than 40% of it drawn positive, with an anchor population
+#     (viable cells) above the gate: "replicate", the threshold calculated
+#     on the anchor, with the 25% rule on the anchor's share above the drawn
+#     threshold (the gate's own events cannot place the threshold).
+#   Without a fit (too few events), per axis: at least 40% of the parent
+#     below zero, "tail"; a parent whose 2-component fit is cleanly
+#     separated (Ashman's D at least fj.review$bimodal.ashman.d), "mixture";
 #     otherwise the 25% rule: "mixture" when more than 25% of the parent is
-#             drawn positive, else "tail"
-#   2dsep gates: the best-fitting combination of candidates per axis, else
-#     the 25% rule per axis.  When no drawn shape's edges on one axis leave
-#     out more than 1% of the parent's events within the shape's band on
-#     the other axis, that axis separates nothing, and the gate becomes
-#     1dsep on the other axis.  So does a single shape with one leaning edge that is the
+#     drawn positive, else "tail".
+#   2dsep gates: when no drawn shape's edges on one axis leave out more than
+#     1% of the parent's events within the shape's band on the other axis,
+#     that axis separates nothing, and the gate becomes 1dsep on the other
+#     axis.  So does a single shape with one leaning edge that is the
 #     separating edge of both axes (a quadrant drawn under a diagonal
 #     stream): its '-' axis is dropped and the other separates, sloped.
 #   Sloped thresholds: a threshold gate is proposed with a sloped threshold
@@ -37,9 +38,19 @@
 #     proposed when the shapes as drawn hold less than
 #     fj.review$rare.positive.fraction of the parent on the positive side of
 #     every sloped axis.
-#   scatter shapes: "cells".  The side kept comes from the drawn shape: the
-#     debris side only when its upper edge on the forward-scatter axis lies
-#     below the density peak.
+#   Scatter shapes: "cells" when the shape lies on the debris (its upper
+#     edge on the forward-scatter axis below the density peak: the debris
+#     side is kept), or when its lower edge on that axis lies below the peak
+#     and leaves out more than fj.review$separates.min of the events in the
+#     shape's band (a debris cut).  A single shape that cuts elsewhere
+#     becomes a threshold gate on the edges that leave out events (more
+#     than fj.review$separates.min, the larger of an axis's two edges): on
+#     both scatter axes a 2dsep gate, on one a 1dsep gate (NK cells: below a
+#     side-scatter cut); its algorithms follow the threshold rules above.
+#   Repeated gates: a threshold gate drawn on the same channels as a gate
+#     above it, with drawn edges within fj.review$repeat.edge of that gate's,
+#     only splits its parent again on thresholds that defined it; it is
+#     reported (column repeats), not changed.
 #
 # Agreement of a candidate is the mean over the drawn populations of the
 # events in both the drawn and the calculated population divided by the
@@ -53,19 +64,27 @@
 
 fj.review <- list( centred.below.zero = 0.40, spans.zero.below = 0.05, replicate.positive = 0.40,
                    separates.min = 0.01, fit.max.events = 10000L, evidence.min.events = 50L,
-                   score.min.positive = 0.02, bimodal.delta.bic = 10,
+                   score.min.positive = 0.02, bimodal.ashman.d = 2, mixture.margin = 0.05,
+                   distinct.edge = 0.1, repeat.edge = 0.05,
                    overlap.limit = 0.5, overlap.min.events = 20L, overlap.same.as.ancestor = 0.9,
                    sloped.edge.min = 0.05, sloped.edge.monotone = 0.8, sloped.edge.rows = 25L,
                    rare.positive.fraction = 0.02 )
 
-# 3-component mixtures are not conversion candidates (Oliver, 2026-11-20):
-# their cut is unstable between training sets; set one by hand if needed.
+# 3-component mixtures are candidates only on an axis whose drawn edge is
+# the lower or upper of two distinct edges that sibling gates draw on the
+# channel (their cut is unstable between training sets otherwise).
 fj.fit.candidates <- list(
     tail           = list( algorithm = "tail", params = list() ),
     mixture        = list( algorithm = "mixture",
-                           params = list( mixture.components = 2L, mixture.cut = "outer" ) ) )
+                           params = list( mixture.components = 2L, mixture.cut = "outer" ) ),
+    mixture3.lower = list( algorithm = "mixture",
+                           params = list( mixture.components = 3L, mixture.cut = "lower" ) ),
+    mixture3.upper = list( algorithm = "mixture",
+                           params = list( mixture.components = 3L, mixture.cut = "upper" ) ) )
 
-fj.fit.labels <- c( tail = "tail", mixture = "mixture" )
+fj.fit.labels <- c( tail = "tail", mixture = "mixture",
+                    mixture3.lower = "3-component mixture, lower cut",
+                    mixture3.upper = "3-component mixture, upper cut" )
 
 
 #' Trainable algorithms of a gate type
@@ -463,6 +482,237 @@ fj.fit.scores <- function( definition, parent, drawn, ctx, candidates ) {
 }
 
 
+#' Drawn edge of a threshold gate on one channel
+#' @title Channel Edge
+#' @param gate.def Threshold gate definition with drawn shapes.
+#' @param channel Channel.
+#' @return Median over the populations wholly on one side of the channel's
+#'   threshold of their drawn edge (lower edge on the positive side, upper
+#'   edge on the negative side), or \code{NULL}.
+#' @keywords internal
+fj.channel.edge <- function( gate.def, channel ) {
+    if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) || !is.shape.boundary( gate.def$template ) )
+        return( NULL )
+    axes <- Filter( function( a ) identical( axis.channel( gate.def, a ), channel ), threshold.axes( gate.def ) )
+    if ( length( axes ) == 0L ) return( NULL )
+    regions <- population.regions( gate.def )
+    vals <- numeric( 0 )
+    for ( p in names( regions ) ) {
+        r <- regions[[ p ]]
+        sign <- if ( identical( gate.def$gate.type, "1dsep" ) ) { if ( r == "above" ) "+" else "-" }
+                else region.sign( r, axes[[ 1L ]] )
+        e <- fj.shape.extent( gate.def, p, channel )
+        if ( is.null( sign ) || is.null( e ) ) next
+        vals <- c( vals, if ( sign == "+" ) e[ 1L ] else e[ 2L ] )
+    }
+    if ( length( vals ) ) stats::median( vals ) else NULL
+}
+
+
+#' Axes offered a 3-component mixture
+#' @title Three-component Cuts
+#' @description
+#' The drawn edges that the imported threshold gates drawn on the same
+#' population (the gate included) draw on each of the gate's channels fall
+#' into clusters at least \code{fj.review$distinct.edge} apart.  With two or
+#' more, a gate whose edge lies in the lowest cluster is offered the lower
+#' cut of a 3-component mixture, in the highest the upper cut.
+#' @param gate.def Imported threshold gate definition.
+#' @param gate.defs All gate definitions.
+#' @return Named list channel -> "lower" or "upper".
+#' @keywords internal
+fj.three.component.cuts <- function( gate.def, gate.defs ) {
+    out <- list()
+    if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) ) return( out )
+    same.parent <- function( g ) identical( g$parent.gate, gate.def$parent.gate ) &&
+        identical( g$parent.popul %||% "root", gate.def$parent.popul %||% "root" ) &&
+        identical( g$algorithm, "imported" )
+    sibs <- Filter( same.parent, gate.defs )
+    for ( axis in threshold.axes( gate.def ) ) {
+        ch <- axis.channel( gate.def, axis )
+        own <- fj.channel.edge( gate.def, ch )
+        if ( is.null( own ) ) next
+        edges <- sort( unlist( lapply( sibs, fj.channel.edge, channel = ch ) ) )
+        if ( length( edges ) < 2L ) next
+        cluster <- c( 0L, cumsum( diff( edges ) >= fj.review$distinct.edge ) )
+        if ( max( cluster ) == 0L ) next
+        k <- cluster[ which.min( abs( edges - own ) ) ]
+        if ( k == 0L ) out[[ ch ]] <- "lower"
+        else if ( k == max( cluster ) ) out[[ ch ]] <- "upper"
+    }
+    out
+}
+
+
+#' Gate above that a threshold gate repeats
+#' @title Repeated Ancestor
+#' @param gate.def Threshold gate definition with drawn shapes.
+#' @param gate.defs All gate definitions.
+#' @return Name of the closest gate above it drawn on the same threshold
+#'   channels with drawn edges within \code{fj.review$repeat.edge} of its
+#'   own on every channel, or \code{NULL}.
+#' @keywords internal
+fj.repeated.ancestor <- function( gate.def, gate.defs ) {
+    channels.of <- function( g ) vapply( threshold.axes( g ), function( a ) axis.channel( g, a ), character( 1 ) )
+    if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) || !is.shape.boundary( gate.def$template ) )
+        return( NULL )
+    chans <- channels.of( gate.def )
+    by.name <- gates.by.name( gate.defs )
+    g <- by.name[[ gate.def$parent.gate %||% "" ]]
+    seen <- character( 0 )
+    while ( !is.null( g ) && !( g$gate.name %in% seen ) ) {
+        seen <- c( seen, g$gate.name )
+        if ( gate.type.of( g ) %in% ag.threshold.types && is.shape.boundary( g$template ) ) {
+            other <- channels.of( g )
+            if ( length( other ) == length( chans ) && setequal( other, chans ) ) {
+                same <- vapply( chans, function( ch ) {
+                    a <- fj.channel.edge( gate.def, ch )
+                    b <- fj.channel.edge( g, ch )
+                    !is.null( a ) && !is.null( b ) && abs( a - b ) <= fj.review$repeat.edge
+                }, logical( 1 ) )
+                if ( all( same ) ) return( g$gate.name )
+            }
+        }
+        g <- if ( has.value( g$parent.gate ) ) by.name[[ g$parent.gate ]] else NULL
+    }
+    NULL
+}
+
+
+#' A single scatter shape as a threshold gate
+#' @title Scatter Threshold
+#' @description
+#' For each scatter axis, the shares of the parent's events within the
+#' shape's band on the other axis that its lower and upper edges leave out.
+#' The shape stays a cell gate (\code{NULL}) when its lower edge on the
+#' debris axis lies below the density peak there and leaves out more than
+#' \code{fj.review$separates.min} (a debris cut).  Otherwise each axis takes
+#' the side of its edge leaving out more, when that is more than
+#' \code{fj.review$separates.min}: both axes make a 2dsep gate, one a 1dsep
+#' gate drawn against the other.
+#' @param gate.def Free gate definition with one drawn shape.
+#' @param parent Parent events.
+#' @param d Debris axis (1 or 2).
+#' @param peak Density peak on the debris axis.
+#' @return Threshold gate definition (still "imported", proposal rule
+#'   "fraction"), or \code{NULL}.
+#' @keywords internal
+fj.scatter.threshold <- function( gate.def, parent, d, peak ) {
+    if ( length( gate.def$template ) != 1L ) return( NULL )
+    pop <- names( gate.def$template )
+    chans <- shape.channels( gate.def )
+    b <- gate.def$template[[ 1L ]]$boundary
+    ext <- list( range( b[ , 1L ] ), range( b[ , 2L ] ) )
+    cut <- matrix( 0, 2L, 2L )
+    for ( k in 1:2 ) {
+        o <- 3L - k
+        band <- parent[ , chans[ o ] ] >= ext[[ o ]][ 1L ] & parent[ , chans[ o ] ] <= ext[[ o ]][ 2L ]
+        if ( sum( band ) < 20L ) return( NULL )
+        v <- parent[ band, chans[ k ] ]
+        cut[ k, ] <- c( mean( v < ext[[ k ]][ 1L ] ), mean( v > ext[[ k ]][ 2L ] ) )
+    }
+    if ( ext[[ d ]][ 1L ] < peak && cut[ d, 1L ] > fj.review$separates.min ) return( NULL )
+    signs <- vapply( 1:2, function( k ) {
+        if ( max( cut[ k, ] ) <= fj.review$separates.min ) NA_character_
+        else if ( cut[ k, 1L ] >= cut[ k, 2L ] ) "+" else "-"
+    }, character( 1 ) )
+    if ( all( is.na( signs ) ) ) return( NULL )
+    out <- gate.def
+    if ( anyNA( signs ) ) {
+        k <- which( !is.na( signs ) )
+        out$gate.type <- "1dsep"
+        out$gate.marker.x <- chans[ k ]
+        out[ "gate.marker.y" ] <- list( chans[ 3L - k ] )
+        out$sep.axis <- c( "x", "y" )[ k ]
+        region <- fj.region.1d( signs[ k ] )
+    } else {
+        out$gate.type <- "2dsep"
+        out$gate.marker.x <- chans[ 1L ]
+        out[ "gate.marker.y" ] <- list( chans[ 2L ] )
+        out$sep.axis <- "x"
+        region <- paste0( "x", signs[ 1L ], "y", signs[ 2L ] )
+    }
+    defaults <- default.populations.for.type( out$gate.type )
+    pos <- stats::setNames( vapply( defaults, `[[`, numeric( 1 ), "label.pos" ),
+                            vapply( defaults, `[[`, character( 1 ), "region" ) )
+    out$populations[[ pop ]]$region <- region
+    out$populations[[ pop ]]$label.pos <- if ( region %in% names( pos ) ) as.integer( pos[[ region ]] ) else 1L
+    out$template[[ pop ]]$region <- region
+    gp <- gate.def$gate.param %||% list()
+    out$gate.param <- json.object( gp[ setdiff( names( gp ), c( "debris.axis", "cell.side" ) ) ] )
+    out$algorithm <- "imported"
+    out$proposed.algorithm <- "mixture"
+    out$proposal.rule <- "fraction"
+    out
+}
+
+
+#' Per-axis labels of fit score names
+#' @title Combination Parts
+#' @param keys Names of fit scores (per-axis labels joined with "|"; ""
+#'   for an axis kept as it is).
+#' @return List of character vectors, one label per axis.
+#' @keywords internal
+fj.combo.parts <- function( keys ) {
+    n <- max( lengths( regmatches( keys, gregexpr( "|", keys, fixed = TRUE ) ) ) ) + 1L
+    lapply( strsplit( keys, "|", fixed = TRUE ), function( v ) c( v, rep( "", n - length( v ) ) ) )
+}
+
+
+#' Candidate combination chosen from the fit scores
+#' @title Pick Fit
+#' @description
+#' The best-scoring combination, then, axis by axis, tail in place of a
+#' mixture unless the mixture agrees at least \code{fj.review$mixture.margin}
+#' better.
+#' @param fit Fit scores (\code{fj.fit.scores}).
+#' @return Per-axis labels of the chosen combination, or \code{NULL}.
+#' @keywords internal
+fj.pick.fit <- function( fit ) {
+    if ( length( fit ) == 0L ) return( NULL )
+    keys <- fj.combo.parts( names( fit ) )
+    find <- function( v ) which( vapply( keys, identical, logical( 1 ), v ) )
+    best <- keys[[ which.max( fit ) ]]
+    for ( k in seq_along( best ) ) {
+        if ( !nzchar( best[ k ] ) || best[ k ] == "tail" ) next
+        alt <- best
+        alt[ k ] <- "tail"
+        i <- find( alt )
+        if ( length( i ) && fit[[ i ]] > fit[[ find( best ) ]] - fj.review$mixture.margin )
+            best <- alt
+    }
+    best
+}
+
+
+#' Agreement of tail and of the best mixture on each axis
+#' @title Axis Agreements
+#' @param fit Fit scores (\code{fj.fit.scores}).
+#' @param chosen Chosen per-axis labels (\code{fj.pick.fit}).
+#' @return List, one entry per axis (\code{NULL} for an axis kept as it is):
+#'   tail and mixture (the agreement with tail and with the best-scoring
+#'   mixture on that axis, the other axis as chosen) and label (that
+#'   mixture's candidate).
+#' @keywords internal
+fj.axis.agreements <- function( fit, chosen ) {
+    out <- list()
+    if ( is.null( chosen ) ) return( out )
+    keys <- fj.combo.parts( names( fit ) )
+    for ( k in seq_along( chosen ) ) {
+        if ( !nzchar( chosen[ k ] ) ) next
+        same <- vapply( keys, function( v ) all( v[ -k ] == chosen[ -k ] ), logical( 1 ) )
+        lab <- vapply( keys, `[`, character( 1 ), k )
+        tail <- fit[ same & lab == "tail" ]
+        mix <- same & lab != "tail" & nzchar( lab )
+        best <- if ( any( mix ) ) which( mix )[ which.max( fit[ mix ] ) ] else NA_integer_
+        out[[ k ]] <- list( tail = if ( length( tail ) ) unname( tail[ 1L ] ) else NA_real_,
+                            mixture = if ( is.na( best ) ) NA_real_ else unname( fit[ best ] ),
+                            label = if ( is.na( best ) ) NA_character_ else lab[ best ] )
+    }
+    out
+}
+
+
 #' Evidence on converting one imported gate
 #'
 #' @title Conversion Evidence
@@ -477,9 +727,11 @@ fj.fit.scores <- function( definition, parent, drawn, ctx, candidates ) {
 #' @param seed Seed of the parent subsample.
 #'
 #' @return Empty list when the gate has no drawn shape or too few parent
-#'   events; else a list with definition (the gate, or as 1dsep when an axis
-#'   separates nothing), drop.axis, n, positive, below.zero, fit,
-#'   reference, reference.positive and, for a scatter shape, cell.side.
+#'   events; else a list with definition (the gate, as 1dsep when an axis
+#'   separates nothing, or a single scatter shape as a threshold gate),
+#'   drop.axis, scatter.threshold, repeats (\code{fj.repeated.ancestor}),
+#'   n, positive, below.zero, bimodal, fit, reference, reference.positive
+#'   and, for a scatter shape kept as a cell gate, cell.side.
 #'
 #' @keywords internal
 fj.conversion.evidence <- function( gate.def, gate.defs, data, result, zeros, anchor, ctx,
@@ -496,17 +748,28 @@ fj.conversion.evidence <- function( gate.def, gate.defs, data, result, zeros, an
         return( list() )
     parent <- data[ idx, , drop = FALSE ]
     drawn <- population.masks( gate.def, gate.def$template, parent )
-    ev <- list( definition = gate.def, drop.axis = NULL, n = n )
+    ev <- list( definition = gate.def, drop.axis = NULL, n = n,
+                repeats = fj.repeated.ancestor( gate.def, gate.defs ) )
     gp <- gate.def$gate.param %||% list()
     if ( identical( gate.def$gate.type, "free" ) ) {
         chans <- shape.channels( gate.def )
-        if ( length( chans ) == 2L && length( drawn ) ) {
-            d <- if ( identical( gp$debris.axis, "y" ) ) 2L else 1L
-            col <- parent[ , chans[ d ] ]
-            upper <- max( vapply( gate.def$template, function( e ) max( e$boundary[ , d ] ), numeric( 1 ) ) )
-            ev$cell.side <- if ( upper < kde.mode( col ) ) "debris" else "cells"
+        if ( length( chans ) != 2L || length( drawn ) == 0L )
+            return( ev )
+        d <- if ( identical( gp$debris.axis, "y" ) ) 2L else 1L
+        peak <- kde.mode( parent[ , chans[ d ] ] )
+        upper <- max( vapply( gate.def$template, function( e ) max( e$boundary[ , d ] ), numeric( 1 ) ) )
+        if ( upper < peak ) {
+            ev$cell.side <- "debris"
+            return( ev )
         }
-        return( ev )
+        scatter <- fj.scatter.threshold( gate.def, parent, d, peak )
+        if ( is.null( scatter ) ) {
+            ev$cell.side <- "cells"
+            return( ev )
+        }
+        gate.def <- scatter
+        ev$scatter.threshold <- TRUE
+        ev$definition <- gate.def
     }
     if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) )
         return( ev )
@@ -523,21 +786,21 @@ fj.conversion.evidence <- function( gate.def, gate.defs, data, result, zeros, an
     ev$definition <- definition
     ev$positive <- fj.positive.fractions( definition, lapply( drawn, mean ) )
     below <- list()
-    for ( axis in threshold.axes( definition ) ) {
-        ch <- axis.channel( definition, axis )
-        if ( ch %in% colnames( parent ) && ch %in% names( zeros ) )
-            below[[ axis ]] <- mean( parent[ , ch ] < zeros[[ ch ]] )
-    }
-    ev$below.zero <- below
     bimodal <- list()
     for ( axis in threshold.axes( definition ) ) {
         ch <- axis.channel( definition, axis )
-        if ( ch %in% colnames( parent ) )
-            bimodal[[ axis ]] <- bimodality.delta.bic( parent[ , ch ], seed = seed ) > fj.review$bimodal.delta.bic
+        if ( !( ch %in% colnames( parent ) ) ) next
+        if ( ch %in% names( zeros ) )
+            below[[ axis ]] <- mean( parent[ , ch ] < zeros[[ ch ]] )
+        bimodal[[ axis ]] <- bimodality.ashman.d( parent[ , ch ], seed = seed ) >= fj.review$bimodal.ashman.d
     }
+    ev$below.zero <- below
     ev$bimodal <- bimodal
-    candidates.of <- function( axis )
-        if ( isTRUE( bimodal[[ axis ]] ) ) setdiff( names( fj.fit.candidates ), "tail" ) else names( fj.fit.candidates )
+    three <- fj.three.component.cuts( gate.def, gate.defs )
+    candidates.of <- function( axis ) {
+        cut <- three[[ axis.channel( definition, axis ) ]]
+        c( "tail", "mixture", if ( !is.null( cut ) ) paste0( "mixture3.", cut ) )
+    }
     dgp <- definition$gate.param %||% list()
     if ( identical( definition$gate.type, "2dsep" ) ) {
         cands <- lapply( c( x = "x", y = "y" ), function( a )
@@ -545,10 +808,7 @@ fj.conversion.evidence <- function( gate.def, gate.defs, data, result, zeros, an
         if ( !( "replicate" %in% c( dgp$algorithm.x, dgp$algorithm.y ) ) )
             ev$fit <- fj.fit.scores( definition, parent, drawn, ctx, cands )
     } else {
-        b0 <- below$x
-        if ( !is.null( b0 ) && b0 >= fj.review$spans.zero.below &&
-             ( b0 < fj.review$centred.below.zero || isTRUE( bimodal$x ) ) )
-            ev$fit <- fj.fit.scores( definition, parent, drawn, ctx, list( x = candidates.of( "x" ) ) )
+        ev$fit <- fj.fit.scores( definition, parent, drawn, ctx, list( x = candidates.of( "x" ) ) )
         ref <- fj.default.reference( gate.defs, definition, anchor )
         thr <- fj.drawn.threshold( definition )
         ch <- definition$gate.marker.x
@@ -568,7 +828,8 @@ fj.conversion.evidence <- function( gate.def, gate.defs, data, result, zeros, an
 #' Algorithms the evidence proposes per axis
 #' @title Evidence Axes
 #' @param ev Conversion evidence.
-#' @return Named list axis -> list(algorithm, reason, params).
+#' @return Named list axis -> list(algorithm, reason, params, and, for an
+#'   axis decided by the fit, agreement.tail, agreement.mixture).
 #' @keywords internal
 fj.evidence.axes <- function( ev ) {
     d <- ev$definition
@@ -576,53 +837,53 @@ fj.evidence.axes <- function( ev ) {
         return( list() )
     pos <- ev$positive %||% list()
     fit <- ev$fit %||% numeric( 0 )
+    axes <- if ( identical( d$gate.type, "2dsep" ) ) c( "x", "y" ) else "x"
     by.rule <- function( axis ) {
+        b0 <- ev$below.zero[[ axis ]]
+        if ( !is.null( b0 ) && b0 >= fj.review$centred.below.zero )
+            return( list( algorithm = "tail", params = list(),
+                          reason = sprintf( "%.0f%% of the parent below zero (centred on zero)", 100 * b0 ) ) )
         f <- pos[[ axis ]]
         if ( is.null( f ) ) return( NULL )
         if ( isTRUE( ev$bimodal[[ axis ]] ) )
             return( list( algorithm = "mixture", params = list(),
-                          reason = sprintf( "%.1f%% of the parent drawn positive; bimodal", 100 * f ) ) )
+                          reason = sprintf( "%.1f%% of the parent drawn positive; two separated populations",
+                                            100 * f ) ) )
         list( algorithm = fj.histogram.algorithm( f ),
               reason = sprintf( "%.1f%% of the parent drawn positive", 100 * f ), params = list() )
     }
-    fitted <- function( label, why ) {
-        cand <- fj.fit.candidates[[ label ]]
-        list( algorithm = cand$algorithm,
-              reason = sprintf( "%sbest fit to the shapes as drawn: %s", why, fj.fit.labels[[ label ]] ),
-              params = cand$params )
+    if ( identical( d$gate.type, "1dsep" ) ) {
+        b0 <- ev$below.zero$x
+        f <- pos$x
+        if ( !is.null( b0 ) && b0 < fj.review$spans.zero.below && !is.null( f ) &&
+             f > fj.review$replicate.positive && !is.null( ev$reference ) )
+            return( list( x = list( algorithm = "replicate", params = list(), reason = sprintf(
+                "%.0f%% of the parent drawn positive and %.1f%% below zero: its own events cannot place the threshold",
+                100 * f, 100 * b0 ) ) ) )
     }
-    best <- function() names( fit )[ which.max( fit ) ]
-    if ( identical( d$gate.type, "2dsep" ) ) {
-        if ( length( fit ) ) {
-            combo <- strsplit( best(), "|", fixed = TRUE )[[ 1L ]]
-            combo <- c( combo, rep( "", 2L - length( combo ) ) )
-            why <- sprintf( "agreement %.2f; ", max( fit ) )
-            out <- list()
-            for ( k in 1:2 ) if ( nzchar( combo[ k ] ) ) out[[ c( "x", "y" )[ k ] ]] <- fitted( combo[ k ], why )
-            return( out )
+    chosen <- fj.pick.fit( fit )
+    out <- list()
+    if ( !is.null( chosen ) ) {
+        agree <- fj.axis.agreements( fit, chosen )
+        for ( k in seq_along( axes ) ) {
+            label <- chosen[ k ]
+            if ( is.na( label ) || !nzchar( label ) ) next
+            a <- agree[[ k ]]
+            cand <- fj.fit.candidates[[ label ]]
+            mix <- if ( is.na( a$label ) ) "mixture" else a$label
+            out[[ axes[ k ] ]] <- list(
+                algorithm = cand$algorithm, params = cand$params,
+                agreement.tail = a$tail, agreement.mixture = a$mixture,
+                reason = sprintf( "agreement with the shapes as drawn: tail %.2f, %s %.2f; %s",
+                                  a$tail, fj.fit.labels[[ mix ]], a$mixture,
+                                  if ( label == "tail" ) sprintf( "tail unless a mixture agrees %.2f better",
+                                                                  fj.review$mixture.margin )
+                                  else sprintf( "best fit: %s", fj.fit.labels[[ label ]] ) ) )
         }
-        out <- list()
-        for ( a in c( "x", "y" ) ) { r <- by.rule( a ); if ( !is.null( r ) ) out[[ a ]] <- r }
         return( out )
     }
-    b0 <- ev$below.zero$x
-    rule.x <- function() { r <- by.rule( "x" ); if ( is.null( r ) ) list() else list( x = r ) }
-    if ( is.null( b0 ) ) return( rule.x() )
-    if ( b0 >= fj.review$centred.below.zero && !isTRUE( ev$bimodal$x ) )
-        return( list( x = list( algorithm = "tail", params = list(),
-            reason = sprintf( "%.0f%% of the parent below zero (centred on zero)", 100 * b0 ) ) ) )
-    if ( b0 >= fj.review$spans.zero.below ) {
-        if ( length( fit ) )
-            return( list( x = fitted( best(), sprintf( "%.0f%% of the parent below zero; agreement %.2f; ",
-                                                         100 * b0, max( fit ) ) ) ) )
-        return( rule.x() )
-    }
-    f <- pos$x
-    if ( !is.null( f ) && f > fj.review$replicate.positive && !is.null( ev$reference ) )
-        return( list( x = list( algorithm = "replicate", params = list(), reason = sprintf(
-            "%.0f%% of the parent drawn positive and %.1f%% below zero: its own events cannot place the threshold",
-            100 * f, 100 * b0 ) ) ) )
-    rule.x()
+    for ( a in axes ) { r <- by.rule( a ); if ( !is.null( r ) ) out[[ a ]] <- r }
+    out
 }
 
 
@@ -633,6 +894,7 @@ fj.evidence.axes <- function( ev ) {
 #' @return List with algorithm and reason.
 #' @keywords internal
 fj.convert.target <- function( gate.def, ev ) {
+    if ( isTRUE( ev$scatter.threshold ) ) gate.def <- ev$definition
     allowed <- fj.trainable.algorithms( gate.def )
     if ( length( ev ) && isTRUE( gate.def$proposal.rule %in% c( "histogram", "fraction" ) ) ) {
         r <- fj.evidence.axes( ev )$x
@@ -654,6 +916,7 @@ fj.convert.target <- function( gate.def, ev ) {
 #' @return List with definition and reasons (named character, per axis).
 #' @keywords internal
 fj.proposed.definition <- function( gate.def, ev ) {
+    if ( isTRUE( ev$scatter.threshold ) ) gate.def <- ev$definition
     base <- if ( length( ev ) ) ev$definition %||% gate.def else gate.def
     ruled <- if ( length( ev ) && isTRUE( gate.def$proposal.rule %in% c( "histogram", "fraction" ) ) )
         fj.evidence.axes( ev ) else list()
@@ -806,9 +1069,11 @@ fj.overlapping.populations <- function( gate.defs, result, n, limit = fj.review$
 #'
 #' @return List with gate.definitions (converted), proposals (one row per
 #'   converted gate: type before and after, algorithm per axis, reason,
-#'   share below zero, share drawn positive, best agreement, NA when less
-#'   than 2\% of the parent or fewer than 50 events are drawn positive on an
-#'   axis) and overlaps
+#'   share below zero, share drawn positive, best agreement and, per axis,
+#'   the agreement with tail and with the best mixture (NA when less than
+#'   2\% of the parent or fewer than 50 events are drawn positive on an
+#'   axis), and repeats, the gate above it whose thresholds it repeats) and
+#'   overlaps
 #'   (see \code{fj.overlapping.populations}, on the hierarchy as imported).
 #'
 #' @export
@@ -832,7 +1097,7 @@ convert.imported.gates <- function( gate.defs, data, transforms = list(), panel 
         d <- prop$definition
         i <- match( g$gate.name, names.all )
         for ( key in c( "gate.type", "gate.marker.x", "gate.marker.y", "sep.axis", "populations",
-                        "gate.param", "algorithm" ) )
+                        "gate.param", "algorithm", if ( isTRUE( ev$scatter.threshold ) ) "template" ) )
             out[[ i ]][ key ] <- list( d[[ key ]] )
         axis.alg <- if ( identical( d$gate.type, "2dsep" ) )
             c( d$gate.param$algorithm.x %||% d$algorithm, d$gate.param$algorithm.y %||% d$algorithm )
@@ -841,6 +1106,8 @@ convert.imported.gates <- function( gate.defs, data, transforms = list(), panel 
         pos <- unlist( ev$positive %||% list() )
         scored <- length( ev$fit ) > 0L && length( pos ) > 0L &&
             all( pos >= fj.review$score.min.positive & pos * ev$n >= fj.review$evidence.min.events )
+        by.axis <- if ( length( ev ) ) fj.evidence.axes( ev ) else list()
+        agree <- function( a, k ) if ( scored ) num( by.axis[[ a ]][[ k ]] ) else NA_real_
         rows[[ length( rows ) + 1L ]] <- data.frame(
             gate = g$gate.name, imported.type = g$gate.type, type = d$gate.type,
             algorithm.x = axis.alg[ 1L ], algorithm.y = axis.alg[ 2L ],
@@ -850,6 +1117,11 @@ convert.imported.gates <- function( gate.defs, data, transforms = list(), panel 
             below.zero.x = num( ev$below.zero$x ), below.zero.y = num( ev$below.zero$y ),
             positive.x = num( ev$positive$x ), positive.y = num( ev$positive$y ),
             agreement = if ( scored ) max( ev$fit ) else NA_real_,
+            agreement.tail.x = agree( "x", "agreement.tail" ),
+            agreement.mixture.x = agree( "x", "agreement.mixture" ),
+            agreement.tail.y = agree( "y", "agreement.tail" ),
+            agreement.mixture.y = agree( "y", "agreement.mixture" ),
+            repeats = ev$repeats %||% NA_character_,
             stringsAsFactors = FALSE )
     }
     list( gate.definitions = out,

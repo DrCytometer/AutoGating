@@ -4,19 +4,24 @@
 \alias{not.debris.cut}
 \title{Not-Debris Cut}
 \usage{
-not.debris.cut(s, gap = ag.defaults$debris.gap, seed = 0L)
+not.debris.cut(s, gap = ag.defaults$debris.gap, seed = 0L, majority = FALSE)
 }
 \arguments{
 \item{s}{Numeric vector of summed log10 scatter values.}
 
 \item{gap}{Smallest distance (log10 units) of a debris component's mean
-below the main cell component's.}
+below the main cell component's (with \code{majority}, of a cell
+component's mean above the corner component's).}
 
 \item{seed}{Seed of the subsample (the caller's random stream is
 restored).}
+
+\item{majority}{Logical: the corner population is the heaviest
+component.}
 }
 \value{
-Numeric cut, or \code{NULL} when there is no debris population.
+Numeric cut, or \code{NULL} when there is no debris population
+(with \code{majority}, no cell population).
 }
 \description{
 Cut on \eqn{s = \log_{10}(FSC) + \log_{10}(SSC)} between the debris and
@@ -27,7 +32,16 @@ is fitted to \eqn{s} (a seeded subsample of at most
 heaviest of all but the lowest one; every component whose mean lies at
 least \code{gap} below it is debris.  The cut is the lowest point above
 the debris means and below the main mean where the debris components'
-posterior falls below 0.5.  On a scatter plot the cut is the curve
+posterior falls below 0.5.
+
+With \code{majority = TRUE} the corner population is the large majority
+and the cells a minority above it: the corner component is the heaviest,
+the cell components are those whose mean lies at least \code{gap} above
+it, and the cut is the lowest point above the means of all other
+components (the corner and any between it and the cells) and below the
+lowest cell mean where the cell components' posterior reaches 0.5.
+
+On a scatter plot the cut is the curve
 forward \eqn{\times} side = constant, which follows the edge of the
 debris corner, so cells low on forward scatter but higher on side
 scatter stay above it.

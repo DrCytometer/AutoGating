@@ -19,7 +19,7 @@ Regions come from the boundary entries or population definitions when
 set; otherwise they are inferred: a 1dsep population takes the side the
 others leave free, else population order decides (first below, the rest
 above); 2dsep populations follow DN, X+, Y+, DP order; polygon gates are
-"inside".
+"inside" (a free gate's population set to "outside" stays so).
 }
 \details{
 Region of each population of a gate

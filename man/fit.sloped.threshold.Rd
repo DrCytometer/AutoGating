@@ -42,6 +42,10 @@ extended past each end of the main body by 5\\% of its width along
 its end slope, and flat beyond that.
 \item The edge is mirrored about the negatives' density peak:
 boundary = 2 x peak - edge.
+\item With \code{algorithm = "mixture"} the mirrored edge is shifted so
+that, at the negatives' median on the other channel, it equals the
+straight mixture threshold: the line keeps the traced shape but runs
+through the mixture's cut instead of just above the negatives.
 }
 With \code{slope.negatives = "rare"} (positives too rare to form a
 population of their own, such as antigen-specific T cells beside a

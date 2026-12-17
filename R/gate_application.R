@@ -87,7 +87,9 @@ edge.clamped <- function( values, limits ) {
 #' sloped threshold \code{t} is taken at each event's value on the other
 #' channel);
 #' polygons and ranges contain the events inside them, with events beyond
-#' the display limits tested on the axis edge.
+#' the display limits tested on the axis edge; a free-gate population with
+#' region "outside" holds the other events (all of them when the polygon is
+#' empty).
 #'
 #' @param gate.def Effective gate definition.
 #' @param boundary Named list of boundary entries.
@@ -142,16 +144,13 @@ population.masks <- function( gate.def, boundary, data, axis.limits = NULL ) {
     y <- if ( length( chans ) > 1L ) edge.clamped( data[ , chans[ 2 ] ], axis.limits[[ chans[ 2 ] ]] ) else NULL
     for ( p in names( boundary ) ) {
         e <- boundary[[ p ]]
-        if ( !is.null( e$range ) && length( chans ) == 1L ) {
-            masks[[ p ]] <- x >= e$range[ 1 ] & x <= e$range[ 2 ]
-            next
-        }
         poly <- e$boundary
-        if ( is.null( y ) || !is.matrix( poly ) || nrow( poly ) < 3L ) {
-            masks[[ p ]] <- logical( n )
-            next
-        }
-        masks[[ p ]] <- inside.polygon( x, y, poly )
+        inside <- if ( !is.null( e$range ) && length( chans ) == 1L )
+            x >= e$range[ 1 ] & x <= e$range[ 2 ]
+        else if ( is.null( y ) || !is.matrix( poly ) || nrow( poly ) < 3L )
+            logical( n )
+        else inside.polygon( x, y, poly )
+        masks[[ p ]] <- if ( identical( unname( regions[ p ] ), "outside" ) ) !inside else inside
     }
     masks
 }

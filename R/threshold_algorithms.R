@@ -572,6 +572,39 @@ bimodality.delta.bic <- function( x, max.events = 5000L, trim = 0.001, seed = 0L
 }
 
 
+#' Separation of a two-population fit
+#'
+#' @title Ashman's D
+#'
+#' @description
+#' Ashman's D of a 2-component Gaussian mixture on \code{x}: the distance
+#' between the two means over the components' pooled spread,
+#' \eqn{D = \sqrt{2} |\mu_1 - \mu_2| / \sqrt{\sigma_1^2 + \sigma_2^2}}.
+#' Two populations are cleanly separated when D is at least 2.  Unlike
+#' \eqn{\Delta}BIC it does not grow with the number of events, so a skewed
+#' single population does not pass for two on a large sample.
+#'
+#' @param x Numeric vector.
+#' @param max.events Largest number of events fitted.
+#' @param trim Quantile trim.
+#' @param seed Seed of the subsample (the caller's random stream is
+#'   restored).
+#'
+#' @return Numeric D (0 for fewer than 50 events).
+#'
+#' @keywords internal
+bimodality.ashman.d <- function( x, max.events = 5000L, trim = 0.001, seed = 0L ) {
+    x <- as.numeric( x )
+    x <- trim.events( x[ is.finite( x ) ], trim )
+    if ( length( x ) < 50L )
+        return( 0 )
+    if ( length( x ) > max.events )
+        x <- x[ seeded.call( seed, function() sample.int( length( x ), max.events ) ) ]
+    fit <- fit.mixture( x, 2L )
+    sqrt( 2 ) * abs( diff( fit$mean ) ) / sqrt( sum( fit$sd^2 ) )
+}
+
+
 #' Suggest a threshold algorithm for a gate
 #'
 #' @title Recommend Algorithm
