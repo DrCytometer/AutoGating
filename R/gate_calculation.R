@@ -11,7 +11,8 @@
 #   curve.x, curve.y           knots of a sloped threshold (see
 #                              sloped_thresholds.R); threshold.x / .y then
 #                              hold the first knot's threshold
-#   region       side of the thresholds, or "inside"
+#   region       side of the thresholds, or "inside" / "outside" the
+#                polygon of a free gate
 #   label        population label
 #   n.events, fraction   added when the gate is applied
 #
@@ -29,7 +30,9 @@
 #             where the cells' density falls to edge.density of its peak;
 #             "not_debris": everything above a curve cutting off the debris
 #             corner of forward against side scatter;
-#             "all": convex hull of the events
+#             "all": convex hull of the events;
+#             a population with region "outside" is the complement of the
+#             polygon within the gate's events
 #   imported  shapes as drawn (e.g. from FlowJo), applied as they are
 
 
@@ -605,25 +608,25 @@ threshold.boundaries <- function( gate.def, tx, ty, x.values = NULL, y.values = 
 #'
 #' @inheritParams calculate.gate
 #'
-#' @return Named list with one boundary entry.
+#' @return Named list of boundary entries (\code{\link{free.entries}}).
 #'
 #' @keywords internal
 calc.free <- function( data, gate.def, ctx ) {
     gp  <- gate.def$gate.param
     q   <- as.numeric( gp[[ "quantile.trim" ]] %||% ag.defaults$quantile.trim )
-    pop <- names( gate.def$populations )[ 1L ] %||% "in"
+    pops <- free.populations( gate.def )
     x.ch <- gate.def$gate.marker.x
     y.ch <- gate.def$gate.marker.y
     entry <- function( poly, rng = NULL ) {
         e <- list( boundary = poly, threshold.x = NA_real_, threshold.y = NA_real_,
                    region = "inside" )
         if ( !is.null( rng ) ) e$range <- rng
-        stats::setNames( list( e ), pop )
+        free.entries( e, pops )
     }
     if ( identical( gate.def$algorithm, "cells" ) && has.value( y.ch ) )
-        return( calc.cells( data, gate.def, ctx, pop ) )
+        return( calc.cells( data, gate.def, ctx, pops ) )
     if ( identical( gate.def$algorithm, "not_debris" ) && has.value( y.ch ) )
-        return( calc.not.debris( data, gate.def, ctx, pop ) )
+        return( calc.not.debris( data, gate.def, ctx, pops ) )
     if ( !has.value( y.ch ) ) {
         col <- trim.events( data[ , x.ch ], q )
         if ( length( col ) < ag.defaults$min.events )
@@ -636,6 +639,47 @@ calc.free <- function( data, gate.def, ctx ) {
     poly <- if ( identical( gate.def$algorithm, "ellipse" ) ) ellipse.polygon( cols )
             else convex.hull.polygon( cols )
     if ( is.null( poly ) ) list() else entry( poly )
+}
+
+
+#' Populations of a free gate
+#'
+#' @title Free Gate Populations
+#'
+#' @description
+#' The population the polygon keeps (the first whose region is not
+#' "outside") and every population with region "outside" (the rest of the
+#' gate's events), in gate order.
+#'
+#' @param gate.def Gate definition.
+#'
+#' @return Named character vector population -> "inside" or "outside";
+#'   \code{c(in = "inside")} when the gate names no population.
+#'
+#' @keywords internal
+free.populations <- function( gate.def ) {
+    regions <- population.regions( gate.def )
+    outside <- regions == "outside"
+    keep <- outside | seq_along( regions ) %in% which( !outside )[ 1L ]
+    pops <- ifelse( outside, "outside", "inside" )[ keep ]
+    names( pops ) <- names( regions )[ keep ]
+    if ( length( pops ) ) pops else c( `in` = "inside" )
+}
+
+
+#' Boundary entries of a free gate
+#'
+#' @title Free Gate Entries
+#'
+#' @param e Boundary entry of the polygon.
+#' @param pops Populations (\code{\link{free.populations}}).
+#'
+#' @return Named list population -> \code{e} with the population's region.
+#'
+#' @keywords internal
+free.entries <- function( e, pops ) {
+    out <- lapply( unname( pops ), function( r ) { e$region <- r; e } )
+    stats::setNames( out, names( pops ) )
 }
 
 
@@ -653,12 +697,12 @@ calc.free <- function( data, gate.def, ctx ) {
 #' instead.  A saturated pile at the top of either axis is cut off.
 #'
 #' @inheritParams calculate.gate
-#' @param pop Population name.
+#' @param pops Populations (\code{\link{free.populations}}).
 #'
-#' @return Named list with one boundary entry.
+#' @return Named list of boundary entries (\code{\link{free.entries}}).
 #'
 #' @keywords internal
-calc.cells <- function( data, gate.def, ctx, pop ) {
+calc.cells <- function( data, gate.def, ctx, pops ) {
     gp <- gate.def$gate.param
     q  <- as.numeric( gp[[ "quantile.trim" ]] %||% ag.defaults$quantile.trim )
     chans <- c( gate.def$gate.marker.x, gate.def$gate.marker.y )
@@ -686,9 +730,9 @@ calc.cells <- function( data, gate.def, ctx, pop ) {
         if ( !is.null( piles[[ k ]] ) ) lh[ 2 ] <- min( lh[ 2 ], piles[[ k ]] )
         bounds[ k, ] <- lh
     }
-    stats::setNames( list( list(
+    free.entries( list(
         boundary = rect.polygon( bounds[ 1, 1 ], bounds[ 1, 2 ], bounds[ 2, 1 ], bounds[ 2, 2 ] ),
-        threshold.x = NA_real_, threshold.y = NA_real_, region = "inside" ) ), pop )
+        threshold.x = NA_real_, threshold.y = NA_real_, region = "inside" ), pops )
 }
 
 
@@ -705,6 +749,12 @@ calc.cells <- function( data, gate.def, ctx, pop ) {
 #' blood) is not cut by a forward-scatter threshold.  With no debris
 #' population the gate is the whole plot.
 #'
+#' With \code{debris.majority = TRUE} the corner population is the large
+#' majority (e.g. PBMC below granulocytes on side scatter against CD15) and
+#' the cells kept are the minority above it (\code{\link{not.debris.cut}});
+#' with no such minority the polygon is empty.  A population with region
+#' "outside" holds the events below the curve.
+#'
 #' The cut is placed with equal weights (\eqn{w = 1}); its pivot is the
 #' point on that curve at the median log forward-to-side ratio of the events
 #' near it.  \code{debris.fsc.weight} (\eqn{w}, default 1, within
@@ -713,15 +763,16 @@ calc.cells <- function( data, gate.def, ctx, pop ) {
 #' forward scatter, below 1 towards a cut on side scatter.
 #' \code{threshold.factor} then moves the curve out from the corner (above
 #' 1) or in towards it (below 1) by that factor on both axes.
-#' \code{debris.gap} is passed to \code{\link{not.debris.cut}}.
+#' \code{debris.gap} and \code{debris.majority} are passed to
+#' \code{\link{not.debris.cut}}.
 #'
 #' @inheritParams calculate.gate
-#' @param pop Population name.
+#' @param pops Populations (\code{\link{free.populations}}).
 #'
-#' @return Named list with one boundary entry.
+#' @return Named list of boundary entries (\code{\link{free.entries}}).
 #'
 #' @keywords internal
-calc.not.debris <- function( data, gate.def, ctx, pop ) {
+calc.not.debris <- function( data, gate.def, ctx, pops ) {
     gp <- gate.def$gate.param
     chans <- c( gate.def$gate.marker.x, gate.def$gate.marker.y )
     xy <- data[ , chans, drop = FALSE ]
@@ -736,17 +787,19 @@ calc.not.debris <- function( data, gate.def, ctx, pop ) {
     } )
     x0 <- lims[[ 1 ]][ 1 ]; x1 <- lims[[ 1 ]][ 2 ]
     y0 <- lims[[ 2 ]][ 1 ]; y1 <- lims[[ 2 ]][ 2 ]
-    entry <- function( poly ) stats::setNames( list( list( boundary = unname( poly ),
-        threshold.x = NA_real_, threshold.y = NA_real_, region = "inside" ) ), pop )
+    entry <- function( poly ) free.entries( list( boundary = unname( poly ),
+        threshold.x = NA_real_, threshold.y = NA_real_, region = "inside" ), pops )
     on <- xy[ , 1L ] > 0 & xy[ , 2L ] > 0 & xy[ , 1L ] < x1 & xy[ , 2L ] < y1
     if ( sum( on ) < 50L )
         return( list() )
     lx <- log10( xy[ on, 1L ] )
     ly <- log10( xy[ on, 2L ] )
     s <- lx + ly
-    cut <- not.debris.cut( s, as.numeric( gp[[ "debris.gap" ]] %||% ag.defaults$debris.gap ) )
+    majority <- isTRUE( as.logical( gp[[ "debris.majority" ]] %||% ag.defaults$debris.majority ) )
+    cut <- not.debris.cut( s, as.numeric( gp[[ "debris.gap" ]] %||% ag.defaults$debris.gap ),
+                           majority = majority )
     if ( is.null( cut ) )
-        return( entry( rect.polygon( x0, x1, y0, y1 ) ) )
+        return( entry( if ( majority ) matrix( numeric( 0 ), 0L, 2L ) else rect.polygon( x0, x1, y0, y1 ) ) )
     near <- abs( s - cut ) <= 0.1
     d <- stats::median( if ( sum( near ) >= 20L ) ( lx - ly )[ near ] else lx - ly )
     wr <- ag.defaults$debris.fsc.weight.range
@@ -782,39 +835,64 @@ calc.not.debris <- function( data, gate.def, ctx, pop ) {
 #' heaviest of all but the lowest one; every component whose mean lies at
 #' least \code{gap} below it is debris.  The cut is the lowest point above
 #' the debris means and below the main mean where the debris components'
-#' posterior falls below 0.5.  On a scatter plot the cut is the curve
+#' posterior falls below 0.5.
+#'
+#' With \code{majority = TRUE} the corner population is the large majority
+#' and the cells a minority above it: the corner component is the heaviest,
+#' the cell components are those whose mean lies at least \code{gap} above
+#' it, and the cut is the lowest point above the means of all other
+#' components (the corner and any between it and the cells) and below the
+#' lowest cell mean where the cell components' posterior reaches 0.5.
+#'
+#' On a scatter plot the cut is the curve
 #' forward \eqn{\times} side = constant, which follows the edge of the
 #' debris corner, so cells low on forward scatter but higher on side
 #' scatter stay above it.
 #'
 #' @param s Numeric vector of summed log10 scatter values.
 #' @param gap Smallest distance (log10 units) of a debris component's mean
-#'   below the main cell component's.
+#'   below the main cell component's (with \code{majority}, of a cell
+#'   component's mean above the corner component's).
 #' @param seed Seed of the subsample (the caller's random stream is
 #'   restored).
+#' @param majority Logical: the corner population is the heaviest
+#'   component.
 #'
-#' @return Numeric cut, or \code{NULL} when there is no debris population.
+#' @return Numeric cut, or \code{NULL} when there is no debris population
+#'   (with \code{majority}, no cell population).
 #'
 #' @keywords internal
-not.debris.cut <- function( s, gap = ag.defaults$debris.gap, seed = 0L ) {
+not.debris.cut <- function( s, gap = ag.defaults$debris.gap, seed = 0L, majority = FALSE ) {
     s <- as.numeric( s )
     s <- s[ is.finite( s ) ]
     if ( length( s ) < 50L )
         return( NULL )
     fit <- best.mixture( scatter.subsample( s, seed ), 2:ag.defaults$not.debris.max.components )
-    o <- order( fit$mean )
-    rest <- o[ -1L ]
-    main <- rest[ which.max( fit$weight[ rest ] ) ]
-    debris <- which( fit$mean <= fit$mean[ main ] - gap )
-    if ( !length( debris ) )
-        return( NULL )
+    if ( majority ) {
+        corner <- which.max( fit$weight )
+        cells <- which( fit$mean >= fit$mean[ corner ] + gap )
+        if ( !length( cells ) )
+            return( NULL )
+        lo <- max( fit$mean[ -cells ] )
+        hi <- min( fit$mean[ cells ] )
+    } else {
+        o <- order( fit$mean )
+        rest <- o[ -1L ]
+        main <- rest[ which.max( fit$weight[ rest ] ) ]
+        debris <- which( fit$mean <= fit$mean[ main ] - gap )
+        if ( !length( debris ) )
+            return( NULL )
+        lo <- max( fit$mean[ debris ] )
+        hi <- fit$mean[ main ]
+    }
     grid <- seq( stats::quantile( s, 0.001, names = FALSE ), stats::quantile( s, 0.999, names = FALSE ),
                  length.out = 512L )
     dens <- vapply( seq_along( fit$mean ), function( j )
         fit$weight[ j ] * stats::dnorm( grid, fit$mean[ j ], fit$sd[ j ] ), numeric( length( grid ) ) )
     dens <- matrix( dens, ncol = length( fit$mean ) )
-    post <- rowSums( dens[ , debris, drop = FALSE ] ) / rowSums( dens )
-    between <- grid > max( fit$mean[ debris ] ) & grid < fit$mean[ main ] & post < 0.5
+    cell.side <- if ( majority ) rowSums( dens[ , cells, drop = FALSE ] ) / rowSums( dens ) >= 0.5
+                 else rowSums( dens[ , debris, drop = FALSE ] ) / rowSums( dens ) < 0.5
+    between <- grid > lo & grid < hi & cell.side
     if ( any( between, na.rm = TRUE ) ) grid[ which( between )[ 1L ] ] else NULL
 }
 
