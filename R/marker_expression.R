@@ -1,0 +1,567 @@
+# marker_expression.R
+#
+# Expected expression of markers by cell type, and the choice of threshold
+# algorithms from it.
+#
+# inst/extdata/marker_expression.csv has one row per cell type and marker
+# (cell types and markers named as in cell_type_database.csv):
+#   percent_positive   cells above the marker's threshold, averaged over the
+#                      studies on the logit scale; percent_low and
+#                      percent_high are the lowest and highest study (with
+#                      one study, all three are over its samples)
+#   peaks              density peaks of the marker on the cell type
+#   level              median brightness, from 1 (negative cells) to 10 (the
+#                      brightest cell type) of that marker; level_negative and
+#                      level_positive are the medians of the cells below and
+#                      above the threshold, level_sd the standard deviation of
+#                      level between studies (with one study, its samples)
+#   studies, sources   number of studies and their names; "set by hand" where the
+#                      percentage is a chosen starting point.  CD28 is one:
+#                      surface staining can miss it on most T cells.  Its
+#                      subsets have no entry and use the one of CD4 or CD8.
+#
+# Choice for a marker on a parent population:
+#   1. When a population of the gate is a cell type that is much brighter than
+#      the parent's own positive cells (by ag.expression$high.margin levels),
+#      the threshold has to lie above those positive cells: a 3-component
+#      mixture, cut between its upper two components.
+#   2. Else the threshold is calculated where both populations are clear: a
+#      2-component mixture on the nearest population, from the parent upwards,
+#      with 10 to 90% positive cells and at least two peaks.
+#   3. Else by the parent's percentage: under 10% robust_tail, up to 50% blend,
+#      over 90% on it and on every population above, positive_tail.
+#      Over 50% in a single peak, that peak is the positive cells and does not
+#      show where the negative ones are: the nearest population above with at
+#      most 50% is used, by the same limits, or, without one, blend on the
+#      largest population with a cell type.
+# A marker without an entry gets the blend algorithm.
+
+ag.expression <- list(
+    rare          = 10,
+    common        = 90,
+    majority      = 50,
+    high.margin   = 2,
+    high.positive = 5
+)
+
+
+#' Expected marker expression by cell type
+#'
+#' @title Marker Expression
+#'
+#' @description
+#' The expression table that \code{\link{recommend.algorithm}} uses; its
+#' columns are described in the header of \code{marker_expression.R}.
+#'
+#' @param file CSV file; by default the table shipped with the package.
+#' @param species "human" or "mouse".  A table without a species column counts
+#'   for both.
+#'
+#' @return Data frame, one row per cell type and marker.
+#'
+#' @export
+marker.expression <- function( file = system.file( "extdata", "marker_expression.csv", package = "AutoGating" ),
+                               species = "human" ) {
+    table <- utils::read.csv( file, encoding = "UTF-8", stringsAsFactors = FALSE )
+    needed <- c( "cell_type", "marker", "percent_positive", "peaks", "level", "level_positive" )
+    missing <- setdiff( needed, names( table ) )
+    if ( length( missing ) )
+        stop( "The expression table lacks: ", paste( missing, collapse = ", " ), "." )
+    if ( is.null( table$species ) ) table else table[ of.species( table$species, species ), ]
+}
+
+
+#' Comparable form of a name
+#'
+#' @title Plain Name
+#'
+#' @param x Character vector.
+#'
+#' @return Lower-case letters, digits, "+" and "-" only, without accents and
+#'   without a plural or the word "cells" at the end.
+#'
+#' @keywords internal
+plain.name <- function( x ) {
+    x <- tolower( gsub( "\u00ef", "i", enc2utf8( as.character( x ) ), fixed = TRUE ) )
+    x <- gsub( "[^a-z0-9+-]", "", x )
+    sub( "(cells?|s)$", "", x )
+}
+
+
+#' Cell types of a model's populations
+#'
+#' @title Population Cell Types
+#'
+#' @description
+#' Matches population names to the cell types of the expression table, by name
+#' or by an alias (\code{inst/extdata/cell_type_aliases.csv}); case,
+#' punctuation, accents and a final "cells" are ignored.  Viable cells count as
+#' leukocytes, for panels without CD45.
+#'
+#' @param gate.defs List of gate definitions.
+#' @param cell.types Optional named character vector, population key to cell
+#'   type, for populations whose name does not say what they are.
+#' @param table Expression table.
+#' @param species Species of the cell types, "human" or "mouse".
+#'
+#' @return Named character vector, population key to cell type, of the
+#'   populations recognised.
+#'
+#' @export
+population.cell.types <- function( gate.defs, cell.types = NULL, table = marker.expression( species = species ),
+                                   species = "human" ) {
+    keys <- population.keys( gate.defs )
+    by.name <- gates.by.name( gate.defs )
+    names.of <- vapply( keys, function( k ) parse.population.key( k, by.name )[ 2L ], character( 1 ) )
+    aliases <- cell.type.aliases( species )
+    known <- unique( table$cell_type )
+    from <- plain.name( c( known, aliases$alias ) )
+    to <- c( known, aliases$cell_type )
+    found <- stats::setNames( to[ match( plain.name( names.of ), from ) ], keys )
+    unknown <- setdiff( names( cell.types ), keys )
+    if ( length( unknown ) )
+        warning( "No such population: ", paste( unknown, collapse = ", " ), ".", call. = FALSE )
+    given <- cell.types[ names( cell.types ) %in% keys ]
+    found[ names( given ) ] <- unname( given )
+    found[ !is.na( found ) ]
+}
+
+
+#' Expected expression of a channel on a cell type
+#'
+#' @title Expression Entry
+#'
+#' @param table Expression table.
+#' @param cell.type Cell type.
+#' @param antigen Antigen of the channel; several, joined by "_", when
+#'   antigens told apart by lineage share a dye.  The first with an entry for
+#'   the cell type is used.
+#'
+#' @return One row of \code{table}, or \code{NULL}.
+#'
+#' @keywords internal
+expression.entry <- function( table, cell.type, antigen ) {
+    rows <- which( table$cell_type == cell.type )
+    for ( a in unique( c( antigen, strsplit( antigen, "_", fixed = TRUE )[[ 1L ]] ) ) ) {
+        i <- rows[ gsub( "[^a-z0-9]", "", tolower( table$marker[ rows ] ) ) == gsub( "[^a-z0-9]", "", tolower( a ) ) ]
+        if ( length( i ) )
+            return( table[ i[ 1L ], ] )
+    }
+    NULL
+}
+
+
+#' Choose how one threshold is calculated
+#'
+#' @title Choose Threshold
+#'
+#' @param antigen Antigen of the channel.
+#' @param line Named character vector: the parent population and those above
+#'   it, nearest first, population key to cell type (\code{NA} when not
+#'   recognised).
+#' @param daughters Cell types of the gate's populations above the threshold.
+#' @param table Expression table.
+#'
+#' @return List with \code{algorithm}; \code{components} and \code{cut} of a
+#'   mixture; \code{population}, the key of the population the threshold is
+#'   calculated on, \code{NULL} for the parent; and \code{reason}.
+#'
+#' @keywords internal
+choose.threshold <- function( antigen, line, daughters, table ) {
+    entries <- lapply( line, function( type ) if ( !is.na( type ) ) expression.entry( table, type, antigen ) )
+    known <- which( lengths( entries ) > 0L )
+    if ( length( known ) == 0L )
+        return( list( algorithm = "blend", reason = sprintf( "no expected expression of %s on this population or those above", antigen ) ) )
+    percent <- vapply( entries, function( e ) if ( is.null( e ) ) NA_real_ else e$percent_positive, numeric( 1 ) )
+    peaks <- vapply( entries, function( e ) if ( is.null( e ) ) NA_real_ else as.numeric( e$peaks ), numeric( 1 ) )
+    says <- function( i ) sprintf( "%s expected %s%% positive on %s", antigen, format( signif( percent[ i ], 2 ) ), line[ i ] )
+    on <- function( i ) if ( i > 1L ) names( line )[ i ]
+    own <- known[ 1L ]
+
+    for ( d in daughters ) {
+        bright <- expression.entry( table, d, antigen )
+        if ( !is.null( bright ) && percent[ own ] >= ag.expression$high.positive &&
+             isTRUE( bright$level >= entries[[ own ]]$level_positive + ag.expression$high.margin ) )
+            return( list( algorithm = "mixture", components = 3L, cut = "upper", reason = sprintf(
+                "%s is brighter on %s (level %.1f) than on the positive cells of %s (%.1f)",
+                antigen, d, bright$level, line[ own ], entries[[ own ]]$level_positive ) ) )
+    }
+
+    common <- percent >= ag.expression$rare & percent <= ag.expression$common
+    clear <- which( common & peaks >= 2 )
+    if ( length( clear ) )
+        return( list( algorithm = "mixture", components = 2L, cut = "outer", population = on( clear[ 1L ] ),
+                      reason = paste0( says( clear[ 1L ] ), ", in two peaks" ) ) )
+    i <- which( percent <= ag.expression$majority )[ 1L ]
+    if ( is.na( i ) && all( percent[ known ] > ag.expression$common ) )
+        return( list( algorithm = "positive_tail", population = on( own ), reason = paste0( says( own ), ", in one peak" ) ) )
+    if ( is.na( i ) ) {
+        top <- max( which( !is.na( line ) ) )
+        return( list( algorithm = "blend", population = on( top ),
+                      reason = sprintf( "%s, in one peak; calculated on %s", says( own ), line[ top ] ) ) )
+    }
+    list( algorithm = if ( percent[ i ] < ag.expression$rare ) "robust_tail" else "blend",
+          population = if ( i != own ) on( i ),
+          reason = if ( i == own ) says( i ) else paste0( says( own ), "; ", says( i ) ) )
+}
+
+
+#' Choose the threshold algorithms of a gate
+#'
+#' @title Recommend Algorithm
+#'
+#' @description
+#' Chooses, for each threshold of a gate, the algorithm and the population it
+#' is calculated on from the expected expression of the marker
+#' (\code{\link{marker.expression}}; the rules are in the header of
+#' \code{marker_expression.R}).  Cell types come from the population names
+#' (\code{\link{population.cell.types}}).  A marker without an entry gets
+#' \code{"blend"}; a manual threshold is kept.
+#'
+#' @param gate.def Gate definition, with its populations named.
+#' @param gate.defs List of the model's gate definitions.
+#' @param channel.map Named list or vector, channel to antigen.
+#' @param cell.types See \code{\link{population.cell.types}}.
+#' @param table Expression table.
+#' @param species Species of the cell types, "human" or "mouse"; a model made
+#'   by \code{\link{build.gating.model}} has it in \code{metadata$species}.
+#'
+#' @return List with \code{gate.def}, the definition with the algorithms set,
+#'   and \code{reason}, a named character vector with the reason for each axis
+#'   (empty for gates without thresholds).
+#'
+#' @examples
+#' \dontrun{
+#' chosen <- recommend.algorithm( model$gate.definitions[[ 1 ]],
+#'                                model$gate.definitions, model$channel.map )
+#' chosen$reason
+#' }
+#'
+#' @export
+recommend.algorithm <- function( gate.def, gate.defs, channel.map, cell.types = NULL,
+                                 table = marker.expression( species = species ), species = "human" ) {
+    keys <- names( cell.types ) %in% population.keys( gate.defs )
+    if ( any( !keys & !( names( cell.types ) %in% population.keys( list( gate.def ) ) ) ) )
+        warning( "No such population: ", paste( names( cell.types )[ !keys ], collapse = ", " ), ".", call. = FALSE )
+    types <- population.cell.types( gate.defs, cell.types[ keys ], table, species )
+    own <- population.cell.types( list( gate.def ), cell.types[ names( cell.types ) %in% population.keys( list( gate.def ) ) ], table, species )
+    types[ names( own ) ] <- own
+    chosen <- recommend.for.types( gate.def, gate.defs, channel.map, types, table )
+    apply.origin.rules( chosen$gate.def, origin.channels( stained.channels( channel.map ) ), chosen$reason )
+}
+
+
+#' Parent populations of a gate with their cell types
+#'
+#' @title Parent Line
+#'
+#' @inheritParams recommend.for.types
+#'
+#' @return Named character vector, population key to cell type, nearest first.
+#'
+#' @keywords internal
+parent.line <- function( gate.def, gate.defs, types ) {
+    by.name <- gates.by.name( gate.defs )
+    line <- character( 0 )
+    g <- gate.def
+    while ( !is.null( g ) && has.value( g$parent.gate ) ) {
+        line <- c( line, population.key( g$parent.gate, g$parent.popul %||% "" ) )
+        g <- by.name[[ g$parent.gate ]]
+    }
+    stats::setNames( types[ line ], line )
+}
+
+
+#' Replace tail thresholds on markers that most cells carry
+#'
+#' @title Avoid Tail on Positives
+#'
+#' @description
+#' \code{tail} mirrors the negative population.  On a parent that is expected
+#' to be mostly positive for the marker there may be too few negative cells to
+#' find it, and the positive one is mirrored instead: the threshold ends above
+#' all cells.  Those axes get the algorithm of
+#' \code{\link{recommend.algorithm}}; the others are left as they are.
+#'
+#' @inheritParams recommend.for.types
+#'
+#' @return As \code{\link{recommend.algorithm}}, with reasons for the changed
+#'   axes only.
+#'
+#' @keywords internal
+avoid.tail.on.positives <- function( gate.def, gate.defs, channel.map, types, table ) {
+    out <- list( gate.def = gate.def, reason = character( 0 ) )
+    if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) )
+        return( out )
+    line <- parent.line( gate.def, gate.defs, types )
+    two <- identical( gate.def$gate.type, "2dsep" )
+    advice <- NULL
+    for ( axis in threshold.axes( gate.def ) ) {
+        channel <- axis.channel( gate.def, axis )
+        if ( !identical( axis.algorithm( gate.def, axis ), "tail" ) ||
+             has.value( gate.def$gate.param[[ paste0( "within.", axis ) ]] ) ) next
+        entries <- lapply( line[ !is.na( line ) ], expression.entry, table = table,
+                           antigen = as.character( channel.map[[ channel ]] %||% channel ) )
+        nearest <- Filter( Negate( is.null ), entries )
+        if ( length( nearest ) == 0L || nearest[[ 1L ]]$percent_positive <= ag.expression$majority ) next
+        if ( is.null( advice ) )
+            advice <- recommend.for.types( gate.def, gate.defs, channel.map, types, table )
+        if ( two ) {
+            for ( key in paste0( c( "algorithm.", "mixture.components.", "mixture.cut.", "replicate." ), axis ) )
+                out$gate.def$gate.param[[ key ]] <- advice$gate.def$gate.param[[ key ]]
+        } else {
+            out$gate.def <- advice$gate.def
+        }
+        out$reason[[ axis ]] <- advice$reason[[ axis ]]
+    }
+    out
+}
+
+
+#' Choose algorithms with known cell types
+#'
+#' @title Recommend for Types
+#'
+#' @inheritParams recommend.algorithm
+#' @param types Named character vector, population key to cell type, of the
+#'   populations of the model and of \code{gate.def}
+#'   (\code{\link{population.cell.types}}).
+#'
+#' @return As \code{\link{recommend.algorithm}}.
+#'
+#' @keywords internal
+recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table ) {
+    out <- list( gate.def = gate.def, reason = character( 0 ) )
+    if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) )
+        return( out )
+    line <- parent.line( gate.def, gate.defs, types )
+    regions <- population.regions( gate.def )
+    two <- identical( gate.def$gate.type, "2dsep" )
+    for ( axis in threshold.axes( gate.def ) ) {
+        gp <- gate.def$gate.param %||% list()
+        if ( has.value( gp[[ paste0( "fixed.threshold.", axis ) ]] ) ) {
+            out$reason[[ axis ]] <- "manual threshold kept"
+            next
+        }
+        above <- vapply( regions, function( r ) if ( two ) all( grepl( paste0( axis, "+" ), region.quadrants( r ), fixed = TRUE ) )
+                         else identical( r, "above" ), logical( 1 ) )
+        daughters <- types[ population.key( gate.def$gate.name, names( regions )[ above ] ) ]
+        channel <- gate.def[[ paste0( "gate.marker.", axis ) ]]
+        antigen <- as.character( channel.map[[ channel ]] %||% channel )
+        chosen <- choose.threshold( antigen, line, unname( daughters[ !is.na( daughters ) ] ), table )
+
+        s <- if ( two ) paste0( ".", axis ) else ""
+        mixture <- identical( chosen$algorithm, "mixture" ) && chosen$components > 2L
+        gp[[ paste0( "mixture.components", s ) ]] <- if ( mixture ) chosen$components
+        gp[[ paste0( "mixture.cut", s ) ]] <- if ( mixture ) chosen$cut
+        gp[[ paste0( "replicate.", axis ) ]] <- NULL
+        if ( two ) gp[[ paste0( "algorithm.", axis ) ]] <- chosen$algorithm
+        else gate.def$algorithm <- chosen$algorithm
+        gate.def$gate.param <- gp
+        if ( !is.null( chosen$population ) )
+            gate.def <- threshold.on.population( gate.def, axis, chosen$population )
+        out$reason[[ axis ]] <- chosen$reason
+    }
+    if ( two )
+        gate.def$algorithm <- gate.def$gate.param$algorithm.x %||% gate.def$algorithm
+    out$gate.def <- gate.def
+    out
+}
+
+# Markers with a rule of their own, by the population that is split:
+#   marker     the marker whose threshold it sets
+#   on         cell types of the parent population
+#   algorithm, components, cut   as in the gate parameters
+#   within     second marker of the gate and the side of it whose cells are used
+#   from       calculate on this population above instead of the parent
+#   species    species the rule is for, both when absent
+#   negatives.may.lack   lower the threshold where nearly all cells are positive
+#              (threshold.without.negatives())
+#   outline    by the second marker, "ellipse": in tissues where the dim cells form
+#              a population of their own, their outline is used instead of the
+#              thresholds (add.tissue.outlines())
+#   lower.on   the first of these markers that is stained is shown beside the
+#              marker, and its positive cells get a lower threshold where they
+#              are dimmer (stepped.threshold())
+# CD45 divides the viable cells by a mixture: debris, erythrocytes and tissue
+# cells can outnumber the leukocytes.  Without a viability gate above it, it is
+# cut at the edge of the negative events, so that cells with little CD45
+# (monocytes, basophils) are kept.
+# CCR7 has three levels on memory CD4 T cells (absent, intermediate on central
+# memory, high) and CD45RA three on CD8 T cells; the lowest two are parted.
+# CD123 leaves a gap below basophils and plasmacytoid dendritic cells that is
+# found more reliably than the edge of the negative cells, which are a mixture
+# of cell types.  Most conventional dendritic cells carry CD1c, so its negative
+# cells are taken from all dendritic cells, and the CD56-negative cells of the
+# natural killer gate from all cells that are neither T nor B cells.
+# CD15 and CD66b part the granulocytes from the other cells before natural killer,
+# dendritic and innate lymphoid cells are gated: neutrophils carry CD16 and are
+# bright in many channels.
+# Plasmablasts are the brightest B cells in CD38, but memory B cells reach into
+# the first cut.  Among the CD27+ CD38+ B cells they lack CD20, or, where CD20 is
+# not stained, are the brighter part in CD38.
+# gamma-delta T cells are often too dim in TCRgd to stand clear of the other
+# T cells, and are then cut by a mixture, which the blend uses where it fits.
+# Macrophages of the mouse with little CD45 are parted from the others where they
+# form a population of their own, else at the lower edge of the other leukocytes.
+# The share of CD45+ cells in mouse tissues runs from a few percent (brain, gut)
+# to nearly all (spleen, lymph node, blood).
+ag.marker.rules <- list(
+    list( marker = "CD45", on = "Leukocyte", algorithm = "mixture", cut = "separate",
+          within = c( CD11b = "+", CD64 = "+", `F4/80` = "+" ), outline = c( CD11b = "ellipse" ) ),
+    list( marker = "CD45", on = c( "Cells", "Single cells", "Leukocyte" ), species = "mouse", algorithm = "mixture",
+          negatives.may.lack = TRUE, lower.on = c( "CD11b", "CD64", "F4/80" ) ),
+    list( marker = "CD45", on = "Leukocyte", species = "human", algorithm = "mixture", negatives.may.lack = TRUE ),
+    list( marker = "F4/80", on = "Leukocyte", species = "mouse", algorithm = "mixture", components = 3L, cut = "upper",
+          from = "Leukocyte" ),
+    list( marker = "CD64", on = "Leukocyte", species = "mouse", algorithm = "mixture", components = 3L, cut = "upper",
+          from = "Leukocyte" ),
+    list( marker = "CD11c", on = "Microglia", algorithm = "robust_tail" ),
+    list( marker = "CD9", on = "Microglia", algorithm = "robust_tail" ),
+    list( marker = "CD45", on = c( "Cells", "Single cells" ), algorithm = "robust_tail" ),
+    list( marker = "CCR7", on = c( "CD4", "CD4 Tconv" ), algorithm = "mixture", components = 3L, cut = "lower",
+          within = c( CD45RA = "-", CD45RO = "+" ) ),
+    list( marker = "CCR7", on = c( "CD8", "CD8 Tconv" ), algorithm = "mixture", within = c( CD45RA = "-", CD45RO = "+" ) ),
+    list( marker = "CD45RA", on = c( "CD8", "CD8 Tconv" ), algorithm = "mixture", components = 3L, cut = "lower" ),
+    list( marker = "CD15", on = "Non-T non-B", species = "human", algorithm = "mixture" ),
+    list( marker = "CD66b", on = "Non-T non-B", species = "human", algorithm = "mixture" ),
+    list( marker = "CD123", on = c( "Non-T non-B", "Non-granulocyte", "DC" ), algorithm = "kde_min" ),
+    list( marker = "CD20", on = "CD27+CD38+ B cell", algorithm = "mixture" ),
+    list( marker = "CD38", on = "CD27+CD38+ B cell", algorithm = "mixture" ),
+    list( marker = "CD38", on = "B cell", species = "human", algorithm = "mixture", components = 3L, cut = "upper" ),
+    list( marker = "CD1c", on = "cDC", algorithm = "robust_tail", from = "DC" ),
+    list( marker = "CD56", on = "NK or ILC", algorithm = "blend", from = "Non-T non-B" ),
+    list( marker = "TCRgd", on = "T cell", species = "human", algorithm = "blend" ),
+    list( marker = "TCRgd", on = "T cell", species = "mouse", algorithm = "mixture", components = 3L, cut = "upper" ) )
+
+# Fraction of the negative cells left above a tail threshold, by the population
+# that a gate selects, where it differs from ag.defaults$tail.fraction.  Many of
+# these cells are only a little brighter than the negative ones (CD25 and FOXP3
+# on regulatory T cells, CD56 on natural killer cells).
+ag.tail.fractions <- list(
+    human = c( "CD4 Treg" = 1e-2, "CD8 Tconv" = 1e-2, "NK" = 1e-2 ),
+    mouse = numeric( 0 ) )
+
+
+# Cells that lack a marker, and show how far its negative cells reach
+ag.clean.up.reference <- c( CD3 = "B cell", CD14 = "T cell", CD11c = "T cell" )
+ag.clean.up.tail <- 1e-2
+
+
+#' Second, lower cut on markers that a rare cell type lacks
+#'
+#' @title Clean-up Gate
+#'
+#' @description
+#' The first cuts on lineage markers lie between the negative and the positive
+#' cells, so dim T cells or monocytes remain among the cells that lack them.
+#' They are few beside the common cell types but outnumber innate lymphoid
+#' cells and stem cells.  Here each marker is cut at the upper end of the cells
+#' that certainly lack it (\code{ag.clean.up.reference}), or of the negative
+#' cells of the parent when the model does not gate those.
+#'
+#' @param gate.def Gate definition.
+#' @param types Named character vector, population key to cell type.
+#' @param channel.map Named list channel -> marker name.
+#'
+#' @return The gate definition.
+#'
+#' @keywords internal
+clean.up.gate <- function( gate.def, types, channel.map ) {
+    two <- identical( gate.def$gate.type, "2dsep" )
+    gate.def$algorithm <- "robust_tail"
+    gate.def$gate.param <- list( tail.fraction = ag.clean.up.tail, clean.up = TRUE )
+    for ( axis in threshold.axes( gate.def ) ) {
+        gate.def$gate.param[[ boundary.shape.key( gate.def, axis ) ]] <- "straight"
+        if ( two ) gate.def$gate.param[[ paste0( "algorithm.", axis ) ]] <- "robust_tail"
+        marker <- plain.marker( as.character( channel.map[[ axis.channel( gate.def, axis ) ]] ) )
+        lacking <- ag.clean.up.reference[ plain.marker( names( ag.clean.up.reference ) ) %in% marker ]
+        from <- names( types )[ types %in% lacking ]
+        if ( length( from ) ) gate.def <- threshold.on.population( gate.def, axis, from[ 1L ] )
+    }
+    gate.def
+}
+
+
+#' Give a gate the tail fraction of its populations
+#'
+#' @title Apply Tail Fractions
+#'
+#' @param gate.def Gate definition.
+#' @param types Named character vector, population key to cell type, of the
+#'   populations that the plan asks for.
+#' @param species "human" or "mouse".
+#'
+#' @return The gate definition, with \code{gate.param$tail.fraction} where one of
+#'   its populations is listed in \code{ag.tail.fractions}.
+#'
+#' @keywords internal
+apply.tail.fractions <- function( gate.def, types, species = "human" ) {
+    if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) ) return( gate.def )
+    keys <- population.key( gate.def$gate.name, names( population.regions( gate.def ) ) )
+    listed <- ag.tail.fractions[[ species ]]
+    fraction <- listed[ names( listed ) %in% types[ keys ] ]
+    if ( length( fraction ) ) gate.def$gate.param$tail.fraction <- max( fraction )
+    gate.def
+}
+
+
+#' Give a gate the rules of its markers
+#'
+#' @title Apply Marker Rules
+#'
+#' @param gate.def Gate definition.
+#' @param line Cell types of the parent and the populations above it
+#'   (\code{\link{parent.line}}).
+#' @param channel.map Named list channel -> marker name.
+#' @param reason Named character vector axis -> reason for its algorithm.
+#' @param species "human" or "mouse".
+#'
+#' @return List: \code{gate.def} with the settings of the first rule in
+#'   \code{ag.marker.rules} that fits each threshold, and \code{reason}.
+#'
+#' @keywords internal
+apply.marker.rules <- function( gate.def, line, channel.map, reason = character( 0 ), species = "human" ) {
+    out <- list( gate.def = gate.def, reason = reason )
+    if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) ) return( out )
+    type <- line[ !is.na( line ) ][ 1L ]
+    two <- identical( gate.def$gate.type, "2dsep" )
+    stained <- stained.channels( channel.map )
+    is.marker <- function( axis, name ) {
+        channel <- axis.channel( gate.def, axis )
+        carried <- strsplit( as.character( channel.map[[ channel ]] %||% channel ), "_", fixed = TRUE )[[ 1L ]]
+        plain.marker( name ) %in% plain.marker( carried )
+    }
+    for ( axis in threshold.axes( gate.def ) ) for ( rule in ag.marker.rules ) {
+        if ( !( type %in% rule$on ) || !( species %in% ( rule$species %||% species ) ) || !is.marker( axis, rule$marker ) ) next
+        side <- NULL
+        if ( !is.null( rule$within ) ) {
+            if ( !two ) next
+            hit <- which( vapply( names( rule$within ), function( w ) is.marker( setdiff( c( "x", "y" ), axis ), w ), logical( 1 ) ) )
+            if ( length( hit ) == 0L ) next
+            side <- rule$within[ hit[ 1L ] ]
+        }
+        s <- if ( two ) paste0( ".", axis ) else ""
+        gp <- gate.def$gate.param %||% list()
+        gp[[ paste0( "replicate.", axis ) ]] <- NULL
+        gp[[ paste0( "mixture.components", s ) ]] <- rule$components
+        gp[[ paste0( "mixture.cut", s ) ]] <- rule$cut
+        if ( !is.null( side ) ) gp[[ paste0( "within.", axis ) ]] <- unname( side )
+        if ( axis == "y" && isTRUE( names( side ) %in% names( rule$outline ) ) ) gp$outline <- rule$outline[[ names( side ) ]]
+        if ( !two ) gp$negatives.may.lack <- rule$negatives.may.lack
+        beside <- if ( !two ) Filter( function( m ) plain.marker( m ) %in% names( stained ), rule$lower.on )
+        if ( length( beside ) ) {
+            gate.def$gate.marker.y <- stained[[ plain.marker( beside[[ 1L ]] ) ]]
+            gp$lower.on.positive <- TRUE
+        }
+        if ( two ) gp[[ paste0( "algorithm.", axis ) ]] <- rule$algorithm else gate.def$algorithm <- rule$algorithm
+        gate.def$gate.param <- gp
+        from <- names( line )[ match( rule$from %||% NA, line ) ]
+        if ( length( from ) && !is.na( from ) && nzchar( from ) ) gate.def <- threshold.on.population( gate.def, axis, from )
+        out$reason[[ axis ]] <- sprintf( "rule for %s on %s", rule$marker, type )
+        break
+    }
+    if ( two ) gate.def$algorithm <- gate.def$gate.param$algorithm.x %||% gate.def$algorithm
+    out$gate.def <- gate.def
+    out
+}

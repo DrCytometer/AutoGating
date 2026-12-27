@@ -19,7 +19,10 @@ install.packages("pak")
 pak::pak("DrCytometer/AutoGating")
 
 # for the app
-pak::pak(c("shiny", "bslib", "DT", "shinyFiles"))
+pak::pak(c("shiny", "DT", "shinyFiles", "shinyjs", "callr", "ps"))
+
+# for counts tested with edgeR, and for predicting groups and age
+pak::pak(c("edgeR", "glmnet", "ranger"))
 ```
 
 ## Pipeline
@@ -35,7 +38,7 @@ ap <- get.autogating.param(
     cytometer           = "aurora",            # or "symphony", "fortessa", "id7000"
     data.dir            = "fcs",
     panel.filename      = "panel.csv",         # dye, antigen, type
-    experiment.filename = "experiment.csv",    # filename, sample, gate.calculation
+    experiment.filename = "experiment.csv",    # filename, sample, gate.calculation, donor
     model.filename      = "model.agmodel",     # or population.gates.filename for R gate lists
     statistics.dir      = "statistics",
     figure.dir          = "figures"
@@ -60,6 +63,7 @@ draws every gate on every sample as well.
 ## From a FlowJo workspace
 
 ```r
+fcs.setup <- import.transform(fcs.setup, "template.wspt")   # the workspace's display scales
 imported  <- import.flowjo.workspace("template.wspt", fcs.setup, ap)
 imported$mapping                                    # FlowJo parameter -> panel channel
 converted <- convert.imported.gates(imported$gate.definitions,
@@ -75,6 +79,25 @@ with the calculated gate (type and threshold algorithm) that best reproduces it
 on the data. Gates with a low `agreement` are worth checking in the figures or
 the app.
 
+## From population names
+
+```r
+markers <- fcs.setup$fcs.marker
+panel   <- fcs.setup$fcs.panel
+gateable.populations(markers, panel)                # what this panel can gate
+plan  <- plan.populations(c("CD4 Treg", "CD8 Tconv EM", "Plasmablast"), markers, panel)
+# or the names in a hierarchy, as given or read from a FlowJo workspace:
+plan  <- plan.hierarchy(c("Cells", "Cells > CD3+", "Cells > CD3+ > CD8+"), markers, panel)
+plan  <- plan.flowjo.hierarchy("template.wspt", markers, panel)
+model <- build.gating.model(plan, markers, panel)
+model <- define.gates(fcs.setup, ap, model)
+```
+
+The plan is a data frame with one row per population and can be edited before
+the model is built: `gate_markers` says what defines the population within its
+parent (`"CD45RA-;CCR7+"`), and `note` why a population could not be gated.
+Definitions come from the cell type database that Honeychrome also uses.
+
 ## App
 
 ```r
@@ -83,16 +106,42 @@ result <- autogating.app(fcs.setup, ap, model)      # or edit one read in R
 model  <- result$model
 ```
 
-- **Data**: load an experiment and a model (empty, `.agmodel`, FlowJo workspace,
-  or the earlier R gate lists); every path has a Browse button.
-- **Transforms**: change the logicle, log or linear transform of each channel,
-  previewed on any population; save the transforms as a CSV.
-- **Gates**: the gate hierarchy with each population's share of its parent, the
-  figure of the selected gate and an editor for its parent, channels,
-  populations, algorithm and settings. Click the figure to set a manual
-  threshold. Every change is recalculated at once and can be undone.
-- **Save and run**: save the model, write the training figures, run the model on
-  every sample, and return to R.
+- **Data**: choose a folder of FCS files; the samples and the panel are filled in
+  from the files and can be corrected, or are read from CSV files.
+- **Transforms**: take the display scales of a FlowJo workspace or a SpectroFlo
+  experiment, or change the logicle, log or linear transform of each channel,
+  previewed on any population.
+- **Setup**: make the gates in one of four ways.
+  - *Auto*: choose the species, the tissues (and whole blood), gate every population the panel allows, from the
+    cell type database, and add your own.
+  - *Draw*: draw polygons, rectangles and quadrants on the events.
+  - *Convert*: load a FlowJo workspace.
+  - *Load*: open an `.agmodel` file.
+
+  Drawn and imported gates get a proposed calculated gate, shown beside the
+  original with a score of their agreement; convert it or keep the gate as drawn.
+- **Hierarchy**: every gate with its figure and an editor for its parent, channels,
+  populations, algorithm and settings. Click the figure to set a threshold by hand.
+- **Train**: calculate every gate, test how far each depends on the donors, and
+  see all figures together.
+- **Run**: gate every sample in a separate R process, which goes on when the app is
+  closed. Each run folder has a script that repeats the run without the app.
+- **Results**: population shares, flagged gates, sample QC, figures per sample, and
+  tests of frequencies, counts and marker medians between groups or along a number
+  such as age. Click a row or a point to open the population.
+- **Populations**: where a population is gated in each group, its frequency in every
+  sample as violin plots or along the number, and its markers.
+- **Explore**: a map of the samples, how well the populations predict the group, and
+  an age predicted from the populations.
+- **Enrichment**: which immune states, such as CD8 T-cell exhaustion, differ between
+  the groups or follow a number, from a library for human or mouse, and whether the
+  features of a state rise and fall together.
+- **Export**: save the model, the transforms, the figures and a report of the
+  results, and return to R.
+
+Changes to the gates can be undone, and the app takes up where you left it when it
+is opened in the same folder. It needs the packages shiny, DT, shinyFiles, shinyjs,
+callr and ps; some tests on the Results and Explore pages need edgeR, glmnet and ranger.
 
 ## Funding
 

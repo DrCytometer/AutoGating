@@ -28,6 +28,10 @@
 #             other channel; populations are quadrants or unions
 #   free      "cells": a rectangle from the debris cut on forward scatter to
 #             where the cells' density falls to edge.density of its peak;
+#             "landmarks": the outline of viable CD45+ lineage marker positive
+#             cells on forward against side scatter (landmark_gate.R);
+#             "lymphocytes": everything below the upper end of the lymphocytes
+#             on side scatter (lymphocyte_gate.R);
 #             "not_debris": everything above a curve cutting off the debris
 #             corner of forward against side scatter;
 #             "all": convex hull of the events;
@@ -90,7 +94,8 @@ scaled.threshold <- function( ctx, t, gate.param, suffix, channel ) {
 #' Fits the sloped threshold on one axis (\code{\link{fit.sloped.threshold}})
 #' and multiplies each knot's threshold by the axis's threshold factor in
 #' raw units.  A rare-population threshold is closed off above its top knot
-#' (\code{\link{closed.off.knots}}).
+#' (\code{\link{closed.off.knots}}); a split boundary is given the zero of the
+#' other channel.
 #'
 #' @param ctx Calculation context (notes are added to it).
 #' @param gate.def Gate definition.
@@ -107,6 +112,9 @@ scaled.threshold <- function( ctx, t, gate.param, suffix, channel ) {
 #' @keywords internal
 sloped.knots <- function( ctx, gate.def, axis, values, cond, algorithm, params, suffix ) {
     channel <- axis.channel( gate.def, axis )
+    scale <- ctx$transforms[[ condition.channel( gate.def, axis ) ]]
+    if ( length( scale ) ) params$slope.zero <- make.transform( scale )$forward( 0 )
+    params$slope.above <- gate.def$gate.param[[ paste0( "slope.above.", axis ) ]]
     fit <- fit.sloped.threshold( values, cond, algorithm, params )
     if ( is.null( fit$knots ) ) {
         ctx$notes <- c( ctx$notes, paste0( channel, ": ", fit$note ) )
@@ -295,6 +303,7 @@ calc.singlets <- function( data, gate.def, ctx ) {
         threshold.x = NA_real_, threshold.y = NA_real_, region = "inside" ) ), pop )
     if ( identical( gate.def$algorithm, "singlets_mixture" ) ) {
         band <- singlet.ratio.band( x, y, width.sd )
+        band[ 1L ] <- band[ 1L ] * 10^threshold.shift( "ratio", gp )
         x.left <- min( x )
         x.right <- if ( !is.null( x.pile ) ) x.pile else axis.limits.of( ctx, mx, full.x )[ 2L ]
         return( entry( cbind( c( x.left, x.right, x.right, x.left, x.left ),
@@ -412,7 +421,7 @@ best.mixture <- function( x, components ) {
 #' @keywords internal
 calc.1dsep <- function( data, gate.def, ctx ) {
     gp <- gate.def$gate.param
-    q  <- as.numeric( gp[[ "quantile.trim" ]] %||% ag.defaults$quantile.trim )
+    q  <- trim.quantile( gp )
     ch <- gate.def$gate.marker.x
     full <- data[ , ch ]
     view.ch <- gate.def$gate.marker.y
@@ -443,7 +452,19 @@ calc.1dsep <- function( data, gate.def, ctx ) {
         as.numeric( gp[[ "axis.lo" ]] %||% default.axis.lo( algo ) ),
         as.numeric( gp[[ "axis.hi" ]] %||% ag.defaults$axis.hi ) )
     if ( length( calc ) < ag.defaults$min.events ) calc <- col
-    t <- scaled.threshold( ctx, compute.threshold( calc, algo, gp ), gp, "", ch )
+    t <- compute.threshold( calc, algo, gp )
+    if ( isTRUE( gp[[ "negatives.may.lack" ]] ) && !is.null( ctx$transforms[[ ch ]] ) )
+        t <- threshold.without.negatives( calc, t, make.transform( ctx$transforms[[ ch ]] )$forward( 0 ) )
+    if ( isTRUE( gp[[ "lower.on.positive" ]] ) && !is.null( view ) ) {
+        zero <- if ( is.null( ctx$transforms[[ ch ]] ) ) 0 else make.transform( ctx$transforms[[ ch ]] )$forward( 0 )
+        pair <- trim.events( cbind( full, view ), q )
+        knots <- stepped.threshold( pair[ , 1L ], pair[ , 2L ], t, zero )
+        if ( !is.null( knots ) ) {
+            for ( i in 1:2 ) knots[ i, 2L ] <- scaled.threshold( ctx, knots[ i, 2L ], gp, "", ch )
+            return( threshold.boundaries( gate.def, knots[ 1L, 2L ], NA_real_, full, view, ctx, curves = list( x = knots ) ) )
+        }
+    }
+    t <- scaled.threshold( ctx, t, gp, "", ch )
     threshold.boundaries( gate.def, t, NA_real_, full, NULL, ctx )
 }
 
@@ -452,6 +473,12 @@ calc.1dsep <- function( data, gate.def, ctx ) {
 #'
 #' @title 2dsep Gate Boundary
 #'
+#' @description
+#' Each threshold is calculated on all events.  With
+#' \code{gate.param$within.x} or \code{within.y} set to "+" or "-", that one
+#' is calculated on the events on that side of the other threshold only
+#' (CCR7 on the CD45RA- cells); with both set, only \code{within.x} counts.
+#'
 #' @inheritParams calculate.gate
 #'
 #' @return Named list of boundary entries.
@@ -459,7 +486,8 @@ calc.1dsep <- function( data, gate.def, ctx ) {
 #' @keywords internal
 calc.2dsep <- function( data, gate.def, ctx ) {
     gp <- gate.def$gate.param
-    q  <- as.numeric( gp[[ "quantile.trim" ]] %||% ag.defaults$quantile.trim )
+    q  <- trim.quantile( gp )
+    split <- identical( gp$slope.negatives, "split" ) && length( sloped.axes( gate.def ) ) > 0L
     ch <- c( gate.def$gate.marker.x, gate.def$gate.marker.y )
     xy <- trim.events( data[ , ch, drop = FALSE ], q )
     fixed.axis <- function( axis ) has.value( gp[[ paste0( "fixed.threshold.", axis ) ]] ) ||
@@ -477,14 +505,16 @@ calc.2dsep <- function( data, gate.def, ctx ) {
             gp[[ "mixture.components" ]] %||% 2L
         p$mixture.cut <- gp[[ paste0( "mixture.cut.", axis ) ]] %||%
             gp[[ "mixture.cut" ]] %||% "outer"
-        p$axis.lo <- as.numeric( gp[[ paste0( "axis.lo.", axis ) ]] %||% default.axis.lo( algo ) )
-        p$axis.hi <- as.numeric( gp[[ paste0( "axis.hi.", axis ) ]] %||% ag.defaults$axis.hi )
+        p$axis.lo <- as.numeric( gp[[ paste0( "axis.lo.", axis ) ]] %||% if ( split ) 0 else default.axis.lo( algo ) )
+        p$axis.hi <- as.numeric( gp[[ paste0( "axis.hi.", axis ) ]] %||% if ( split ) 1 else ag.defaults$axis.hi )
         p
     }
 
     thresholds <- c( NA_real_, NA_real_ )
     curves <- list()
-    for ( k in 1:2 ) {
+    within <- c( x = gp[[ "within.x" ]] %||% "", y = gp[[ "within.y" ]] %||% "" )
+    if ( all( nzchar( within ) ) ) within[ "y" ] <- ""
+    for ( k in order( nzchar( within ) ) ) {
         axis <- c( "x", "y" )[ k ]
         fixed.curve <- gp[[ paste0( "fixed.curve.", axis ) ]]
         if ( is.matrix( fixed.curve ) ) {
@@ -501,10 +531,17 @@ calc.2dsep <- function( data, gate.def, ctx ) {
         if ( !has.value( algo ) ) algo <- default.algo
         if ( algo == "replicate" )
             return( list() )
-        col <- xy[ , k ]
+        used <- xy
+        if ( nzchar( within[[ k ]] ) ) {
+            high <- xy[ , 3L - k ] >= threshold.function( curves[[ c( "y", "x" )[ k ] ]], thresholds[ 3L - k ] )( xy[ , k ] )
+            side <- if ( within[[ k ]] == "+" ) high else !high
+            if ( sum( side, na.rm = TRUE ) >= ag.defaults$min.events ) used <- xy[ which( side ), , drop = FALSE ]
+        }
+        col <- used[ , k ]
         params <- axis.params( axis, algo )
+        if ( nzchar( within[[ k ]] ) ) params$other.cells <- xy[ which( !side ), k ]
         if ( boundary.shape( gate.def, axis ) == "sloped" ) {
-            knots <- sloped.knots( ctx, gate.def, axis, col, xy[ , 3L - k ], algo, params,
+            knots <- sloped.knots( ctx, gate.def, axis, col, used[ , 3L - k ], algo, params,
                                    paste0( ".", axis ) )
             if ( !is.null( knots ) ) {
                 curves[[ axis ]] <- knots
@@ -544,6 +581,10 @@ calc.2dsep <- function( data, gate.def, ctx ) {
 threshold.boundaries <- function( gate.def, tx, ty, x.values = NULL, y.values = NULL,
                                   ctx = gate.context(), curves = list() ) {
     curves <- Filter( function( k ) is.matrix( k ) && nrow( k ) >= 2L, curves )
+    shift <- vapply( c( x = "x", y = "y" ), threshold.shift, numeric( 1 ), gate.param = gate.def$gate.param )
+    tx <- tx + shift[[ "x" ]]
+    ty <- ty + shift[[ "y" ]]
+    for ( a in names( curves ) ) curves[[ a ]][ , 2 ] <- curves[[ a ]][ , 2 ] + shift[[ a ]]
     kx <- curves$x
     ky <- curves$y
     xl <- axis.limits.of( ctx, gate.def$gate.marker.x, x.values )
@@ -625,6 +666,10 @@ calc.free <- function( data, gate.def, ctx ) {
     }
     if ( identical( gate.def$algorithm, "cells" ) && has.value( y.ch ) )
         return( calc.cells( data, gate.def, ctx, pops ) )
+    if ( identical( gate.def$algorithm, "landmarks" ) && has.value( y.ch ) )
+        return( calc.landmark.cells( data, gate.def, ctx, pops ) )
+    if ( identical( gate.def$algorithm, "lymphocytes" ) && has.value( y.ch ) )
+        return( calc.lymphocytes( data, gate.def, ctx, pops ) )
     if ( identical( gate.def$algorithm, "not_debris" ) && has.value( y.ch ) )
         return( calc.not.debris( data, gate.def, ctx, pops ) )
     if ( !has.value( y.ch ) ) {

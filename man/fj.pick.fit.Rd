@@ -4,18 +4,22 @@
 \alias{fj.pick.fit}
 \title{Pick Fit}
 \usage{
-fj.pick.fit(fit)
+fj.pick.fit(fit, clear = list())
 }
 \arguments{
 \item{fit}{Fit scores (\code{fj.fit.scores}).}
+
+\item{clear}{List, one entry per axis: labels of the populations above of
+which at most half carry the marker; they take the larger margin.}
 }
 \value{
 Per-axis labels of the chosen combination, or \code{NULL}.
 }
 \description{
-The best-scoring combination, then, axis by axis, tail in place of a
-mixture unless the mixture agrees at least \code{fj.review$mixture.margin}
-better.
+The best-scoring combination, then, axis by axis, the default (the
+threshold from the population above where that is a candidate, else tail or
+robust_tail) unless the other candidate agrees better by at least
+\code{fj.review$upstream.margin} or \code{fj.review$mixture.margin}.
 }
 \details{
 Candidate combination chosen from the fit scores

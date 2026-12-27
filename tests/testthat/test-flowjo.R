@@ -115,6 +115,15 @@ test_that( "sibling shapes keep an axis whose edges leave out events", {
     expect_equal( vapply( one$populations, `[[`, "", "region" ), c( Neut = "above", Eos = "below" ) )
 } )
 
+test_that( "a viability gate stays on the viability dye when few cells are dead", {
+    set.seed( 3 )
+    data <- cbind( Viability = c( stats::rnorm( 4985, 0.2, 0.03 ), stats::rnorm( 15, 0.8, 0.03 ) ), `SSC-A` = c( stats::rnorm( 4990, 0.4, 0.08 ), rep( 0.9, 10 ) ) )
+    live <- list( gate.name = "Live", gate.type = "2dsep", gate.marker.x = "Viability", gate.marker.y = "SSC-A", algorithm = "imported",
+                  populations = list( Live = list( region = "x-y-" ) ),
+                  template = list( Live = list( shape.channels = c( "Viability", "SSC-A" ), boundary = rect.polygon( 0, 0.5, 0, 0.8 ) ) ) )
+    expect_identical( fj.separating.axis.dropped( live, data ), "y" )
+} )
+
 shape.piece <- function( name, boundary, chans = c( "PE", "APC" ) )
     list( pop = list( key = name, name = name ), channels = chans, signs = c( "+", "+" ), singlets = FALSE,
           notes = character( 0 ), shape = list( shape.channels = chans, boundary = boundary ) )
@@ -216,8 +225,8 @@ test_that( "tail is kept unless a mixture agrees clearly better", {
     fit <- c( `tail|tail` = 0.70, `tail|mixture` = 0.90, `mixture|tail` = 0.72, `mixture|mixture` = 0.93 )
     expect_equal( fj.pick.fit( fit ), c( "tail", "mixture" ) )
     agree <- fj.axis.agreements( fit, c( "tail", "mixture" ) )
-    expect_equal( agree[[ 1L ]], list( tail = 0.90, mixture = 0.93, label = "mixture" ) )
-    expect_equal( agree[[ 2L ]], list( tail = 0.70, mixture = 0.90, label = "mixture" ) )
+    expect_equal( agree[[ 1L ]], list( tail = 0.90, tail.label = "tail", mixture = 0.93, label = "mixture" ) )
+    expect_equal( agree[[ 2L ]], list( tail = 0.70, tail.label = "tail", mixture = 0.90, label = "mixture" ) )
     expect_equal( fj.pick.fit( c( `|tail` = 0.6, `|mixture` = 0.7 ) ), c( "", "mixture" ) )
 } )
 
@@ -236,4 +245,83 @@ test_that( "a scatter shape that cuts no debris becomes a threshold gate", {
     expect_equal( g$populations$NK$region, "below" )
     expect_true( g$algorithm %in% c( "tail", "mixture" ) )
     expect_equal( conv$proposals$imported.type, "free" )
+} )
+
+imported <- function( gate, number, parent.gate = NULL, parent.popul = "root" ) {
+    gate$gate.number <- number
+    gate[ "parent.gate" ] <- list( parent.gate )
+    gate$parent.popul <- parent.popul
+    gate$algorithm <- "imported"
+    gate$proposal.rule <- "fraction"
+    gate$proposed.algorithm <- "tail"
+    gate
+}
+
+test_that( "a marker most of the parent carries is replicated from a population above", {
+    set.seed( 9 )
+    cells <- function( n, a, b, c ) cbind( A = stats::rnorm( n, a, 0.04 ), B = stats::rnorm( n, b, 0.04 ),
+                                           C = stats::rnorm( n, c, 0.04 ) )
+    data <- rbind( cells( 4000, 0.2, 0.2, 0.2 ), cells( 4000, 0.7, 0.2, 0.7 ), cells( 1000, 0.7, 0.7, 0.7 ),
+                   cells( 100, 0.2, 0.7, 0.7 ) )
+    all <- rect.polygon( -0.2, 1, -0.2, 1 )
+    defs <- list(
+        imported( drawn.gate( "live", "1dsep", "C", "A", list( live = all ), list( live = "above" ) ), 1L ),
+        imported( drawn.gate( "C", "1dsep", "C", "A", list( `C+` = rect.polygon( 0.45, 1, -0.2, 1 ) ),
+                              list( `C+` = "above" ) ), 2L, "live", "live" ),
+        imported( drawn.gate( "sub", "2dsep", "A", "B", list( `A+B+` = rect.polygon( 0.45, 1, 0.45, 1 ) ),
+                              list( `A+B+` = "x+y+" ) ), 3L, "C", "C+" ) )
+    r <- train.boundaries( defs, data )
+    ctx <- gate.context( transforms = list() )
+    up <- fj.upstream.reference( defs[[ 3L ]], "x", defs, data, r, "live/live", ctx )
+    expect_equal( up$upstream1$population, "live/live" )
+    expect_equal( up$upstream1$threshold, 0.45, tolerance = 0.1 )
+    expect_null( fj.upstream.reference( defs[[ 3L ]], "y", defs, data, r, "live/live", ctx ) )
+    g <- convert.imported.gates( defs, data )$gate.definitions[[ 3L ]]
+    expect_equal( g$gate.param$algorithm.x, "replicate" )
+    expect_equal( g$gate.param$replicate.x$algorithm, "mixture" )
+} )
+
+test_that( "a threshold can be calculated on one side of the other", {
+    set.seed( 10 )
+    data <- rbind( cbind( A = stats::rnorm( 2000, 0.2, 0.03 ), B = stats::rnorm( 2000, 0.2, 0.03 ) ),
+                   cbind( A = stats::rnorm( 2000, 0.2, 0.03 ), B = stats::rnorm( 2000, 0.5, 0.03 ) ),
+                   cbind( A = stats::rnorm( 9000, 0.7, 0.03 ), B = stats::rnorm( 9000, 0.8, 0.03 ) ) )
+    g <- drawn.gate( "g", "2dsep", "A", "B", list( p = rect.polygon( 0.45, 1, 0.35, 1 ) ), list( p = "x+y+" ) )
+    g$algorithm <- "mixture"
+    g$gate.param <- list( algorithm.x = "mixture", algorithm.y = "mixture" )
+    y <- function( d ) calculate.gate( data, d, gate.context( transforms = list() ) )[[ 1L ]]$threshold.y
+    expect_gt( y( g ), 0.5 )
+    g$gate.param$within.y <- "-"
+    expect_equal( y( g ), 0.35, tolerance = 0.1 )
+} )
+
+test_that( "a shape around the double negatives covers three quadrants", {
+    l <- rbind( c( 0.3, 0.6 ), c( 0.3, 0.8 ), c( 0.7, 0.8 ), c( 0.7, 0.4 ), c( 0.5, 0.4 ), c( 0.5, 0.6 ), c( 0.3, 0.6 ) )
+    piece <- function( b ) list( shape = list( boundary = b ) )
+    layout <- fj.corner.layout( piece( l ) )
+    expect_equal( region.quadrants( layout$regions ), region.quadrants( "x+y-|x-y+|x+y+" ) )
+    expect_equal( unname( layout$thresholds ), c( 0.5, 0.6 ), tolerance = 0.05 )
+    expect_null( fj.corner.layout( piece( rect.polygon( 0.3, 0.7, 0.4, 0.8 ) ) ) )
+} )
+
+test_that( "cells high on side scatter behind a debris cut take a threshold there", {
+    set.seed( 11 )
+    data <- rbind( cbind( FSC = stats::rnorm( 6000, 0.4, 0.05 ), SSC = stats::rnorm( 6000, 0.2, 0.03 ) ),
+                   cbind( FSC = stats::rnorm( 2000, 0.45, 0.08 ), SSC = stats::rnorm( 2000, 0.5, 0.05 ) ) )
+    mono <- drawn.gate( "Monocytes", "free", "FSC", "SSC", list( Monocytes = rect.polygon( 0.36, 0.9, 0.35, 0.9 ) ),
+                        list( Monocytes = "inside" ) )
+    mono$gate.number <- 1L
+    mono$proposal.rule <- NULL
+    mono$proposed.algorithm <- "cells"
+    g <- convert.imported.gates( list( mono ), data )$gate.definitions[[ 1L ]]
+    expect_equal( c( g$gate.type, g$gate.marker.x, g$algorithm ), c( "1dsep", "SSC", "mixture" ) )
+    expect_equal( g$populations$Monocytes$region, "above" )
+} )
+
+test_that( "a three-component cut that moves with the number of events is not a candidate", {
+    set.seed( 12 )
+    v <- c( stats::rnorm( 3000, 0.2, 0.03 ), stats::rnorm( 3000, 0.5, 0.03 ), stats::rnorm( 3000, 0.8, 0.03 ) )
+    v <- sample( v )
+    expect_equal( fj.stable.three.component.cuts( c( "lower", "upper" ), v, v ), c( "lower", "upper" ) )
+    expect_length( fj.stable.three.component.cuts( "lower", v, c( v, v ) / 2 ), 0L )
 } )

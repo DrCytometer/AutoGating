@@ -44,9 +44,15 @@
 # samples.  Comparisons are named by group, "other vs baseline", so group
 # names need not be syntactic.
 #
-# Not here (v1): the counts test, ANOVA variance tables and per-comparison
-# refits for missing covariate values (samples with a missing covariate
-# are left out, with a message).
+# Counts (optional).  Each population's events relative to one anchor
+# population (the viable cells, usually), for the populations below it: is
+# there more or less of it for the number of anchor cells, whatever its
+# parents did.  "moderated" tests the log2 odds within the anchor with the
+# model above; "ql" tests the events with a negative-binomial model whose
+# offset is the log of the anchor's events, by the quasi-likelihood F test
+# of edgeR.  Counts can also be taken relative to the parent.
+#
+# Samples with a missing covariate value are left out, with a message.
 
 
 ds.defaults <- list( min.samples.per.group = 3L, min.measured.samples = 3L,
@@ -136,6 +142,50 @@ population.frequency.tables <- function( population.table, samples, use.stats.pa
     keep <- setdiff( keys, dropped )
     list( counts = counts[ , keep, drop = FALSE ], denominators = denom[ , keep, drop = FALSE ],
           dropped = dropped, partial = keep[ colSums( is.na( counts[ , keep, drop = FALSE ] ) ) > 0 ] )
+}
+
+
+#' Events of the populations below an anchor population
+#'
+#' @title Anchor Tables
+#'
+#' @inheritParams population.frequency.tables
+#' @param anchor Key of the anchor population, or "root" for all events.
+#'
+#' @return List with counts and denominators (samples x populations;
+#'   \code{NA} for a sample without anchor events) and dropped (keys of the
+#'   populations with events in too few samples).
+#'
+#' @keywords internal
+population.anchor.tables <- function( population.table, samples, anchor = "root" ) {
+    pt <- population.table[ population.table$sample %in% samples, , drop = FALSE ]
+    keys <- unique( pt$key )
+    parents <- pt$parent.key[ match( keys, pt$key ) ]
+    under <- keys[ parents == anchor ]
+    repeat {
+        more <- setdiff( keys[ parents %in% under ], under )
+        if ( length( more ) == 0L ) break
+        under <- c( under, more )
+    }
+    keys <- keys[ keys %in% under ]
+    n.anchor <- if ( anchor == "root" ) {
+        top <- pt[ pt$parent.key == "root", , drop = FALSE ]
+        top$n.parent[ match( samples, top$sample ) ]
+    } else {
+        own <- pt[ pt$key == anchor, , drop = FALSE ]
+        own$n.events[ match( samples, own$sample ) ]
+    }
+    n.anchor <- as.numeric( n.anchor )
+    n.anchor[ !is.na( n.anchor ) & n.anchor <= 0 ] <- NA_real_
+    counts <- matrix( 0, length( samples ), length( keys ), dimnames = list( samples, keys ) )
+    pt <- pt[ pt$key %in% keys, , drop = FALSE ]
+    counts[ cbind( match( pt$sample, samples ), match( pt$key, keys ) ) ] <- as.numeric( pt$n.events )
+    counts[ is.na( n.anchor ), ] <- NA_real_
+    dropped <- keys[ colSums( !is.na( counts ) & counts > 0 ) < ds.defaults$min.nonzero.samples ]
+    keep <- setdiff( keys, dropped )
+    list( counts = counts[ , keep, drop = FALSE ],
+          denominators = matrix( n.anchor, length( samples ), length( keep ), dimnames = list( samples, keep ) ),
+          dropped = dropped )
 }
 
 
@@ -470,13 +520,106 @@ moderated.test <- function( values, group, contrasts, mode, pairing = NULL, bloc
 }
 
 
+#' Quasi-likelihood test of event counts
+#'
+#' @title Quasi-likelihood Counts Test
+#'
+#' @description
+#' Negative-binomial generalised linear model of each population's events
+#' with the log of the denominator as offset, tested by the quasi-likelihood
+#' F test of \pkg{edgeR} (\code{glmQLFit}, \code{glmQLFTest}).
+#'
+#' @param counts,denominators Matrices samples x populations without missing
+#'   values.
+#' @param group,contrasts,mode,pairing,covariates See \code{moderated.test}.
+#'
+#' @return Results as \code{moderated.test}: the standard error is the
+#'   difference divided by the signed root of F.
+#'
+#' @keywords internal
+quasi.likelihood.test <- function( counts, denominators, group, contrasts, mode, pairing = NULL, covariates = NULL ) {
+    if ( !requireNamespace( "edgeR", quietly = TRUE ) )
+        stop( "The quasi-likelihood counts test needs the edgeR package: BiocManager::install( \"edgeR\" ).", call. = FALSE )
+    fit.one <- function( keep, contrasts ) {
+        X <- design.matrix( group[ keep ], contrasts[[ 1L ]][ 1L ], if ( !is.null( pairing ) ) pairing[ keep ],
+                            if ( !is.null( covariates ) ) covariates[ keep, , drop = FALSE ] )
+        columns <- attr( X, "group.columns" )
+        y <- edgeR::DGEList( t( counts[ keep, , drop = FALSE ] ), lib.size = rep( 1, sum( keep ) ) )
+        y$offset <- log( t( denominators[ keep, , drop = FALSE ] ) )
+        y <- edgeR::estimateDisp( y, X )
+        fit <- edgeR::glmQLFit( y, X )
+        do.call( rbind, lapply( contrasts, function( cn ) {
+            r <- edgeR::glmQLFTest( fit, coef = columns[[ cn[ 2L ] ]] )
+            t <- sign( r$table$logFC ) * sqrt( r$table$F )
+            data.frame( feature = colnames( counts ), comparison = sprintf( "%s vs %s", cn[ 2L ], cn[ 1L ] ),
+                        logFC = r$table$logFC, SE = ifelse( t == 0, Inf, r$table$logFC / t ), df.total = r$df.total,
+                        AveExpr = r$table$logCPM, t = t, stringsAsFactors = FALSE )
+        } ) )
+    }
+    if ( mode == "reference" ) return( fit.one( rep( TRUE, length( group ) ), contrasts ) )
+    do.call( rbind, lapply( contrasts, function( cn ) fit.one( group %in% cn, list( cn ) ) ) )
+}
+
+
+#' Samples and groups of the comparisons
+#'
+#' @title Comparison Design
+#'
+#' @inheritParams differential.statistics
+#'
+#' @return List with samples, group (of each sample), group.levels, contrasts
+#'   (list of c(baseline, other)), contrast.mode, pairing, block and
+#'   pairing.mode (\code{\link{resolve.pairing}}), covariates and notes.
+#'
+#' @keywords internal
+comparison.design <- function( gating, sample.table, group.column = "group", group.order = NULL,
+                               contrast.mode = "reference", reference = NULL, pairing.column = NULL,
+                               pairing.mode = "auto", covariates = character( 0 ) ) {
+    contrast.mode <- match.arg( contrast.mode, c( "reference", "pairwise" ) )
+    st <- if ( is.character( sample.table ) )
+        utils::read.csv( sample.table, stringsAsFactors = FALSE, check.names = FALSE ) else sample.table
+    for ( col in c( "sample", group.column, pairing.column, covariates ) )
+        if ( !( col %in% names( st ) ) ) stop( sprintf( "The sample table has no column '%s'.", col ) )
+    notes <- character( 0 )
+    gated <- unique( gating$population.table$sample )
+    st <- st[ st$sample %in% gated & !is.na( st[[ group.column ]] ) & nzchar( trimws( st[[ group.column ]] ) ), , drop = FALSE ]
+    if ( length( covariates ) ) {
+        incomplete <- !stats::complete.cases( st[ , covariates, drop = FALSE ] )
+        if ( any( incomplete ) ) {
+            notes <- c( notes, sprintf( "Samples left out for a missing covariate value: %s",
+                                        paste( st$sample[ incomplete ], collapse = ", " ) ) )
+            st <- st[ !incomplete, , drop = FALSE ]
+        }
+    }
+    sizes <- table( as.character( st[[ group.column ]] ) )
+    order <- c( group.order, sort( setdiff( names( sizes ), group.order ), method = "radix" ) )
+    groups <- order[ order %in% names( sizes )[ sizes >= ds.defaults$min.samples.per.group ] ]
+    if ( length( groups ) < 2L )
+        stop( sprintf( "At least two groups need %d or more gated samples each.", ds.defaults$min.samples.per.group ) )
+    if ( contrast.mode == "reference" ) {
+        if ( is.null( reference ) || !( reference %in% groups ) ) reference <- groups[ 1L ]
+        contrasts <- lapply( setdiff( groups, reference ), function( g ) c( reference, g ) )
+    } else {
+        contrasts <- utils::combn( groups, 2L, simplify = FALSE )
+    }
+    st <- st[ st[[ group.column ]] %in% groups, , drop = FALSE ]
+    group <- as.character( st[[ group.column ]] )
+    pr <- resolve.pairing( group, if ( is.null( pairing.column ) ) NULL else as.character( st[[ pairing.column ]] ),
+                           pairing.mode )
+    list( samples = st$sample, group = group, group.levels = groups, contrasts = contrasts, contrast.mode = contrast.mode,
+          pairing = pr$pairing, block = pr$block, pairing.mode = pr$mode,
+          covariates = if ( length( covariates ) ) st[ , covariates, drop = FALSE ] else NULL, notes = notes )
+}
+
+
 #' Compare gated populations between groups of samples
 #'
 #' @title Differential Statistics
 #'
 #' @description
-#' Tests the population frequencies (log2 odds within the parent) and the
-#' marker medians of every population between groups of samples, as
+#' Tests the population frequencies (log2 odds within the parent),
+#' optionally the counts relative to an anchor population, and the marker
+#' medians of every population between groups of samples, as
 #' Honeychrome Automated Gating does; the method is described in the file
 #' header of \code{differential_statistics.R}.
 #'
@@ -500,6 +643,14 @@ moderated.test <- function( values, group, contrasts, mode, pairing = NULL, bloc
 #' @param fdr.scope "global" or "per.comparison".
 #' @param use.stats.parent Use statistics parents as denominators.
 #' @param min.parent.events Smallest parent measured.
+#' @param run.counts Test the events relative to an anchor population.
+#' @param counts.anchor Key of the anchor population of the counts, "root"
+#'   for all events or "parent" for each population's parent; by default the
+#'   model's anchor (\code{\link{anchor.population}}).
+#' @param counts.method "moderated" or "ql" (see the file header; "ql" needs
+#'   \pkg{edgeR}).
+#' @param run.variance Also work out how much of the variation goes with each
+#'   variable (\code{\link{variance.table}}).
 #' @param run.markers Test marker medians.
 #' @param markers.population.first Stage-wise FDR with populations as
 #'   families.
@@ -511,8 +662,10 @@ moderated.test <- function( values, group, contrasts, mode, pairing = NULL, bloc
 #' @param figures Also write the figures of the results to
 #'   \code{output.dir} (\code{\link{write.differential.figures}}).
 #'
-#' @return List with frequencies (results), frequency.values (\% of the
-#'   denominator, samples x populations), markers, marker.values,
+#' @return List with frequencies (results), frequency.values (% of the
+#'   denominator, samples x populations), counts, count.values (events) and
+#'   counts.anchor when the counts are tested, markers, marker.values,
+#'   variance (a list with frequencies and markers) when asked for,
 #'   comparisons, samples, groups (sample -> group), group.levels,
 #'   pairing.mode and notes.
 #'
@@ -526,53 +679,23 @@ differential.statistics <- function(
     pval.threshold = ds.defaults$pval.threshold, fc.threshold = ds.defaults$fc.threshold,
     marker.threshold = ds.defaults$marker.threshold, use.treat = TRUE, fdr.scope = "global",
     use.stats.parent = TRUE, min.parent.events = ds.defaults$min.parent.events,
+    run.counts = FALSE, counts.anchor = NULL, counts.method = "moderated", run.variance = FALSE,
     run.markers = TRUE, markers.population.first = TRUE, exclude.gating.markers = TRUE,
     min.marker.events = ds.defaults$min.marker.events, output.dir = NULL, figures = TRUE ) {
 
-    contrast.mode <- match.arg( contrast.mode, c( "reference", "pairwise" ) )
     fdr.scope <- match.arg( fdr.scope, c( "global", "per.comparison" ) )
-    st <- if ( is.character( sample.table ) )
-        utils::read.csv( sample.table, stringsAsFactors = FALSE, check.names = FALSE ) else sample.table
-    for ( col in c( "sample", group.column, pairing.column, covariates ) )
-        if ( !( col %in% names( st ) ) ) stop( sprintf( "The sample table has no column '%s'.", col ) )
-    notes <- character( 0 )
+    counts.method <- match.arg( counts.method, c( "moderated", "ql" ) )
+    design <- comparison.design( gating, sample.table, group.column, group.order, contrast.mode, reference, pairing.column,
+                                 pairing.mode, covariates )
+    notes <- design$notes
+    samples <- design$samples
+    group <- design$group
+    contrasts <- design$contrasts
+    test <- function( values ) moderated.test( values, group, contrasts, design$contrast.mode, design$pairing, design$block,
+                                               design$covariates )
 
     # ==========================================================================
-    # 1. Samples, groups and contrasts
-    # ==========================================================================
-
-    gated <- unique( gating$population.table$sample )
-    st <- st[ st$sample %in% gated & !is.na( st[[ group.column ]] ) & nzchar( trimws( st[[ group.column ]] ) ), , drop = FALSE ]
-    if ( length( covariates ) ) {
-        incomplete <- !stats::complete.cases( st[ , covariates, drop = FALSE ] )
-        if ( any( incomplete ) ) {
-            notes <- c( notes, sprintf( "Samples left out for a missing covariate value: %s",
-                                        paste( st$sample[ incomplete ], collapse = ", " ) ) )
-            st <- st[ !incomplete, , drop = FALSE ]
-        }
-    }
-    sizes <- table( as.character( st[[ group.column ]] ) )
-    order <- c( group.order, sort( setdiff( names( sizes ), group.order ), method = "radix" ) )
-    groups <- order[ order %in% names( sizes )[ sizes >= ds.defaults$min.samples.per.group ] ]
-    if ( length( groups ) < 2L )
-        stop( sprintf( "At least two groups need %d or more gated samples each.", ds.defaults$min.samples.per.group ) )
-    if ( contrast.mode == "reference" ) {
-        if ( is.null( reference ) || !( reference %in% groups ) ) reference <- groups[ 1L ]
-        contrasts <- lapply( setdiff( groups, reference ), function( g ) c( reference, g ) )
-    } else {
-        contrasts <- utils::combn( groups, 2L, simplify = FALSE )
-    }
-    st <- st[ st[[ group.column ]] %in% groups, , drop = FALSE ]
-    samples <- st$sample
-    group <- as.character( st[[ group.column ]] )
-    pr <- resolve.pairing( group, if ( is.null( pairing.column ) ) NULL else as.character( st[[ pairing.column ]] ),
-                           pairing.mode )
-    cov <- if ( length( covariates ) ) st[ , covariates, drop = FALSE ] else NULL
-    test <- function( values ) moderated.test( values, group, contrasts, contrast.mode,
-                                               pr$pairing, pr$block, cov )
-
-    # ==========================================================================
-    # 2. Frequencies
+    # 1. Frequencies
     # ==========================================================================
 
     ft <- population.frequency.tables( gating$population.table, samples, use.stats.parent, min.parent.events )
@@ -585,10 +708,45 @@ differential.statistics <- function(
         notes <- c( notes, sprintf( "%d population(s) were tested on the samples where they could be measured: %s",
                                     length( ft$partial ), paste( ft$partial, collapse = ", " ) ) )
     labels <- unique( gating$population.table[ , c( "key", "label" ) ] )
-    freq <- test( population.log2.odds( ft$counts, ft$denominators ) )
+    log.odds <- population.log2.odds( ft$counts, ft$denominators )
+    freq <- test( log.odds )
     notes <- c( notes, attr( freq, "note" ) )
     freq$label <- labels$label[ match( freq$feature, labels$key ) ]
     freq <- apply.significance( freq, pval.threshold, fc.threshold, fdr.scope, use.treat )
+
+    # ==========================================================================
+    # 2. Counts
+    # ==========================================================================
+
+    counts <- NULL
+    ct <- NULL
+    if ( run.counts ) {
+        if ( is.null( counts.anchor ) ) counts.anchor <- anchor.population( gating$model$gate.definitions ) %||% "root"
+        ct <- if ( counts.anchor == "parent" ) ft else population.anchor.tables( gating$population.table, samples, counts.anchor )
+        if ( counts.anchor != "parent" )
+            notes <- c( notes, sprintf( "Counts are relative to %s; the %d population(s) below it were tested.",
+                                        if ( counts.anchor == "root" ) "all events" else labels$label[ match( counts.anchor, labels$key ) ],
+                                        ncol( ct$counts ) ) )
+        if ( counts.method == "ql" ) {
+            whole <- colSums( is.na( ct$counts ) ) == 0
+            if ( any( !whole ) )
+                notes <- c( notes, sprintf( "%d population(s) not measured in every sample were left out of the quasi-likelihood counts test.",
+                                            sum( !whole ) ) )
+            ct <- lapply( ct[ c( "counts", "denominators" ) ], function( m ) m[ , whole, drop = FALSE ] )
+        }
+        if ( ncol( ct$counts ) < 3L ) {
+            notes <- c( notes, "Fewer than three populations could be tested for counts; the counts test was not run." )
+        } else if ( counts.method == "ql" && !is.null( design$block ) ) {
+            notes <- c( notes, paste( "Counts were not tested: the quasi-likelihood counts test has no random effect for the individuals.",
+                                      "Choose the moderated counts test." ) )
+        } else {
+            counts <- if ( counts.method == "ql" )
+                quasi.likelihood.test( ct$counts, ct$denominators, group, contrasts, design$contrast.mode, design$pairing, design$covariates ) else
+                test( population.log2.odds( ct$counts, ct$denominators ) )
+            counts$label <- labels$label[ match( counts$feature, labels$key ) ]
+            counts <- apply.significance( counts, pval.threshold, fc.threshold, fdr.scope, use.treat )
+        }
+    }
 
     # ==========================================================================
     # 3. Marker medians
@@ -622,11 +780,26 @@ differential.statistics <- function(
         }
     }
 
+    variance <- NULL
+    if ( run.variance ) {
+        table.of <- function( values, meta ) tryCatch(
+            variance.table( values, group, design$pairing, design$block, pairing.column %||% "Individual", design$covariates, meta ),
+            error = function( e ) {
+                notes <<- c( notes, sprintf( "Variance table not made: %s", conditionMessage( e ) ) )
+                NULL
+            } )
+        variance <- list( frequencies = table.of( log.odds, stats::setNames( labels, c( "feature", "label" ) ) ),
+                          markers = if ( !is.null( markers ) ) table.of( mt$values, mt$meta ) )
+        notes <- c( notes, attr( variance$frequencies, "notes" ), setdiff( attr( variance$markers, "notes" ), attr( variance$frequencies, "notes" ) ) )
+    }
+
     out <- list( frequencies = freq, frequency.values = 100 * ft$counts / ft$denominators,
+                 counts = counts, count.values = if ( !is.null( counts ) ) ct$counts,
+                 counts.anchor = if ( !is.null( counts ) ) counts.anchor, variance = variance,
                  markers = markers, marker.values = mt$values,
                  comparisons = vapply( contrasts, function( cn ) sprintf( "%s vs %s", cn[ 2L ], cn[ 1L ] ), "" ),
-                 samples = samples, groups = stats::setNames( group, samples ), group.levels = groups,
-                 pairing.mode = pr$mode, notes = notes )
+                 samples = samples, groups = stats::setNames( group, samples ), group.levels = design$group.levels,
+                 pairing.mode = design$pairing.mode, notes = notes )
     for ( msg in notes ) message( msg )
     if ( !is.null( output.dir ) ) {
         dir.create( output.dir, recursive = TRUE, showWarnings = FALSE )
@@ -638,6 +811,15 @@ differential.statistics <- function(
             utils::write.csv( data.frame( sample = samples, mt$values, check.names = FALSE ),
                               file.path( output.dir, "marker_values.csv" ), row.names = FALSE )
         }
+        if ( !is.null( counts ) ) {
+            utils::write.csv( counts, file.path( output.dir, "count_tests.csv" ), row.names = FALSE )
+            utils::write.csv( data.frame( sample = samples, out$count.values, check.names = FALSE ),
+                              file.path( output.dir, "count_values.csv" ), row.names = FALSE )
+        }
+        if ( !is.null( variance$frequencies ) )
+            utils::write.csv( variance$frequencies, file.path( output.dir, "variance_frequencies.csv" ), row.names = FALSE )
+        if ( !is.null( variance$markers ) )
+            utils::write.csv( variance$markers, file.path( output.dir, "variance_markers.csv" ), row.names = FALSE )
         if ( figures )
             write.differential.figures( out, output.dir )
     }

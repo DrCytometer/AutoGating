@@ -11,7 +11,9 @@
 #   trained.boundaries  gate -> population -> boundary entry (see
 #                       gate_calculation.R); polygons and the knots of
 #                       sloped thresholds are n x 2 matrices and missing
-#                       thresholds NA
+#                       thresholds NA; an entry may have outlines, a list of
+#                       tissue and boundary, which replace the thresholds in
+#                       samples of that tissue (see dim_outline.R)
 #   channel.map         channel -> antigen
 #   transforms          channel -> transform parameters (see transform.R);
 #                       the transforms the boundaries are in
@@ -97,6 +99,8 @@ entry.from.json <- function( e ) {
         e[ key ] <- list( entry.curve( e, sub( "curve.", "", key, fixed = TRUE ) ) )
     if ( is.list( e[[ "shape.channels" ]] ) )
         e[[ "shape.channels" ]] <- as.character( unlist( e[[ "shape.channels" ]] ) )
+    if ( length( e[[ "outlines" ]] ) )
+        e[[ "outlines" ]] <- lapply( e[[ "outlines" ]], entry.from.json )
     e
 }
 
@@ -114,6 +118,8 @@ entry.to.json <- function( e ) {
         e[[ "range" ]] <- as.list( as.numeric( e[[ "range" ]] ) )
     if ( !is.null( e[[ "shape.channels" ]] ) )
         e[[ "shape.channels" ]] <- as.list( e[[ "shape.channels" ]] )
+    if ( length( e[[ "outlines" ]] ) )
+        e[[ "outlines" ]] <- lapply( unname( e[[ "outlines" ]] ), entry.to.json )
     rename.keys( e, r.to.json.key )
 }
 
@@ -204,6 +210,8 @@ rename.model.channels <- function( model, to ) {
         for ( key in c( "template", "template.original" ) )
             if ( length( g[[ key ]] ) )
                 g[[ key ]] <- rn.entries( g[[ key ]] )
+        if ( !is.null( g$gate.param$landmarks ) )
+            g$gate.param$landmarks <- rapply( g$gate.param$landmarks, rn, how = "replace" )
         g
     } )
     model$trained.boundaries <- lapply( model$trained.boundaries, rn.entries )

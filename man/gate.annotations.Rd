@@ -4,7 +4,7 @@
 \alias{gate.annotations}
 \title{Gate Annotations}
 \usage{
-gate.annotations(gate.def, boundary, chans, lim.x, lim.y = NULL)
+gate.annotations(gate.def, boundary, chans, lim.x, lim.y = NULL, tissue = NULL)
 }
 \arguments{
 \item{gate.def}{Effective gate definition.}
@@ -15,6 +15,9 @@ gate.annotations(gate.def, boundary, chans, lim.x, lim.y = NULL)
 
 \item{lim.x, lim.y}{Plot limits (\code{lim.y} \code{NULL} for a
 histogram).}
+
+\item{tissue}{Tissues of the events drawn (\code{\link{sample.tissue}}), or
+\code{NULL} when not known.}
 }
 \value{
 List with \code{lines} (\code{data.frame} axis, at),
@@ -29,7 +32,9 @@ threshold populations are labelled in the outer corner of their region
 populations above their outline (below it when the outline reaches the
 top of the plot).  A free gate's polygon is drawn once; a population
 with region "outside" is labelled in a plot corner the polygon leaves
-out.
+out.  Outlines that replace the thresholds in some tissues
+(\code{\link{add.tissue.outlines}}) are drawn with the name of the tissue
+where several are shown.
 }
 \details{
 Lines, outlines and labels of a gate figure

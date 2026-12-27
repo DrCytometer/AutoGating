@@ -27,6 +27,11 @@ Events are in sample order, then file order.}
 (relative to \code{ap$data.dir}), in manifest order.}
 \item{\code{fcs.sample.gate.calc}}{Character vector of sample names
 for which \code{gate.calculation == TRUE} in the manifest.}
+\item{\code{fcs.sample.donor}, \code{fcs.sample.batch}}{Character
+vectors named by sample, from the optional \code{donor} and
+\code{batch} columns of the manifest.  A sample without a donor is
+its own donor; \code{fcs.sample.batch} is \code{NULL} without a
+\code{batch} column.}
 \item{\code{fcs.event.n}}{Integer.  Number of events in
 \code{fcs.expr.data}.}
 \item{\code{fcs.event.sample}}{Factor.  Per-event sample membership

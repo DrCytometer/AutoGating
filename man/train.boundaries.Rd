@@ -9,7 +9,9 @@ train.boundaries(
   data,
   axis.limits = NULL,
   done = NULL,
-  transforms = NULL
+  transforms = NULL,
+  borrow.below = 0L,
+  tissue = NULL
 )
 }
 \arguments{
@@ -26,6 +28,19 @@ rectangles are drawn to them.  \code{NULL} gives the display scale, 0 to
 
 \item{transforms}{Named list of transform parameters (for threshold
 factors and the default display limits).}
+
+\item{borrow.below}{Tail thresholds of a calculated gate whose parent has
+fewer events than this are calculated on a larger population above it
+(\code{\link{borrow.thresholds}}); without one the gate is flagged
+"few events".  Above 0, a robust_tail threshold is also calculated on a
+population above when most of the parent's cells are positive.  0 (default)
+always uses the parent.}
+
+\item{tissue}{Tissues of the events, one value for all or one per event
+(\code{\link{sample.tissue}}).  A population of one tissue, such as
+microglia, holds no events of samples from other tissues, and is left out
+where all are; the thresholds of its gate are calculated on the samples of
+its tissue.  \code{NULL} or "" when not known.}
 }
 \value{
 Gating result; status source "trained" for every calculated gate.

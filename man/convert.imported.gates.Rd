@@ -9,7 +9,8 @@ convert.imported.gates(
   data,
   transforms = list(),
   panel = NULL,
-  gates = NULL
+  gates = NULL,
+  species = "human"
 )
 }
 \arguments{
@@ -25,6 +26,9 @@ convert.imported.gates(
 population.}
 
 \item{gates}{Names of the gates to convert; default every imported gate.}
+
+\item{species}{Species of the cell types, "human" or "mouse", for the
+expected marker expression (\code{\link{marker.expression}}).}
 }
 \value{
 List with gate.definitions (converted), proposals (one row per

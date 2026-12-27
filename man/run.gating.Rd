@@ -13,7 +13,9 @@ run.gating(
   drift.limit = ag.defaults$drift.limit,
   drift.action = "flag",
   axis.limits = NULL,
-  transforms = NULL
+  transforms = NULL,
+  borrow.below = 0L,
+  tissue = NULL
 )
 }
 \arguments{
@@ -39,6 +41,19 @@ rectangles are drawn to them.  \code{NULL} gives the display scale, 0 to
 
 \item{transforms}{Named list of transform parameters (for threshold
 factors and the default display limits).}
+
+\item{borrow.below}{Tail thresholds of a calculated gate whose parent has
+fewer events than this are calculated on a larger population above it
+(\code{\link{borrow.thresholds}}); without one the gate is flagged
+"few events".  Above 0, a robust_tail threshold is also calculated on a
+population above when most of the parent's cells are positive.  0 (default)
+always uses the parent.}
+
+\item{tissue}{Tissues of the events, one value for all or one per event
+(\code{\link{sample.tissue}}).  A population of one tissue, such as
+microglia, holds no events of samples from other tissues, and is left out
+where all are; the thresholds of its gate are calculated on the samples of
+its tissue.  \code{NULL} or "" when not known.}
 }
 \value{
 Gating result (see the file header of \code{gate_application.R}).
@@ -51,6 +66,10 @@ reference boundary; "recalculate" calculates a new one, falls back to the
 reference when that fails, and flags a shift larger than
 \code{drift.limit}.  Each gate is applied to its parent population only,
 in hierarchy order.
+
+In gates on two markers, the threshold of a marker that most cells of the
+parent carry is taken from the populations above where that lies in a thinner
+part of the parent (\code{\link{thresholds.from.above}}).
 }
 \details{
 Run a gate hierarchy on one event matrix

@@ -48,8 +48,11 @@ The **panel** (`fcs_panel_st1.csv`) lists each channel to read: its FCS name
 
 The **experiment file** (`fcs_experiment_st1.csv`) lists the FCS files, a
 sample name for each, and `gate.calculation`: `TRUE` for the samples whose
-events are pooled to train the gates. `create.experiment.file()` drafts it
-from a metadata table and a folder of FCS files.
+events are pooled to train the gates. An optional `donor` column names the
+donor of each sample: `define.gates()` then also trains the gates on halves of
+the donors and reports those that depend on which donors were used
+(`gate.stability()`). `create.experiment.file()` drafts the file from a
+metadata table and a folder of FCS files.
 
 The **parameters** (`get.autogating.param()`) name these files and the
 cytometer, whose defaults set the display transforms and figure ranges.
@@ -120,11 +123,36 @@ Thresholds come from the data of the parent population:
 - **tail**: puts the threshold just above the negative population, so that
   only a set small fraction (0.0001) of a symmetric negative would be called
   positive. Best for a rare or dim positive population.
+- **robust_tail**: the same, but the width of the negative population comes
+  from all of its lower side instead of its few lowest events, so outliers
+  hardly move it.
+- **positive_tail**: robust_tail turned round, for a marker that nearly all
+  cells carry: the lower edge of the positive population.
+- **blend**: between robust_tail and mixture, nearer to the mixture the better
+  the two populations separate. The starting choice for a new gate.
 - **kde_min**: the lowest point of the density between the two peaks.
 - **otsu**: the cut that best separates the events into two groups.
 - **replicate**: copies another gate's threshold on the same channel, or
   calculates it on a reference population (for example the same marker on
   all CD4 T cells, then used on each CD4 subset).
+
+`recommend.algorithm()` (the "Recommend algorithm" button in the app) makes this
+choice from what is known of the marker. A table shipped with the package gives,
+for each cell type and marker, the expected percentage of positive cells, the
+number of peaks and the brightness (1 to 10). A mostly negative population gets
+robust_tail; one with two clear peaks a mixture; one that is mostly positive
+the threshold of a population above it. A daughter that is much brighter than the
+positive cells of its parent, such as plasmablasts on CD38 among B cells, gets a
+3-component mixture cut above those cells. Populations are recognised by name;
+`cell.types` says what the others are:
+
+```{r}
+gates <- model$gate.definitions
+population.cell.types( gates )
+chosen <- recommend.algorithm( gates[[ 3 ]], gates, model$channel.map,
+                               cell.types = c( "CD4 memory/Tcm" = "CD4 Tconv CM" ) )
+chosen$reason
+```
 
 The ST1 gates are R lists in the earlier AutoGating format;
 `define.gates()` converts them (`convert.gate.definitions()`) and trains
@@ -142,13 +170,45 @@ the gate lists with `model.filename`. A FlowJo workspace is imported with
 `import.flowjo.workspace()`; its drawn gates can then be turned into
 calculated gates with `convert.imported.gates()`.
 
+A model can also be made without drawn gates, from the populations wanted. The
+plan lists them with every population they are gated from and the markers that
+define each; edit it, for example to separate CD8 T cell subsets by CD27 instead
+of CCR7, before building the model:
+
+```{r}
+markers <- fcs.setup$fcs.marker
+gateable.populations( markers, fcs.setup$fcs.panel )
+plan <- plan.populations( c( "CD4 Treg", "CD8 Tconv EM" ), markers, fcs.setup$fcs.panel )
+plan[ , c( "path", "gate_markers" ) ]
+from.names <- build.gating.model( plan, markers, fcs.setup$fcs.panel )
+from.names <- define.gates( fcs.setup, ap, from.names )
+```
+
+`plan.hierarchy()` starts from names in a hierarchy of your own, and
+`plan.flowjo.hierarchy()` from the names in a FlowJo workspace. Names that it
+does not understand stay in the plan with a note, to be filled in or removed.
+For mouse samples, give these functions `species = "mouse"`. `detect.species( fcs.setup$fcs.marker )$species`
+tells the species from the marker names. For human whole blood, give `build.gating.model()`
+`sample = "whole blood"`, so that the Cells gate keeps small granulocytes.
+
+Cell types that live in one tissue, such as microglia, are listed only when the tissue is
+given: `gateable.populations( ..., tissue = "Brain" )`. `detect.tissue( files )` finds the
+tissues in file names such as `Brain_mouse_001.fcs`. With several tissues in one experiment,
+a sample whose name mentions another tissue does not get the population: CD11b+ cells with
+little CD45 are microglia in brain samples only. A sample whose name mentions no tissue
+gets every population of the model.
+
 ## Editing in the app
 
-`autogating.app()` opens the model in a browser: the gate hierarchy with each
-population's share of its parent, the figure of each gate, and an editor for
-its parent, channels, populations, algorithm and settings. Clicking a figure
-sets a manual threshold. Transforms can be changed with a live preview.
-Every change is recalculated at once and can be undone.
+`autogating.app()` opens the model in a browser. Its Setup page makes gates in
+four ways: Auto gates the populations that the panel allows, Draw takes polygons,
+rectangles and quadrants drawn on the events, Convert imports a FlowJo workspace and
+Load opens an `.agmodel` file. A calculated gate is proposed for each drawn or
+imported one. The Hierarchy page shows each gate with its figure and an editor for
+its parent, channels, populations, algorithm and settings; clicking a figure sets a
+manual threshold. Changes to the gates can be undone. The app can also gate every
+sample and compare groups of samples; without arguments it starts from a folder of
+FCS files.
 
 ```{r}
 edited <- autogating.app( fcs.setup, ap, model )
@@ -195,3 +255,53 @@ head( stats$frequencies[ stats$frequencies$significant, ] )
 
 The output folder holds the test tables, the values per sample, volcano
 plots, maps of the significant differences and per-sample plots by group.
+
+`run.counts = TRUE` also compares cell counts relative to an anchor population, such
+as live cells. For a number instead of groups, `trend.statistics()` fits a straight
+line or a smooth curve:
+
+```{r}
+samples$age <- seq( 20, 75, length.out = nrow( samples ) )
+trend <- trend.statistics( gating, samples, "age", unit = "years" )
+```
+
+## Enrichment of immune states
+
+`immune.state.enrichment()` asks whether an immune state, such as CD8 T-cell
+exhaustion, differs between two groups of samples. A state is a list of cell types
+and markers, each expected to be higher or lower. The function ranks every
+population frequency and marker median by its difference between the groups and
+tests whether the members of a state lie together at one end of the ranking. This
+is gene set enrichment analysis with immune states in place of gene sets. The
+p-value comes from repeating the calculation with the sample labels shuffled, which
+needs at least 30 samples in the two groups and 10 in each.
+
+```{r}
+matched <- match.immune.states( gating, enrichment.library( "human" ) )
+enriched <- immune.state.enrichment( gating, samples, species = "human" )
+subset( enriched$states, adj.P.Val < 0.05 )
+write.enrichment.figures( enriched, "st1_output/enrichment" )
+```
+
+Look at `matched` first: it shows which population each row of the library was
+matched to, and which rows the panel cannot measure. The library shipped with the
+package is a draft; `enrichment.library( file = )` reads your own.
+
+`trend.enrichment()` does the same for a number, and `state.coherence()` asks whether
+the features of a state rise and fall together across the samples of a group. This
+needs many samples: with fewer than 40 per group only large differences are found.
+
+```{r}
+coherence <- state.coherence( gating, samples, enriched )
+write.coherence.figures( coherence, "st1_output/enrichment" )
+```
+
+## Report
+
+`write.result.report()` puts the results in one HTML file that opens in any browser
+and prints to PDF.
+
+```{r}
+write.result.report( "st1_output/report.html", gating, statistics = stats,
+                     enrichment = enriched, coherence = coherence )
+```

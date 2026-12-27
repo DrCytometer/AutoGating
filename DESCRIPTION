@@ -1,6 +1,6 @@
 Package: AutoGating
 Title: Automated Flow Cytometry Gating Pipeline
-Version: 0.4.1
+Version: 0.5.0
 Authors@R: c(
     person(
       "Oliver", "Burton",
@@ -48,18 +48,26 @@ Imports:
     ggplot2 (>= 3.4.0),
     graphics,
     grDevices,
+    grid,
     limma,
     ragg,
+    scales,
     stats,
     tools,
     utils,
     xml2
 Suggests:
-    bslib,
+    callr,
     DT,
+    edgeR,
+    glmnet,
     htmltools,
+    later,
+    ps,
+    ranger,
     shiny,
     shinyFiles,
+    shinyjs,
     testthat (>= 3.0.0),
     knitr,
     rmarkdown

@@ -29,7 +29,9 @@ events (multiplied by the axis's threshold factor).  A sloped axis keeps
 its knots in \code{fixed.curve.x/y}: it copies a source gate's sloped
 threshold when that gate has one on the same channel against the same
 other channel (otherwise its straight threshold), and calculates a sloped
-threshold on a reference population against the other channel there.
+threshold on a reference population against the other channel there.  A gate
+with a split boundary gets the events of the population above its parent
+(\code{\link{events.above.parent}}).
 }
 \details{
 Fix replicated thresholds of a gate

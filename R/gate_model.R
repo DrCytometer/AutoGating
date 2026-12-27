@@ -24,6 +24,12 @@
 # sloped_thresholds.R): its value then changes with the other plot channel,
 # and a sloped 1dsep gate reads its view channel too.
 #
+# One threshold of a 2dsep gate can be calculated on the events on one side
+# of the other only: gate.param within.x or within.y, "+" or "-".
+#
+# gate.param threshold.shift.x and .y, on the display scale, are added to the
+# calculated threshold (see backgating.R).
+#
 # Regions: "below" / "above" the threshold of a 1dsep gate; quadrants
 # "x-y-", "x+y-", "x-y+", "x+y+" of a 2dsep gate, joined with "|" for
 # several (three make an L); "inside" for polygon gates, or "outside" (the
@@ -36,14 +42,15 @@
 ag.gate.types <- c( "singlets", "1dsep", "2dsep", "free", "replicate" )
 ag.threshold.types <- c( "1dsep", "2dsep" )
 ag.polygon.types <- c( "singlets", "free" )
-ag.threshold.algorithms <- c( "mixture", "tail", "otsu", "bimodal", "kde_min" )
+ag.threshold.algorithms <- c( "blend", "mixture", "robust_tail", "tail", "positive_tail", "otsu",
+                              "bimodal", "kde_min" )
 ag.algorithms.by.type <- list(
     singlets  = c( "singlets", "singlets_mixture", "imported" ),
-    `1dsep`   = c( "mixture", "tail", "replicate", "otsu", "bimodal", "kde_min",
-                   "imported" ),
-    `2dsep`   = c( "mixture", "tail", "replicate", "otsu", "bimodal", "kde_min",
-                   "imported" ),
-    free      = c( "cells", "not_debris", "all", "imported" ),
+    `1dsep`   = c( "blend", "mixture", "robust_tail", "tail", "positive_tail", "replicate", "otsu", "bimodal",
+                   "kde_min", "imported" ),
+    `2dsep`   = c( "blend", "mixture", "robust_tail", "tail", "positive_tail", "replicate", "otsu", "bimodal",
+                   "kde_min", "imported" ),
+    free      = c( "cells", "landmarks", "lymphocytes", "not_debris", "all", "imported" ),
     replicate = "replicate"
 )
 ag.quadrant.regions <- c( "x-y-", "x+y-", "x-y+", "x+y+" )
@@ -87,8 +94,14 @@ ag.defaults <- list(
     kde.min.fallback.tail = 0.01,
     tail.peak.window      = 0.5,
     tail.peak.min         = 0.05,
+    blend.separation      = 1.25,
+    blend.width           = 0.25,
+    blend.min.weight      = 0.05,
     drift.limit           = 0.05,
     min.events            = 10L,
+    borrow.source.events  = 10000L,
+    peak.shift            = 0.1,
+    peak.negatives        = 0.05,
     kde.exact.max.events  = 20000L,
     quantile.trim         = 0.001,
     axis.hi               = 0.99,
@@ -302,8 +315,9 @@ default.populations.for.type <- function( gate.type ) {
 #' @title Default Axis Crop
 #'
 #' @description
-#' \code{tail} mirrors the events below the negative population's peak, so
-#' it starts uncropped; other algorithms drop the lowest 1\% of the range.
+#' \code{tail}, \code{robust_tail} and \code{blend} use the events below the
+#' negative population's peak, so they start uncropped; other algorithms drop
+#' the lowest 1\% of the range.
 #'
 #' @param algorithm Character algorithm name.
 #'
@@ -311,7 +325,7 @@ default.populations.for.type <- function( gate.type ) {
 #'
 #' @keywords internal
 default.axis.lo <- function( algorithm ) {
-    if ( identical( algorithm, "tail" ) ) 0 else 0.01
+    if ( algorithm %in% c( "tail", "robust_tail", "blend" ) ) 0 else 0.01
 }
 
 

@@ -13,11 +13,46 @@
 #   lower or upper two components.  Tail is the default: an axis takes a
 #   mixture only when that mixture agrees at least fj.review$mixture.margin
 #   better than tail (with the other axis as chosen).
+#     "blend" is a candidate beside them.
+#   Where the marker is expected on more than half of the parent, by the
+#     population names and the table of marker_expression.R, tail is
+#     no candidate where a population above can give the threshold, and
+#     otherwise replaced by the algorithm that recommend.algorithm() gives.
 #   1dsep gates with less than 5% of the parent below the channel's raw
 #     zero and more than 40% of it drawn positive, with an anchor population
 #     (viable cells) above the gate: "replicate", the threshold calculated
 #     on the anchor, with the 25% rule on the anchor's share above the drawn
 #     threshold (the gate's own events cannot place the threshold).
+#   Markers that more than fj.review$upstream.from of the parent is drawn
+#     positive for: too few negative cells are left there to find the threshold, so it is
+#     "replicate" with a mixture on a population above that has negative
+#     cells (at most fj.review$upstream.positive positive), at the anchor
+#     population at the highest: the nearest one, unless a higher one agrees
+#     at least fj.review$mixture.margin better.  Gates drawn at the same
+#     place share that population where both lie below it.
+#     tail or a mixture on the parent is kept only when it agrees at least
+#     fj.review$mixture.margin better, or fj.review$upstream.margin where at
+#     most half of the population above carries the marker.
+#   Outliers below the negatives: where they put tail more than
+#     fj.review$outlier.ratio times as far above the negatives' peak as
+#     robust_tail, on the parent or on the population that it is gated from,
+#     robust_tail is the default, and tail has to agree better by
+#     fj.review$mixture.margin.
+#   2dsep gates: a marker drawn positive on less than
+#     fj.review$low.positive of the parent takes "tail" or "blend": too few
+#     positives for a mixture.
+#   CCR7 or CD62L of CD4 T cells drawn against CD45RA or CD45RO: always a
+#     mixture on the memory cells, those on one side of the other threshold
+#     (fj.memory.markers), whatever the agreement.
+#   FOXP3 against CD127 (Tregs), CD56 against CD16 on NK cells, CD3 against
+#     CD27 on B cells and CD123 against CD45: always a split boundary on the
+#     first marker (ag.split.markers, fit.split.threshold), whatever the
+#     agreement; for CD123 without a threshold on CD45.
+#   Two or three levels: both cuts of a 3-component mixture are candidates
+#     where the expression table gives the marker three or more levels in the
+#     parent (fj.expected.levels: CD56 dim and bright), and one of them where
+#     gates on the parent or below it draw two distinct edges on the marker.
+#     A cut has to stay in place when the number of events changes.
 #   Without a fit (too few events), per axis: at least 40% of the parent
 #     below zero, "tail"; a parent whose 2-component fit is cleanly
 #     separated (Ashman's D at least fj.review$bimodal.ashman.d), "mixture";
@@ -26,23 +61,30 @@
 #   2dsep gates: when no drawn shape's edges on one axis leave out more than
 #     1% of the parent's events within the shape's band on the other axis,
 #     that axis separates nothing, and the gate becomes 1dsep on the other
-#     axis.  So does a single shape with one leaning edge that is the
-#     separating edge of both axes (a quadrant drawn under a diagonal
-#     stream): its '-' axis is dropped and the other separates, sloped.
-#   Sloped thresholds: a threshold gate is proposed with a sloped threshold
-#     on a channel when a drawn shape's separating edge leans across the
-#     plot: it moves at least fj.review$sloped.edge.min transformed units
-#     over the middle 80% of the shape's extent on the other channel, and
-#     steadily (|Spearman| at least fj.review$sloped.edge.monotone, which an
-#     ellipse's rounded edge is not).  The rare-population negatives are
+#     axis (when neither separates, a marker is kept over scatter).  For a
+#     single shape only the edge on the side of its region counts, unless
+#     both edges together leave out more than fj.review$separates.both.  A
+#     single shape with one leaning edge that is the separating edge of both
+#     axes (a quadrant drawn under a diagonal stream) becomes 1dsep too: its
+#     '-' axis is dropped and the other separates, sloped.
+#   Sloped thresholds: every threshold of a gate drawn on two markers.  An
+#     axis is straight where that agrees at least fj.review$straight.margin
+#     better, unless a drawn shape's separating edge leans across the plot: it
+#     moves at least fj.review$sloped.edge.min transformed units over the
+#     middle 80% of the shape's extent on the other channel, and steadily
+#     (|Spearman| at least fj.review$sloped.edge.monotone, which an ellipse's
+#     rounded edge is not).  The rare-population negatives are
 #     proposed when the shapes as drawn hold less than
 #     fj.review$rare.positive.fraction of the parent on the positive side of
-#     every sloped axis.
+#     every leaning axis, and where they agree better than the main
+#     negatives.
 #   Scatter shapes: "cells" when the shape lies on the debris (its upper
 #     edge on the forward-scatter axis below the density peak: the debris
 #     side is kept), or when its lower edge on that axis lies below the peak
 #     and leaves out more than fj.review$separates.min of the events in the
-#     shape's band (a debris cut).  A single shape that cuts elsewhere
+#     shape's band (a debris cut).  Cells high on the other axis (monocytes
+#     on side scatter: more than fj.review$mostly.positive of the band lies
+#     below the shape) are 1dsep there with "mixture".  A single shape that cuts elsewhere
 #     becomes a threshold gate on the edges that leave out events (more
 #     than fj.review$separates.min, the larger of an axis's two edges): on
 #     both scatter axes a 2dsep gate, on one a 1dsep gate (NK cells: below a
@@ -63,28 +105,56 @@
 
 
 fj.review <- list( centred.below.zero = 0.40, spans.zero.below = 0.05, replicate.positive = 0.40,
-                   separates.min = 0.01, fit.max.events = 10000L, evidence.min.events = 50L,
-                   score.min.positive = 0.02, bimodal.ashman.d = 2, mixture.margin = 0.05,
+                   mostly.positive = 0.50, upstream.from = 0.40, upstream.positive = 0.80,
+                   straight.margin = 0.10, level.gap = 2, level.mixed = 30, low.positive = 0.10, upstream.levels = 4L,
+                   separates.min = 0.01, separates.both = 0.05, fit.max.events = 10000L, evidence.min.events = 50L,
+                   score.min.positive = 0.02, bimodal.ashman.d = 2, mixture.margin = 0.05, upstream.margin = 0.10,
+                   outlier.ratio = 3,
                    distinct.edge = 0.1, repeat.edge = 0.05,
                    overlap.limit = 0.5, overlap.min.events = 20L, overlap.same.as.ancestor = 0.9,
-                   sloped.edge.min = 0.05, sloped.edge.monotone = 0.8, sloped.edge.rows = 25L,
+                   sloped.edge.min = 0.05, sloped.edge.monotone = 0.6, sloped.edge.rows = 25L,
                    rare.positive.fraction = 0.02 )
 
-# 3-component mixtures are candidates only on an axis whose drawn edge is
-# the lower or upper of two distinct edges that sibling gates draw on the
+# 3-component mixtures are candidates on the markers of
+# fj.three.level.markers and on an axis whose drawn edge is the lower or upper of two distinct edges that sibling gates draw on the
 # channel (their cut is unstable between training sets otherwise).
 fj.fit.candidates <- list(
     tail           = list( algorithm = "tail", params = list() ),
+    robust_tail    = list( algorithm = "robust_tail", params = list() ),
+    blend          = list( algorithm = "blend", params = list() ),
     mixture        = list( algorithm = "mixture",
                            params = list( mixture.components = 2L, mixture.cut = "outer" ) ),
     mixture3.lower = list( algorithm = "mixture",
                            params = list( mixture.components = 3L, mixture.cut = "lower" ) ),
     mixture3.upper = list( algorithm = "mixture",
-                           params = list( mixture.components = 3L, mixture.cut = "upper" ) ) )
+                           params = list( mixture.components = 3L, mixture.cut = "upper" ) ),
+    upstream1      = list( algorithm = "replicate", params = list() ),
+    upstream2      = list( algorithm = "replicate", params = list() ),
+    upstream3      = list( algorithm = "replicate", params = list() ),
+    upstream4      = list( algorithm = "replicate", params = list() ),
+    mixture.low    = list( algorithm = "mixture", params = list(
+                           mixture.components = 2L, mixture.cut = "outer", within = "-" ) ),
+    mixture.high   = list( algorithm = "mixture", params = list(
+                           mixture.components = 2L, mixture.cut = "outer", within = "+" ) ) )
 
-fj.fit.labels <- c( tail = "tail", mixture = "mixture",
+# Markers of CD4 T cells whose threshold is placed on the cells on one side
+# of a memory marker drawn on the other axis ("-" below its threshold, "+"
+# above): naive cells are nearly all CCR7+ and hide the negative ones.
+fj.memory.markers <- list( CCR7 = c( CD45RA = "-", CD45RO = "+" ), CD62L = c( CD45RA = "-", CD45RO = "+" ) )
+
+# Candidates: mixtures on populations above, nearest first, and mixtures on
+# the cells on one side of the other axis's threshold.
+fj.upstream.candidates <- paste0( "upstream", 1:4 )
+fj.within.candidates <- c( "mixture.low", "mixture.high" )
+fj.tail.candidates <- c( "robust_tail", "tail" )
+
+fj.fit.labels <- c( tail = "tail", robust_tail = "robust_tail", blend = "blend", mixture = "mixture",
                     mixture3.lower = "3-component mixture, lower cut",
-                    mixture3.upper = "3-component mixture, upper cut" )
+                    mixture3.upper = "3-component mixture, upper cut",
+                    upstream1 = "mixture on a population above", upstream2 = "mixture on a population above",
+                    upstream3 = "mixture on a population above", upstream4 = "mixture on a population above",
+                    mixture.low = "mixture on the cells low on the other axis",
+                    mixture.high = "mixture on the cells high on the other axis" )
 
 
 #' Trainable algorithms of a gate type
@@ -148,9 +218,12 @@ fj.shape.extent <- function( gate.def, pop, channel ) {
 #' For each axis, the largest share, over the gate's drawn shapes, of the
 #' parent's events within a shape's band on the other axis that the
 #' shape's edges on this axis leave out.  An axis whose share is at most
-#' \code{fj.review$separates.min} separates nothing; when both do, the one
-#' leaving out fewer events.  An axis is not judged when a shape's band
-#' holds fewer than 20 events.
+#' \code{fj.review$separates.min} separates nothing.  For a gate with one
+#' shape only the side its region uses counts, unless both sides together
+#' leave out more than \code{fj.review$separates.both}.  When neither axis
+#' separates, a scatter axis beside a marker is dropped (a viability gate on
+#' a sample with few dead cells), else the one leaving out fewer events.  An
+#' axis is not judged when a shape's band holds fewer than 20 events.
 #' @param gate.def 2dsep gate definition with drawn shapes.
 #' @param parent Parent events.
 #' @return "x", "y" or \code{NULL}.
@@ -160,12 +233,24 @@ fj.separating.axis.dropped <- function( gate.def, parent ) {
     if ( !identical( gate.def$gate.type, "2dsep" ) || length( pops ) == 0L ||
          !is.shape.boundary( gate.def$template ) )
         return( NULL )
+    if ( any( vapply( population.regions( gate.def ), function( r ) length( region.quadrants( r ) ) == 3L, logical( 1 ) ) ) &&
+         length( pops ) == 1L )
+        return( NULL )
     chans <- c( x = gate.def$gate.marker.x, y = gate.def$gate.marker.y )
     if ( !all( chans %in% colnames( parent ) ) ) return( NULL )
     cuts <- list( x = numeric( 0 ), y = numeric( 0 ) )
+    regions <- population.regions( gate.def )
     for ( pop in pops ) {
         ext <- lapply( chans, function( ch ) fj.shape.extent( gate.def, pop, ch ) )
         if ( any( vapply( ext, is.null, logical( 1 ) ) ) ) return( NULL )
+        if ( length( pops ) == 1L )
+            for ( a in names( ext ) ) {
+                band <- parent[ , chans[[ a ]] ]
+                if ( mean( band < ext[[ a ]][ 1L ] | band > ext[[ a ]][ 2L ] ) > fj.review$separates.both ) next
+                sign <- region.sign( regions[[ pop ]], a )
+                if ( identical( sign, "+" ) ) ext[[ a ]][ 2L ] <- Inf
+                if ( identical( sign, "-" ) ) ext[[ a ]][ 1L ] <- -Inf
+            }
         inside <- lapply( c( x = "x", y = "y" ), function( a ) {
             v <- parent[ , chans[[ a ]] ]
             v >= ext[[ a ]][ 1L ] & v <= ext[[ a ]][ 2L ]
@@ -177,8 +262,13 @@ fj.separating.axis.dropped <- function( gate.def, parent ) {
     }
     cuts <- unlist( lapply( cuts, function( v ) if ( length( v ) && !anyNA( v ) ) max( v ) ) )
     if ( length( cuts ) != 2L ) return( NULL )
-    axis <- names( cuts )[ which.min( cuts ) ]
-    if ( cuts[[ axis ]] <= fj.review$separates.min ) axis else NULL
+    none <- names( cuts )[ cuts <= fj.review$separates.min ]
+    if ( length( none ) == 0L ) return( NULL )
+    if ( length( none ) == 2L ) {
+        scatter <- grepl( "^[FS]SC", chans, ignore.case = TRUE )
+        if ( sum( scatter ) == 1L ) return( names( chans )[ scatter ] )
+    }
+    names( cuts )[ which.min( cuts ) ]
 }
 
 
@@ -404,7 +494,7 @@ fj.apply.candidate <- function( d, axis, label ) {
     suffix <- if ( identical( d$gate.type, "2dsep" ) ) paste0( ".", axis ) else ""
     if ( nzchar( suffix ) ) gp[[ paste0( "algorithm", suffix ) ]] <- cand$algorithm
     else d$algorithm <- cand$algorithm
-    for ( key in c( "mixture.components", "mixture.cut" ) ) gp[[ paste0( key, suffix ) ]] <- NULL
+    for ( key in c( "mixture.components", "mixture.cut", "within" ) ) gp[[ paste0( key, suffix ) ]] <- NULL
     for ( key in names( cand$params ) ) gp[[ paste0( key, suffix ) ]] <- cand$params[[ key ]]
     d$gate.param <- gp
     d
@@ -428,6 +518,31 @@ fj.agreement <- function( drawn, calculated ) {
 }
 
 
+#' Cut of a boundary entry on one axis
+#' @title Cut of an Entry
+#' @param axis "x" or "y".
+#' @param entry Boundary entry of a threshold gate.
+#' @return List with threshold and, for a sloped threshold, curve (its knots).
+#' @keywords internal
+fj.cut.of <- function( axis, entry )
+    list( threshold = as.numeric( entry[[ paste0( "threshold.", axis ) ]] %||% NA ),
+          curve = entry[[ paste0( "curve.", axis ) ]] )
+
+
+#' Fix the threshold of one axis
+#' @title Fixed Cut
+#' @param gp Gate parameters.
+#' @param axis "x" or "y".
+#' @param cut Result of \code{fj.cut.of}.
+#' @return Gate parameters.
+#' @keywords internal
+fj.fixed.cut <- function( gp, axis, cut ) {
+    gp[[ paste0( "fixed.threshold.", axis ) ]] <- cut$threshold
+    gp[[ paste0( "fixed.curve.", axis ) ]] <- cut$curve
+    gp
+}
+
+
 #' Agreement of each candidate combination with the shapes as drawn
 #' @title Fit Scores
 #' @param definition Gate definition.
@@ -436,11 +551,14 @@ fj.agreement <- function( drawn, calculated ) {
 #' @param ctx Calculation context.
 #' @param candidates Named list axis -> candidate labels (\code{NA}: the
 #'   axis keeps its algorithm).
+#' @param given Named list axis -> cuts already known (\code{fj.cut.of}),
+#'   named by candidate label.
 #' @return Named numeric vector, names the per-axis labels joined with "|".
 #' @keywords internal
-fj.fit.scores <- function( definition, parent, drawn, ctx, candidates ) {
+fj.fit.scores <- function( definition, parent, drawn, ctx, candidates, given = list() ) {
     axes <- names( candidates )
     labels <- sort( unique( stats::na.omit( unlist( candidates ) ) ), method = "radix" )
+    labels <- setdiff( labels, c( fj.upstream.candidates, fj.within.candidates ) )
     thresholds <- list()
     for ( label in if ( length( labels ) ) labels else NA_character_ ) {
         d <- definition
@@ -450,24 +568,51 @@ fj.fit.scores <- function( definition, parent, drawn, ctx, candidates ) {
         b <- tryCatch( calculate.gate( parent, d, ctx ), error = function( e ) list() )
         if ( length( b ) )
             thresholds[[ if ( is.na( label ) ) ".keep" else label ]] <-
-                vapply( axes, function( a ) as.numeric( b[[ 1L ]][[ paste0( "threshold.", a ) ]] %||% NA ), numeric( 1 ) )
+                lapply( stats::setNames( axes, axes ), fj.cut.of, entry = b[[ 1L ]] )
     }
     if ( length( thresholds ) == 0L ) return( numeric( 0 ) )
     any.t <- thresholds[[ 1L ]]
+    for ( label in unique( unlist( lapply( given, names ) ) ) )
+        thresholds[[ label ]] <- lapply( stats::setNames( axes, axes ), function( a )
+            if ( label %in% names( given[[ a ]] ) ) given[[ a ]][[ label ]] else list( threshold = NA_real_ ) )
+    one.side <- list()
+    threshold.within <- function( k, label, other ) {
+        id <- paste( k, label, paste( signif( c( other$threshold, other$curve ), 12 ), collapse = " " ) )
+        if ( is.null( one.side[[ id ]] ) ) {
+            v <- parent[ , axis.channel( definition, axes[ 3L - k ] ) ]
+            along <- parent[ , axis.channel( definition, axes[ k ] ) ]
+            above <- v >= threshold.function( other$curve, other$threshold )( along )
+            side <- if ( endsWith( label, "high" ) ) above else !above
+            t <- list( threshold = NA_real_ )
+            if ( sum( side ) >= fj.review$evidence.min.events ) {
+                d <- fj.apply.candidate( definition, axes[ k ], label )
+                d$algorithm <- "tail"
+                d$gate.param[[ paste0( "within.", axes[ k ] ) ]] <- NULL
+                d$gate.param <- fj.fixed.cut( d$gate.param, axes[ 3L - k ], other )
+                b <- tryCatch( calculate.gate( parent[ side, , drop = FALSE ], d, ctx ), error = function( e ) list() )
+                if ( length( b ) ) t <- fj.cut.of( axes[ k ], b[[ 1L ]] )
+            }
+            one.side[[ id ]] <<- t
+        }
+        one.side[[ id ]]
+    }
     combos <- expand.grid( rev( lapply( candidates, function( v ) v ) ), stringsAsFactors = FALSE )
     combos <- combos[ , rev( seq_along( axes ) ), drop = FALSE ]
     out <- numeric( 0 )
     for ( r in seq_len( nrow( combos ) ) ) {
         combo <- unlist( combos[ r, ] )
-        if ( any( !is.na( combo ) & !( combo %in% names( thresholds ) ) ) ) next
+        within <- combo %in% fj.within.candidates
+        if ( sum( within ) > 1L || any( !is.na( combo ) & !within & !( combo %in% names( thresholds ) ) ) ) next
         d <- definition
         d$algorithm <- "tail"
         gp <- d$gate.param %||% list()
         ok <- TRUE
-        for ( k in seq_along( axes ) ) {
-            t <- ( if ( is.na( combo[ k ] ) ) any.t else thresholds[[ combo[ k ] ]] )[[ axes[ k ] ]]
-            if ( is.na( t ) ) { ok <- FALSE; break }
-            gp[[ paste0( "fixed.threshold.", axes[ k ] ) ]] <- t
+        cuts <- list()
+        for ( k in order( within ) ) {
+            cuts[[ axes[ k ] ]] <- if ( within[ k ] ) threshold.within( k, combo[ k ], cuts[[ axes[ 3L - k ] ]] )
+                 else ( if ( is.na( combo[ k ] ) ) any.t else thresholds[[ combo[ k ] ]] )[[ axes[ k ] ]]
+            if ( is.na( cuts[[ axes[ k ] ]]$threshold ) ) { ok <- FALSE; break }
+            gp <- fj.fixed.cut( gp, axes[ k ], cuts[[ axes[ k ] ]] )
         }
         if ( !ok ) next
         d$gate.param <- gp
@@ -479,6 +624,32 @@ fj.fit.scores <- function( definition, parent, drawn, ctx, candidates ) {
             out[ paste( ifelse( is.na( combo ), "", combo ), collapse = "|" ) ] <- fj.agreement( drawn, masks )
     }
     out
+}
+
+
+#' Agreement of each candidate combination, sloped or straight
+#' @title Shape Scores
+#' @inheritParams fj.fit.scores
+#' @return As \code{fj.fit.scores}: for each combination the score of the
+#'   thresholds with the definition's slopes, or without them where that is at
+#'   least \code{fj.review$straight.margin} better.  An axis
+#'   whose drawn edge leans (\code{fj.sloped.edge.channels}) keeps its slope.
+#' @keywords internal
+fj.shape.scores <- function( definition, parent, drawn, ctx, candidates, given = list() ) {
+    sloped <- fj.fit.scores( definition, parent, drawn, ctx, candidates, given )
+    axes <- threshold.axes( definition )
+    keys <- vapply( stats::setNames( axes, axes ), function( a ) boundary.shape.key( definition, a ), character( 1 ) )
+    keys <- keys[ !( vapply( names( keys ), axis.channel, character( 1 ), gate.def = definition ) %in%
+                     fj.sloped.edge.channels( definition ) ) ]
+    if ( !( "sloped" %in% unlist( definition$gate.param[ keys ] ) ) ) return( sloped )
+    definition$gate.param[ keys ] <- "straight"
+    straight <- fj.fit.scores( definition, parent, drawn, ctx, candidates,
+                               Map( function( g, a ) if ( a %in% names( keys ) ) lapply( g, function( u ) list( threshold = u$straight ) ) else g,
+                                    given, names( given ) ) )
+    labels <- union( names( sloped ), names( straight ) )
+    better <- is.na( sloped[ labels ] ) | ( !is.na( straight[ labels ] ) &
+                                            straight[ labels ] >= sloped[ labels ] + fj.review$straight.margin )
+    stats::setNames( ifelse( better, straight[ labels ], sloped[ labels ] ), labels )
 }
 
 
@@ -512,8 +683,8 @@ fj.channel.edge <- function( gate.def, channel ) {
 #' Axes offered a 3-component mixture
 #' @title Three-component Cuts
 #' @description
-#' The drawn edges that the imported threshold gates drawn on the same
-#' population (the gate included) draw on each of the gate's channels fall
+#' The drawn edges that the imported threshold gates on the same population
+#' or on one below it (the gate included) draw on each of the gate's channels fall
 #' into clusters at least \code{fj.review$distinct.edge} apart.  With two or
 #' more, a gate whose edge lies in the lowest cluster is offered the lower
 #' cut of a 3-component mixture, in the highest the upper cut.
@@ -524,10 +695,11 @@ fj.channel.edge <- function( gate.def, channel ) {
 fj.three.component.cuts <- function( gate.def, gate.defs ) {
     out <- list()
     if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) ) return( out )
-    same.parent <- function( g ) identical( g$parent.gate, gate.def$parent.gate ) &&
-        identical( g$parent.popul %||% "root", gate.def$parent.popul %||% "root" ) &&
-        identical( g$algorithm, "imported" )
-    sibs <- Filter( same.parent, gate.defs )
+    line.of <- function( g ) names( parent.line( g, gate.defs, character( 0 ) ) )
+    on <- line.of( gate.def )[ 1L ]
+    on.or.below <- function( g ) identical( g$algorithm, "imported" ) &&
+        ( is.na( on ) || on %in% line.of( g ) )
+    sibs <- Filter( on.or.below, gate.defs )
     for ( axis in threshold.axes( gate.def ) ) {
         ch <- axis.channel( gate.def, axis )
         own <- fj.channel.edge( gate.def, ch )
@@ -586,7 +758,10 @@ fj.repeated.ancestor <- function( gate.def, gate.defs ) {
 #' shape's band on the other axis that its lower and upper edges leave out.
 #' The shape stays a cell gate (\code{NULL}) when its lower edge on the
 #' debris axis lies below the density peak there and leaves out more than
-#' \code{fj.review$separates.min} (a debris cut).  Otherwise each axis takes
+#' \code{fj.review$separates.min} (a debris cut), unless its lower edge on
+#' the other axis leaves out more, and more than
+#' \code{fj.review$mostly.positive}: the cells high there (monocytes on side
+#' scatter) take a threshold on that axis.  Otherwise each axis takes
 #' the side of its edge leaving out more, when that is more than
 #' \code{fj.review$separates.min}: both axes make a 2dsep gate, one a 1dsep
 #' gate drawn against the other.
@@ -611,11 +786,13 @@ fj.scatter.threshold <- function( gate.def, parent, d, peak ) {
         v <- parent[ band, chans[ k ] ]
         cut[ k, ] <- c( mean( v < ext[[ k ]][ 1L ] ), mean( v > ext[[ k ]][ 2L ] ) )
     }
-    if ( ext[[ d ]][ 1L ] < peak && cut[ d, 1L ] > fj.review$separates.min ) return( NULL )
+    debris <- ext[[ d ]][ 1L ] < peak && cut[ d, 1L ] > fj.review$separates.min
+    if ( debris && cut[ 3L - d, 1L ] <= max( fj.review$mostly.positive, cut[ d, 1L ] ) ) return( NULL )
     signs <- vapply( 1:2, function( k ) {
         if ( max( cut[ k, ] ) <= fj.review$separates.min ) NA_character_
         else if ( cut[ k, 1L ] >= cut[ k, 2L ] ) "+" else "-"
     }, character( 1 ) )
+    if ( debris ) signs[ d ] <- NA_character_
     if ( all( is.na( signs ) ) ) return( NULL )
     out <- gate.def
     if ( anyNA( signs ) ) {
@@ -643,6 +820,7 @@ fj.scatter.threshold <- function( gate.def, parent, d, peak ) {
     out$algorithm <- "imported"
     out$proposed.algorithm <- "mixture"
     out$proposal.rule <- "fraction"
+    out$above.debris <- debris
     out
 }
 
@@ -659,27 +837,80 @@ fj.combo.parts <- function( keys ) {
 }
 
 
+#' Three-component cuts that do not depend on the events drawn
+#'
+#' @title Stable Three Component Cuts
+#'
+#' @description
+#' The third component of a mixture can settle on a different part of a
+#' marker's distribution when the number of events changes.  A cut is kept
+#' only when the fitted sample and all events of the parent (half of the
+#' sample when it holds them all) place it within
+#' \code{fj.review$distinct.edge} of each other.
+#'
+#' @param cut Cuts to check: "lower", "upper" or both.
+#' @param sample,all Values of the sampled and of all parent events.
+#'
+#' @return The cuts that stay in place.
+#'
+#' @keywords internal
+fj.stable.three.component.cuts <- function( cut, sample, all ) {
+    if ( length( all ) <= length( sample ) ) all <- sample[ seq( 1L, length( sample ), by = 2L ) ]
+    lo <- default.axis.lo( "mixture" )
+    at <- function( v, k ) tryCatch( threshold.mixture( crop.to.region( v, lo, 1 ), 3L, k ), error = function( e ) NA_real_ )
+    Filter( function( k ) isTRUE( abs( at( sample, k ) - at( all, k ) ) < fj.review$distinct.edge ), cut )
+}
+
+
+#' Whether outliers below the negatives displace the tail threshold
+#' @title Outlying Negatives
+#' @param values List of numeric vectors, one per population.
+#' @return TRUE when, in any of them, \code{threshold.tail} lies more than
+#'   \code{fj.review$outlier.ratio} times as far above the negatives' peak as
+#'   \code{threshold.robust.tail}.
+#' @keywords internal
+fj.outlying.negatives <- function( values ) {
+    any( vapply( values, function( x ) {
+        if ( length( x ) < ag.defaults$min.events ) return( FALSE )
+        peak <- negative.peak( x )
+        threshold.tail( x ) - peak > fj.review$outlier.ratio * ( threshold.robust.tail( x ) - peak )
+    }, logical( 1 ) ) )
+}
+
+
 #' Candidate combination chosen from the fit scores
 #' @title Pick Fit
 #' @description
-#' The best-scoring combination, then, axis by axis, tail in place of a
-#' mixture unless the mixture agrees at least \code{fj.review$mixture.margin}
-#' better.
+#' The best-scoring combination, then, axis by axis, the default (the
+#' threshold from the population above where that is a candidate, else tail or
+#' robust_tail) unless the other candidate agrees better by at least
+#' \code{fj.review$upstream.margin} or \code{fj.review$mixture.margin}.
 #' @param fit Fit scores (\code{fj.fit.scores}).
+#' @param clear List, one entry per axis: labels of the populations above of
+#'   which at most half carry the marker; they take the larger margin.
 #' @return Per-axis labels of the chosen combination, or \code{NULL}.
 #' @keywords internal
-fj.pick.fit <- function( fit ) {
+fj.pick.fit <- function( fit, clear = list() ) {
     if ( length( fit ) == 0L ) return( NULL )
     keys <- fj.combo.parts( names( fit ) )
     find <- function( v ) which( vapply( keys, identical, logical( 1 ), v ) )
     best <- keys[[ which.max( fit ) ]]
     for ( k in seq_along( best ) ) {
-        if ( !nzchar( best[ k ] ) || best[ k ] == "tail" ) next
-        alt <- best
-        alt[ k ] <- "tail"
-        i <- find( alt )
-        if ( length( i ) && fit[[ i ]] > fit[[ find( best ) ]] - fj.review$mixture.margin )
-            best <- alt
+        labels <- unique( vapply( keys, `[`, character( 1 ), k ) )
+        above <- intersect( fj.upstream.candidates, labels )
+        default <- if ( length( above ) ) above else intersect( fj.tail.candidates, labels )[ 1L ]
+        simpler <- if ( best[ k ] %in% default ) default[ seq_len( match( best[ k ], default ) - 1L ) ] else default
+        simpler <- simpler[ !is.na( simpler ) ]
+        if ( !nzchar( best[ k ] ) || length( simpler ) == 0L ) next
+        for ( l in simpler ) {
+            i <- find( replace( best, k, l ) )
+            margin <- if ( l %in% unlist( clear[ k ] ) && !( best[ k ] %in% above ) ) fj.review$upstream.margin
+                      else fj.review$mixture.margin
+            if ( length( i ) && fit[[ i ]] > fit[[ find( best ) ]] - margin ) {
+                best[ k ] <- l
+                break
+            }
+        }
     }
     best
 }
@@ -690,9 +921,9 @@ fj.pick.fit <- function( fit ) {
 #' @param fit Fit scores (\code{fj.fit.scores}).
 #' @param chosen Chosen per-axis labels (\code{fj.pick.fit}).
 #' @return List, one entry per axis (\code{NULL} for an axis kept as it is):
-#'   tail and mixture (the agreement with tail and with the best-scoring
-#'   mixture on that axis, the other axis as chosen) and label (that
-#'   mixture's candidate).
+#'   tail and mixture (the agreement with the default tail and with the
+#'   best-scoring other candidate on that axis, the other axis as chosen),
+#'   tail.label (tail or robust_tail) and label (that other candidate).
 #' @keywords internal
 fj.axis.agreements <- function( fit, chosen ) {
     out <- list()
@@ -702,14 +933,196 @@ fj.axis.agreements <- function( fit, chosen ) {
         if ( !nzchar( chosen[ k ] ) ) next
         same <- vapply( keys, function( v ) all( v[ -k ] == chosen[ -k ] ), logical( 1 ) )
         lab <- vapply( keys, `[`, character( 1 ), k )
-        tail <- fit[ same & lab == "tail" ]
-        mix <- same & lab != "tail" & nzchar( lab )
+        default <- c( intersect( fj.tail.candidates, lab ), "tail" )[ 1L ]
+        tail <- fit[ same & lab == default ]
+        mix <- same & lab != default & nzchar( lab )
         best <- if ( any( mix ) ) which( mix )[ which.max( fit[ mix ] ) ] else NA_integer_
         out[[ k ]] <- list( tail = if ( length( tail ) ) unname( tail[ 1L ] ) else NA_real_,
+                            tail.label = default,
                             mixture = if ( is.na( best ) ) NA_real_ else unname( fit[ best ] ),
                             label = if ( is.na( best ) ) NA_character_ else lab[ best ] )
     }
     out
+}
+
+
+#' Scatter channels
+#' @title Is Scatter
+#' @param channel Channel name.
+#' @return Logical.
+#' @keywords internal
+fj.is.scatter <- function( channel ) grepl( "^[FS]SC", channel, ignore.case = TRUE )
+
+
+#' Population above a gate to find a threshold on
+#'
+#' @title Upstream Reference
+#'
+#' @description
+#' When more than \code{fj.review$mostly.positive} of a gate's parent lies on
+#' the positive side of the drawn edge, the parent has too few negative cells
+#' to place the threshold.  Populations above it have more, and the threshold
+#' is a mixture's there.
+#'
+#' @param gate.def Imported threshold gate.
+#' @param axis "x" or "y".
+#' @param gate.defs,data,result,anchor,ctx As in
+#'   \code{fj.conversion.evidence}.
+#' @param shared List of references chosen so far (channel, edge, population),
+#'   used first for a gate drawn at the same place below the same population.
+#'
+#' @return \code{NULL}, or a list, nearest population first, named as the
+#'   candidates of \code{fj.fit.candidates}, of lists with channel, edge,
+#'   population, share and share.above (positive fraction of the parent and
+#'   of that population), threshold, curve and straight (the threshold
+#'   without a slope).
+#'
+#' @keywords internal
+fj.upstream.reference <- function( gate.def, axis, gate.defs, data, result, anchor, ctx, shared = list() ) {
+    channel <- axis.channel( gate.def, axis )
+    edge <- fj.channel.edge( gate.def, channel )
+    if ( is.null( edge ) || !( channel %in% colnames( data ) ) || fj.is.scatter( channel ) ) return( NULL )
+    share <- mean( data[ result$parent.events[[ gate.def$gate.name ]], channel ] >= edge )
+    if ( share <= fj.review$upstream.from ) return( NULL )
+    by.name <- gates.by.name( gate.defs )
+    above <- character( 0 )
+    g <- by.name[[ gate.def$parent.gate %||% "" ]]
+    if ( identical( population.key( gate.def$parent.gate %||% "", gate.def$parent.popul %||% "root" ), anchor ) )
+        return( NULL )
+    while ( !is.null( g ) && has.value( g$parent.gate ) ) {
+        key <- population.key( g$parent.gate, g$parent.popul %||% "root" )
+        if ( key %in% above ) break
+        above <- c( above, key )
+        if ( identical( key, anchor ) ) break
+        g <- by.name[[ g$parent.gate ]]
+    }
+    events.of <- function( key ) {
+        k <- parse.population.key( key )
+        result$events[[ k[ 1L ] ]][[ k[ 2L ] ]]
+    }
+    shares <- vapply( above, function( key ) {
+        i <- events.of( key )
+        if ( length( i ) < fj.review$evidence.min.events ) 1 else mean( data[ i, channel ] >= edge )
+    }, numeric( 1 ) )
+    fits <- above[ shares <= fj.review$upstream.positive & shares < share ]
+    if ( length( fits ) == 0L ) return( NULL )
+    same <- Filter( function( s ) identical( s$channel, channel ) && s$population %in% fits &&
+                        abs( s$edge - edge ) <= fj.review$repeat.edge, shared )
+    if ( length( same ) ) fits <- unique( c( same[[ 1L ]]$population, fits ) )
+    out <- list()
+    for ( population in fits ) {
+        if ( length( out ) == fj.review$upstream.levels ) break
+        d <- gate.def
+        d$gate.param[[ paste0( "replicate.", axis ) ]] <- list( population = population, algorithm = "mixture" )
+        if ( identical( d$gate.type, "2dsep" ) ) {
+            d$algorithm <- d$gate.param$algorithm.x <- d$gate.param$algorithm.y <- "tail"
+            d$gate.param[[ paste0( "algorithm.", axis ) ]] <- "replicate"
+        } else d$algorithm <- "replicate"
+        found <- resolve.replicates( d, data, result, by.name, ctx )$gate.def$gate.param
+        t <- found[[ paste0( "fixed.threshold.", axis ) ]]
+        d$gate.param[[ boundary.shape.key( d, axis ) ]] <- "straight"
+        straight <- resolve.replicates( d, data, result, by.name, ctx )$gate.def$gate.param[[ paste0( "fixed.threshold.", axis ) ]]
+        if ( is.null( t ) || !is.finite( t ) ) next
+        out[[ fj.upstream.candidates[ length( out ) + 1L ] ]] <- list(
+            channel = channel, edge = edge, population = population, share = share,
+            share.above = shares[[ match( population, above ) ]], threshold = as.numeric( t ),
+            curve = found[[ paste0( "fixed.curve.", axis ) ]], straight = straight )
+    }
+    if ( length( out ) ) out
+}
+
+
+#' Cell type of a gate's parent
+#' @title Nearest Type
+#' @param gate.def Gate definition.
+#' @param gate.defs All gate definitions.
+#' @param types Named character vector, population key to cell type.
+#' @return List with parent (cell type of the parent population, \code{NA}
+#'   when not recognised) and near (that of the nearest recognised population
+#'   from the parent upwards, or \code{NA}).
+#' @keywords internal
+fj.nearest.type <- function( gate.def, gate.defs, types ) {
+    line <- unname( parent.line( gate.def, gate.defs, types ) )
+    list( parent = line[ 1L ], near = line[ !is.na( line ) ][ 1L ] )
+}
+
+
+#' Cell type that decides on a split boundary
+#' @title Split Type
+#' @param gate.def Gate definition.
+#' @param parent.type Result of \code{fj.nearest.type}.
+#' @param types Named character vector, population key to cell type.
+#' @return "NK" when the parent is not recognised and the gate divides it into
+#'   CD56bright and CD56dim NK cells, else the nearest recognised type.
+#' @keywords internal
+fj.split.type <- function( gate.def, parent.type, types ) {
+    daughters <- types[ population.key( gate.def$gate.name, names( gate.def$populations ) ) ]
+    if ( is.na( parent.type$parent ) && all( c( "CD56bright NK", "CD56dim NK" ) %in% daughters ) ) "NK"
+    else parent.type$near
+}
+
+
+#' Levels of a marker expected on a population
+#'
+#' @title Expected Levels
+#'
+#' @description
+#' Number of brightness levels that the expression table gives for a marker
+#' among the cell types a population divides into: levels at least
+#' \code{fj.review$level.gap} apart count separately, so CD56 has three on
+#' leukocytes (negative, CD56dim and CD56bright NK) and two on T cells.  Cell
+#' types that are themselves mixed for the marker (between
+#' \code{fj.review$level.mixed} and 100 minus that percent positive) are left
+#' out.  A population that carries the marker itself has lost most of its
+#' negative cells, but not all, so the population above it counts.  Without a
+#' recognised population it is all leukocytes.
+#'
+#' @param type Result of \code{fj.nearest.type}.
+#' @param antigen Marker.
+#' @param table Expression table.
+#' @param db Gating rows of the cell type database.
+#'
+#' @return Integer; 2 when the table does not say.
+#'
+#' @keywords internal
+fj.expected.levels <- function( type, antigen, table, db ) {
+    type <- type$near
+    if ( is.null( table ) || is.null( db ) ) return( 2L )
+    if ( is.na( type ) || !( type %in% rownames( db ) ) ) type <- "Leukocyte"
+    own <- expression.entry( table, type, antigen )
+    while ( !is.null( own ) && own$percent_positive > fj.review$mostly.positive * 100 && nzchar( db[ type, "gate_parent" ] ) ) {
+        repeat {
+            type <- db[ type, "gate_parent" ]
+            own <- expression.entry( table, type, antigen )
+            # Some steps of the hierarchy are no cell types of the table.
+            if ( type %in% table$cell_type || !nzchar( db[ type, "gate_parent" ] ) ) break
+        }
+    }
+    inside <- function( t ) type %in% database.line( t, db )
+    leaves <- setdiff( db$cell_type, db$gate_parent )
+    level <- unlist( lapply( Filter( inside, leaves ), function( t ) {
+        e <- expression.entry( table, t, antigen )
+        mixed <- fj.review$level.mixed
+        if ( !is.null( e ) && ( e$percent_positive <= mixed || e$percent_positive >= 100 - mixed ) ) e$level
+    } ) )
+    if ( length( level ) < 2L ) return( 2L )
+    max( 2L, 1L + sum( diff( sort( level ) ) >= fj.review$level.gap ) )
+}
+
+
+#' Sloped thresholds on gates with two markers
+#' @title Sloped Definition
+#' @param definition Gate definition.
+#' @param type Cell type of the parent, or of the nearest recognised population.
+#' @return The definition with the shape "sloped" on every threshold axis
+#'   drawn against another marker, where no shape is set
+#'   (\code{\link{give.slopes}}); a gate in \code{ag.split.markers} gets a
+#'   split boundary.
+#' @keywords internal
+fj.sloped.definition <- function( definition, type = NA_character_ ) {
+    rule <- find.split.rule( definition, type )
+    if ( !is.null( rule ) ) return( give.split.boundary( definition, rule ) )
+    give.slopes( definition )
 }
 
 
@@ -725,6 +1138,12 @@ fj.axis.agreements <- function( fit, chosen ) {
 #' @param anchor Anchor population key, or \code{NULL}.
 #' @param ctx Calculation context.
 #' @param seed Seed of the parent subsample.
+#' @param shared References already chosen for other gates
+#'   (\code{fj.upstream.reference}).
+#' @param types Cell types of the populations
+#'   (\code{\link{population.cell.types}}).
+#' @param table Expression table (\code{\link{marker.expression}}).
+#' @param db Gating rows of the cell type database.
 #'
 #' @return Empty list when the gate has no drawn shape or too few parent
 #'   events; else a list with definition (the gate, as 1dsep when an axis
@@ -735,13 +1154,14 @@ fj.axis.agreements <- function( fit, chosen ) {
 #'
 #' @keywords internal
 fj.conversion.evidence <- function( gate.def, gate.defs, data, result, zeros, anchor, ctx,
-                                    seed = 42L ) {
+                                    seed = 42L, shared = list(), types = character( 0 ), table = NULL, db = NULL ) {
     name <- gate.def$gate.name
     idx <- result$parent.events[[ name ]]
     if ( is.null( idx ) || !is.shape.boundary( gate.def$template ) ||
          length( idx ) < fj.review$evidence.min.events )
         return( list() )
     n <- length( idx )
+    all.events <- idx
     if ( n > fj.review$fit.max.events )
         idx <- sort( idx[ seeded.call( seed, function() sample.int( n, fj.review$fit.max.events ) ) ] )
     if ( !all( shape.channels( gate.def ) %in% colnames( data ) ) )
@@ -769,6 +1189,8 @@ fj.conversion.evidence <- function( gate.def, gate.defs, data, result, zeros, an
         }
         gate.def <- scatter
         ev$scatter.threshold <- TRUE
+        ev$above.debris <- isTRUE( gate.def$above.debris )
+        gate.def$above.debris <- NULL
         ev$definition <- gate.def
     }
     if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) )
@@ -776,6 +1198,10 @@ fj.conversion.evidence <- function( gate.def, gate.defs, data, result, zeros, an
     definition <- gate.def
     drop <- fj.separating.axis.dropped( gate.def, parent )
     if ( is.null( drop ) ) drop <- fj.diagonal.axis.dropped( gate.def )
+    parent.type <- fj.nearest.type( gate.def, gate.defs, types )
+    split.type <- fj.split.type( gate.def, parent.type, types )
+    rule <- find.split.rule( gate.def, split.type )
+    if ( isTRUE( rule$alone ) && identical( gate.def$gate.type, "2dsep" ) ) drop <- setdiff( c( "x", "y" ), rule$axis )
     if ( !is.null( drop ) ) {
         d <- tryCatch( fj.without.axis( gate.def, drop ), error = function( e ) NULL )
         if ( !is.null( d ) ) {
@@ -783,6 +1209,8 @@ fj.conversion.evidence <- function( gate.def, gate.defs, data, result, zeros, an
             ev$drop.axis <- drop
         }
     }
+    definition <- fj.sloped.definition( definition, split.type )
+    ev$split <- find.split.rule( definition, split.type )
     ev$definition <- definition
     ev$positive <- fj.positive.fractions( definition, lapply( drawn, mean ) )
     below <- list()
@@ -796,19 +1224,40 @@ fj.conversion.evidence <- function( gate.def, gate.defs, data, result, zeros, an
     }
     ev$below.zero <- below
     ev$bimodal <- bimodal
+    for ( axis in threshold.axes( definition ) ) {
+        up <- fj.upstream.reference( definition, axis, gate.defs, data, result, anchor, ctx, shared )
+        if ( !is.null( up ) ) ev$upstream[[ axis ]] <- up
+    }
+    given <- lapply( ev$upstream %||% list(), function( u ) lapply( u, `[`, c( "threshold", "curve", "straight" ) ) )
     three <- fj.three.component.cuts( gate.def, gate.defs )
+    two <- identical( definition$gate.type, "2dsep" )
+    above <- result$parent.events[[ gate.def$parent.gate %||% "" ]]
+    line <- if ( length( gate.defs ) ) parent.line( definition, gate.defs, types )
     candidates.of <- function( axis ) {
-        cut <- three[[ axis.channel( definition, axis ) ]]
-        c( "tail", "mixture", if ( !is.null( cut ) ) paste0( "mixture3.", cut ) )
+        ch <- axis.channel( definition, axis )
+        tail <- if ( fj.is.scatter( ch ) || !fj.outlying.negatives( list( data[ all.events, ch ], data[ above, ch ] ) ) )
+            "tail" else fj.tail.candidates
+        cut <- if ( fj.expected.levels( parent.type, ch, table, db ) > 2L ) c( "lower", "upper" ) else three[[ ch ]]
+        if ( !is.null( cut ) ) cut <- fj.stable.three.component.cuts( cut, parent[ , ch ], data[ all.events, ch ] )
+        edge <- fj.channel.edge( definition, ch )
+        rare <- two && !fj.is.scatter( ch ) && !is.null( edge ) && mean( parent[ , ch ] >= edge ) < fj.review$low.positive
+        if ( rare ) return( c( tail, "blend", if ( length( cut ) ) paste0( "mixture3.", cut ) ) )
+        side <- if ( two && identical( parent.type$near, "CD4" ) )
+            fj.memory.markers[[ ch ]][ definition[[ paste0( "gate.marker.", setdiff( c( "x", "y" ), axis ) ) ]] ]
+        if ( isTRUE( nzchar( side ) ) ) return( if ( side == "-" ) "mixture.low" else "mixture.high" )
+        entry <- Filter( Negate( is.null ), lapply( line[ !is.na( line ) ], expression.entry, table = table, antigen = ch ) )
+        mostly <- length( entry ) && entry[[ 1L ]]$percent_positive > ag.expression$majority
+        c( if ( !mostly || is.null( given[[ axis ]] ) ) tail, "blend", "mixture", if ( length( cut ) ) paste0( "mixture3.", cut ),
+           names( given[[ axis ]] ) )
     }
     dgp <- definition$gate.param %||% list()
     if ( identical( definition$gate.type, "2dsep" ) ) {
         cands <- lapply( c( x = "x", y = "y" ), function( a )
             if ( has.value( dgp[[ paste0( "algorithm.", a ) ]] ) ) NA_character_ else candidates.of( a ) )
         if ( !( "replicate" %in% c( dgp$algorithm.x, dgp$algorithm.y ) ) )
-            ev$fit <- fj.fit.scores( definition, parent, drawn, ctx, cands )
+            ev$fit <- fj.shape.scores( definition, parent, drawn, ctx, cands, given )
     } else {
-        ev$fit <- fj.fit.scores( definition, parent, drawn, ctx, list( x = candidates.of( "x" ) ) )
+        ev$fit <- fj.shape.scores( definition, parent, drawn, ctx, list( x = if ( isTRUE( ev$above.debris ) ) "mixture" else candidates.of( "x" ) ), given )
         ref <- fj.default.reference( gate.defs, definition, anchor )
         thr <- fj.drawn.threshold( definition )
         ch <- definition$gate.marker.x
@@ -861,7 +1310,8 @@ fj.evidence.axes <- function( ev ) {
                 "%.0f%% of the parent drawn positive and %.1f%% below zero: its own events cannot place the threshold",
                 100 * f, 100 * b0 ) ) ) )
     }
-    chosen <- fj.pick.fit( fit )
+    chosen <- fj.pick.fit( fit, lapply( axes, function( a ) names( Filter(
+        function( u ) u$share.above <= fj.review$mostly.positive, ev$upstream[[ a ]] ) ) ) )
     out <- list()
     if ( !is.null( chosen ) ) {
         agree <- fj.axis.agreements( fit, chosen )
@@ -872,12 +1322,15 @@ fj.evidence.axes <- function( ev ) {
             cand <- fj.fit.candidates[[ label ]]
             mix <- if ( is.na( a$label ) ) "mixture" else a$label
             out[[ axes[ k ] ]] <- list(
-                algorithm = cand$algorithm, params = cand$params,
+                algorithm = cand$algorithm, params = cand$params, source = label,
                 agreement.tail = a$tail, agreement.mixture = a$mixture,
-                reason = sprintf( "agreement with the shapes as drawn: tail %.2f, %s %.2f; %s",
-                                  a$tail, fj.fit.labels[[ mix ]], a$mixture,
-                                  if ( label == "tail" ) sprintf( "tail unless a mixture agrees %.2f better",
-                                                                  fj.review$mixture.margin )
+                reason = if ( label %in% fj.upstream.candidates ) with( ev$upstream[[ axes[ k ] ]][[ label ]], sprintf(
+                    "%.0f%% of the parent is on the positive side; mixture on '%s', where %.0f%% is",
+                    100 * share, population, 100 * share.above ) )
+                else sprintf( "agreement with the shapes as drawn: %s %.2f, %s %.2f; %s",
+                                  a$tail.label, a$tail, fj.fit.labels[[ mix ]], a$mixture,
+                                  if ( label == a$tail.label ) sprintf( "%s unless another agrees %.2f better",
+                                                                                                label, fj.review$mixture.margin )
                                   else sprintf( "best fit: %s", fj.fit.labels[[ label ]] ) ) )
         }
         return( out )
@@ -945,7 +1398,17 @@ fj.proposed.definition <- function( gate.def, ev ) {
                 gp[[ key ]] <- list( population = ev$reference,
                                      algorithm = fj.histogram.algorithm( ev$reference.positive ),
                                      default = TRUE )
+            if ( isTRUE( r$source %in% fj.upstream.candidates ) )
+                gp[[ key ]] <- list( population = ev$upstream[[ a ]][[ r$source ]]$population, algorithm = "mixture" )
         }
+    }
+    if ( !is.null( ev$split ) && identical( gp$slope.negatives, "split" ) ) {
+        out$algorithm <- if ( identical( base$gate.type, "2dsep" ) ) gp$algorithm.x else ev$split$algorithm
+        reasons[[ if ( length( reasons ) == 2L ) ev$split$axis else "x" ]] <- sprintf(
+            "%s on the cells negative for the other marker, robust tail on the positive ones, joined by a slope",
+            ev$split$algorithm )
+        if ( length( reasons ) == 2L && !is.null( ev$split$other ) )
+            reasons[[ setdiff( c( "x", "y" ), ev$split$axis ) ]] <- "splits the cells for the sloped threshold"
     }
     if ( !is.null( ev$cell.side ) && identical( base$gate.type, "free" ) && is.null( gp$cell.side ) )
         gp$cell.side <- ev$cell.side
@@ -958,11 +1421,13 @@ fj.proposed.definition <- function( gate.def, ev ) {
                 gp[[ key ]] <- "sloped"
         }
         out$gate.param <- gp
-        sloped <- sloped.axes( out )
+        sloped <- Filter( function( a ) axis.channel( base, a ) %in% leaning, sloped.axes( out ) )
         shares <- lapply( sloped, function( a ) ev$positive[[ a ]] )
         if ( length( sloped ) && !any( vapply( shares, is.null, logical( 1 ) ) ) &&
-             max( unlist( shares ) ) < fj.review$rare.positive.fraction && is.null( gp$slope.negatives ) )
+             max( unlist( shares ) ) < fj.review$rare.positive.fraction && is.null( gp$slope.negatives ) ) {
             gp$slope.negatives <- "rare"
+            for ( a in setdiff( sloped.axes( out ), sloped ) ) gp[[ boundary.shape.key( base, a ) ]] <- NULL
+        }
     }
     out$gate.param <- json.object( gp )
     list( definition = out, reasons = reasons )
@@ -1047,6 +1512,59 @@ fj.overlapping.populations <- function( gate.defs, result, n, limit = fj.review$
 }
 
 
+#' Slopes that follow the drawn gate
+#'
+#' @title Better Slope
+#'
+#' @description
+#' A sloped threshold is traced along the negatives' own edge, which need not
+#' lie where the drawn edge does.  The proposal is calculated with and
+#' without the slope of each axis; a straight threshold is kept where it
+#' agrees with the drawn shapes at least \code{fj.review$straight.margin}
+#' better, unless the drawn edge leans (\code{fj.sloped.edge.channels}).
+#' Slopes traced for rare populations stay only where they agree better than
+#' slopes traced along the main negatives.  A boundary with \code{slope.negatives = "split"}
+#' is kept.
+#'
+#' @param proposed Proposed definition.
+#' @param gate.def Gate as drawn.
+#' @param data,result,by.name,ctx As in \code{resolve.replicates}.
+#'
+#' @return The definition, with the slopes that agree best.
+#'
+#' @keywords internal
+fj.better.slope <- function( proposed, gate.def, data, result, by.name, ctx ) {
+    leaning <- fj.sloped.edge.channels( gate.def )
+    axes <- Filter( function( a ) !( axis.channel( proposed, a ) %in% leaning ), sloped.axes( proposed ) )
+    rare <- identical( proposed$gate.param$slope.negatives, "rare" )
+    if ( identical( proposed$gate.param$slope.negatives, "split" ) ) return( proposed )
+    if ( ( length( axes ) == 0L && !rare ) || !is.shape.boundary( gate.def$template ) ) return( proposed )
+    straighten <- function( which ) {
+        d <- proposed
+        for ( a in which ) d$gate.param[[ boundary.shape.key( proposed, a ) ]] <- NULL
+        if ( setequal( which, sloped.axes( proposed ) ) ) d$gate.param$slope.negatives <- NULL
+        d$gate.param <- json.object( d$gate.param )
+        d
+    }
+    parent <- data[ result$parent.events[[ gate.def$gate.name ]], , drop = FALSE ]
+    drawn <- population.masks( gate.def, gate.def$template, parent )
+    agreement <- function( d ) tryCatch( {
+        d <- resolve.replicates( d, data, result, by.name, ctx )$gate.def
+        fj.agreement( drawn, population.masks( d, calculate.gate( parent, d, ctx ), parent ) )
+    }, error = function( e ) NA_real_ )
+    if ( rare ) {
+        main <- proposed
+        main$gate.param$slope.negatives <- NULL
+        if ( isTRUE( agreement( main ) >= agreement( proposed ) ) ) proposed <- main
+    }
+    if ( length( axes ) == 0L ) return( proposed )
+    others <- lapply( unique( c( as.list( axes ), list( axes ) ) ), straighten )
+    scores <- vapply( others, agreement, numeric( 1 ) )
+    best <- which.max( scores )
+    if ( length( best ) && isTRUE( scores[ best ] >= agreement( proposed ) + fj.review$straight.margin ) ) others[[ best ]] else proposed
+}
+
+
 #' Convert imported gates into trainable gates
 #'
 #' @title Convert Imported Gates
@@ -1066,6 +1584,8 @@ fj.overlapping.populations <- function( gate.defs, result, n, limit = fj.review$
 #' @param panel Optional panel, for the viability lookup of the anchor
 #'   population.
 #' @param gates Names of the gates to convert; default every imported gate.
+#' @param species Species of the cell types, "human" or "mouse", for the
+#'   expected marker expression (\code{\link{marker.expression}}).
 #'
 #' @return List with gate.definitions (converted), proposals (one row per
 #'   converted gate: type before and after, algorithm per axis, reason,
@@ -1078,7 +1598,7 @@ fj.overlapping.populations <- function( gate.defs, result, n, limit = fj.review$
 #'
 #' @export
 convert.imported.gates <- function( gate.defs, data, transforms = list(), panel = NULL,
-                                    gates = NULL ) {
+                                    gates = NULL, species = "human" ) {
     imported <- vapply( gate.defs, function( g ) identical( g$algorithm, "imported" ), logical( 1 ) )
     names.all <- vapply( gate.defs, `[[`, character( 1 ), "gate.name" )
     todo <- names.all[ imported & ( if ( is.null( gates ) ) TRUE else names.all %in% gates ) ]
@@ -1087,14 +1607,26 @@ convert.imported.gates <- function( gate.defs, data, transforms = list(), panel 
                      function( p ) make.transform( p )$forward( 0 ), numeric( 1 ) )
     anchor <- anchor.population( gate.defs, panel )
     ctx <- gate.context( transforms = transforms )
+    table <- marker.expression( species = species )
+    types <- population.cell.types( gate.defs, table = table, species = species )
+    db <- gating.database( species )
     rows <- list()
+    shared <- list()
     out <- gate.defs
     for ( g in ordered.gate.defs( gate.defs ) ) {
         if ( !( g$gate.name %in% todo ) ) next
-        ev <- tryCatch( fj.conversion.evidence( g, gate.defs, data, result, zeros, anchor, ctx ),
+        ev <- tryCatch( fj.conversion.evidence( g, gate.defs, data, result, zeros, anchor, ctx, shared = shared,
+                                                types = types, table = table, db = db ),
                         error = function( e ) list() )
+        axes <- fj.evidence.axes( ev )
+        for ( a in names( axes ) )
+            if ( isTRUE( axes[[ a ]]$source %in% fj.upstream.candidates ) )
+                shared <- c( shared, list( ev$upstream[[ a ]][[ axes[[ a ]]$source ]] ) )
         prop <- fj.proposed.definition( g, ev )
-        d <- prop$definition
+        prop$definition <- fj.better.slope( prop$definition, g, data, result, gates.by.name( out ), ctx )
+        expected <- avoid.tail.on.positives( prop$definition, gate.defs, list(), types, table )
+        prop$reasons[ names( expected$reason ) ] <- expected$reason
+        d <- expected$gate.def
         i <- match( g$gate.name, names.all )
         for ( key in c( "gate.type", "gate.marker.x", "gate.marker.y", "sep.axis", "populations",
                         "gate.param", "algorithm", if ( isTRUE( ev$scatter.threshold ) ) "template" ) )

@@ -13,7 +13,9 @@ compute.threshold(x, algorithm, params = list())
 \code{"tail"}.}
 
 \item{params}{Named list: \code{tail.fraction},
-\code{mixture.components}, \code{mixture.cut}.}
+\code{mixture.components}, \code{mixture.cut} ("separate" cuts between two
+components only where they are clearly apart, see
+\code{\link{threshold.separate}}).}
 }
 \value{
 Numeric threshold.

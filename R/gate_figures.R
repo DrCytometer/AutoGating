@@ -239,20 +239,24 @@ figure.channels <- function( gate.def, boundary ) {
 #' populations above their outline (below it when the outline reaches the
 #' top of the plot).  A free gate's polygon is drawn once; a population
 #' with region "outside" is labelled in a plot corner the polygon leaves
-#' out.
+#' out.  Outlines that replace the thresholds in some tissues
+#' (\code{\link{add.tissue.outlines}}) are drawn with the name of the tissue
+#' where several are shown.
 #'
 #' @param gate.def Effective gate definition.
 #' @param boundary Boundary entries as applied (with \code{fraction}).
 #' @param chans Channels drawn (\code{\link{figure.channels}}).
 #' @param lim.x,lim.y Plot limits (\code{lim.y} \code{NULL} for a
 #'   histogram).
+#' @param tissue Tissues of the events drawn (\code{\link{sample.tissue}}), or
+#'   \code{NULL} when not known.
 #'
 #' @return List with \code{lines} (\code{data.frame} axis, at),
 #'   \code{paths} (\code{data.frame} x, y, group) and \code{labels}
 #'   (\code{data.frame} x, y, text, hjust, vjust).
 #'
 #' @keywords internal
-gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL ) {
+gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL, tissue = NULL ) {
     histogram <- length( chans ) < 2L
     inset.x <- 0.02 * diff( lim.x )
     inset.y <- if ( histogram ) 0 else 0.02 * diff( lim.y )
@@ -357,6 +361,21 @@ gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL ) {
     ty <- first$threshold.y
     kx <- entry.curve( first, "x" )
     ky <- entry.curve( first, "y" )
+    # Populations of a gate share their outlines, so each is drawn once.
+    outlined <- Filter( function( p ) length( boundary[[ p ]]$outlines ) > 0L, names( boundary ) )
+    outlines <- if ( length( outlined ) ) boundary[[ outlined[ 1L ] ]]$outlines
+    if ( length( tissue ) ) outlines <- Filter( function( o ) o$tissue %in% c( tissue, ag.every.tissue ), outlines )
+    for ( o in outlines ) {
+        poly <- rbind( o$boundary, o$boundary[ 1L, ] )
+        add.path( poly[ , 1 ], poly[ , 2 ], paste( "outline", o$tissue ) )
+        if ( length( outlines ) > 1L && nzchar( o$tissue ) )
+            labels[ nrow( labels ) + 1L, ] <- list( clamp( max( poly[ , 1 ] ), lim.x ), clamp( max( poly[ , 2 ] ), lim.y ), o$tissue, 0, 0 )
+    }
+    everywhere <- length( outlines ) == 1L && outlines[[ 1L ]]$tissue == ag.every.tissue
+    if ( ( everywhere || length( tissue ) && length( outlines ) == length( tissue ) ) && length( outlined ) == length( boundary ) ) {
+        for ( p in outlined ) outline.label( p, outlines[[ 1L ]]$boundary )
+        return( list( lines = lines, paths = paths, labels = labels ) )
+    }
     if ( !is.null( kx ) ) {
         cp <- curve.points( kx, lim.y[ 1 ], lim.y[ 2 ] )
         add.path( cp$t, cp$c, "threshold.x" )
@@ -463,7 +482,7 @@ gate.figure <- function( gate.def, result, data, axes, ap, title = NULL, seed = 
         histogram  = histogram,
         x = x, y = y, z = z,
         ax = ax, ay = ay,
-        annotations = gate.annotations( gate.def, boundary, chans, ax$limits, ay$limits ),
+        annotations = gate.annotations( gate.def, boundary, chans, ax$limits, ay$limits, result$tissue ),
         title      = wrap( if ( is.null( title ) ) name else paste0( title, ": ", name ), 1.2 * text.size ),
         subtitle   = wrap( sub, 0.75 * text.size ),
         point.size = point.size,

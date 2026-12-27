@@ -38,7 +38,18 @@ files \code{ap$population.gates.filename} and
 is marked).  Gates with a stored boundary are applied as they are.
 }
 The model's transforms are set to the data's, and its training summary
-records the samples and events used.  With \code{ap$figure.training},
+records the samples and events used.  With \code{ap$stability.splits}
+above 0 and at least two donors, the gates are also trained on halves of
+the donors (\code{\link{gate.stability}}); gates that depend on the donors
+keep their boundary, are named in a message and are flagged
+\code{"unstable"} in the training summary, which stores the table as
+\code{stability}.  Tail thresholds of populations with fewer than
+\code{ap$borrow.below} events are calculated on the nearest larger
+population above (\code{\link{borrow.thresholds}}).  A model with
+\code{metadata$backgating = TRUE}, as \code{\link{build.gating.model}} makes
+them, is checked with the populations it finds, and gates that cut into
+them are moved (\code{\link{backgate}}).  Gates that depend on a
+flagged gate are flagged \code{"upstream"}.  With \code{ap$figure.training},
 each gate is drawn on the pooled training events in
 \code{ap$figure.dir/training} (\code{\link{write.gate.figures}}).  Save
 the model for Honeychrome with \code{\link{write.agmodel}}, or edit it in

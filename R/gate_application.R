@@ -9,6 +9,7 @@
 #                  n.events and fraction of the parent
 #   events         gate -> population -> integer row indices of the data
 #   parent.events  gate -> integer row indices the gate was applied to
+#   tissue         tissues of the events, where known
 #   status         gate -> list(source, drift, flag, message); source is
 #                  "trained", "fixed", "recalculated" or "reference"; flag
 #                  is NA, "drift", "failed", "skipped" or "not trained"
@@ -95,12 +96,17 @@ edge.clamped <- function( values, limits ) {
 #' @param boundary Named list of boundary entries.
 #' @param data Event matrix (columns named by channel).
 #' @param axis.limits Named list of display limits, or \code{NULL}.
+#' @param tissue Tissues of the events, one value for all or one per event
+#'   (\code{\link{sample.tissue}}).  Where a population has an outline for a
+#'   tissue (\code{\link{add.tissue.outlines}}), it replaces the thresholds for
+#'   the events of that tissue; so does the one outline for all tissues that a
+#'   bright population can have (\code{\link{add.bright.outline}}).
 #'
 #' @return Named list population -> logical vector over the rows of
 #'   \code{data}; empty when a channel is missing or the boundary is empty.
 #'
 #' @export
-population.masks <- function( gate.def, boundary, data, axis.limits = NULL ) {
+population.masks <- function( gate.def, boundary, data, axis.limits = NULL, tissue = NULL ) {
     if ( length( boundary ) == 0L ) return( list() )
     chans <- gate.channels( gate.def )
     if ( !all( chans %in% colnames( data ) ) ) return( list() )
@@ -137,7 +143,7 @@ population.masks <- function( gate.def, boundary, data, axis.limits = NULL ) {
             r <- if ( p %in% names( regions ) ) regions[[ p ]] else "x+y+"
             masks[[ p ]] <- quadrant.mask( r, above.x, above.y )
         }
-        return( masks )
+        return( outline.masks( masks, boundary, x, data[ , chans[ 2 ] ], tissue ) )
     }
 
     x <- edge.clamped( data[ , chans[ 1 ] ], axis.limits[[ chans[ 1 ] ]] )
@@ -254,7 +260,9 @@ curve.on.channel <- function( gate.def, entries, channel, cond ) {
 #' its knots in \code{fixed.curve.x/y}: it copies a source gate's sloped
 #' threshold when that gate has one on the same channel against the same
 #' other channel (otherwise its straight threshold), and calculates a sloped
-#' threshold on a reference population against the other channel there.
+#' threshold on a reference population against the other channel there.  A gate
+#' with a split boundary gets the events of the population above its parent
+#' (\code{\link{events.above.parent}}).
 #'
 #' @param gate.def Effective gate definition.
 #' @param data Event matrix the hierarchy is run on.
@@ -267,6 +275,7 @@ curve.on.channel <- function( gate.def, entries, channel, cond ) {
 #'
 #' @keywords internal
 resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
+    gate.def <- events.above.parent( gate.def, data, result, by.name )
     sources <- replicate.sources( gate.def )
     if ( length( sources ) == 0L )
         return( list( gate.def = gate.def, reason = "" ) )
@@ -301,7 +310,7 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
             idx <- result$events[[ key[ 1 ] ]][[ key[ 2 ] ]]
             if ( is.null( idx ) || !( channel %in% colnames( data ) ) )
                 return( fail( sprintf( "reference population %s is not available", src$population ) ) )
-            q <- as.numeric( gp[[ "quantile.trim" ]] %||% ag.defaults$quantile.trim )
+            q <- trim.quantile( gp )
             suffix <- if ( identical( gate.def$gate.type, "2dsep" ) ) paste0( ".", axis ) else ""
             algo <- if ( has.value( src$algorithm ) && src$algorithm %in% ag.threshold.algorithms )
                 src$algorithm else "tail"
@@ -337,6 +346,157 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
     }
     out$gate.param <- gp
     list( gate.def = out, reason = "" )
+}
+
+
+#' Events of the population above a gate's parent
+#'
+#' @title Events Above the Parent
+#'
+#' @description
+#' A split boundary (\code{\link{fit.split.threshold}}) runs down to the
+#' edge of the negative cells one level up, where they are more numerous.
+#'
+#' @inheritParams resolve.replicates
+#'
+#' @return The gate definition; with \code{slope.negatives = "split"} and a
+#'   population above the parent, its events on each sloped channel and the
+#'   other one are in \code{gate.param$slope.above.x} / \code{.y}.
+#'
+#' @keywords internal
+events.above.parent <- function( gate.def, data, result, by.name ) {
+    if ( !isTRUE( gate.def$gate.param$slope.negatives %in% c( "split", "auto" ) ) ) return( gate.def )
+    parent <- by.name[[ gate.def$parent.gate %||% "" ]]
+    if ( is.null( parent ) ) return( gate.def )
+    rows <- if ( has.value( parent$parent.gate ) ) result$events[[ parent$parent.gate ]][[ parent$parent.popul %||% "" ]]
+            else seq_len( nrow( data ) )
+    for ( axis in sloped.axes( gate.def ) ) {
+        channels <- c( axis.channel( gate.def, axis ), condition.channel( gate.def, axis ) )
+        if ( length( rows ) && all( channels %in% colnames( data ) ) )
+            gate.def$gate.param[[ paste0( "slope.above.", axis ) ]] <-
+                trim.events( data[ rows, channels, drop = FALSE ], trim.quantile( gate.def$gate.param ) )
+    }
+    gate.def
+}
+
+
+#' Borrow thresholds from a larger population
+#'
+#' @title Borrow Thresholds
+#'
+#' @description
+#' Calculates a tail threshold (\code{tail}, \code{robust_tail}) on a
+#' population above the gate's parent, with the same settings, when the parent
+#' cannot show where the negative cells are:
+#' \itemize{
+#'   \item The parent has fewer than \code{borrow.below} events.  The threshold
+#'     then varies from one set of donors to the next, and the nearest
+#'     population above with at least \code{ag.defaults$borrow.source.events}
+#'     events is used.
+#'   \item \code{robust_tail} only: the positive cells are the larger part (CD69
+#'     on memory T cells in tissue), so that their peak is taken for the
+#'     negative one.  This is so when the peak lies more than
+#'     \code{ag.defaults$peak.shift} above that of a population above, although
+#'     at least \code{ag.defaults$peak.negatives} of the parent's cells lie
+#'     below that lower peak; a population that is brighter as a whole, by its
+#'     autofluorescence, has no such cells.  The nearest such population of
+#'     \code{borrow.source.events} events is used.
+#' }
+#' Blend, mixture, valley and Otsu thresholds, and thresholds that are fixed,
+#' copied or already calculated on a reference population, are left as they
+#' are.
+#'
+#' @param gate.def Effective gate definition.
+#' @param by.name Named list of gate definitions.
+#' @param n.parent Number of events of the parent.
+#' @param n.events Function of a gate name and a population name giving the
+#'   number of events of that population.
+#' @param borrow.below Smallest parent whose own events are used; 0 never
+#'   borrows.
+#' @param values Function of a channel and, for a population above, its gate and
+#'   population name (none for the parent) giving its values, or \code{NULL}
+#'   not to compare the peaks.
+#'
+#' @return List with \code{gate.def}; \code{axes}, the axes concerned
+#'   (\code{character(0)} when there is nothing to borrow);
+#'   \code{population}, the key of the source, \code{NULL} when no population
+#'   above is large enough (the definition is then unchanged); and
+#'   \code{reason}, \code{"few"} or \code{"peak"}.
+#'
+#' @keywords internal
+borrow.thresholds <- function( gate.def, by.name, n.parent, n.events, borrow.below, values = NULL ) {
+    out <- list( gate.def = gate.def, axes = character( 0 ), population = NULL, reason = "few" )
+    if ( borrow.below <= 0 || !has.value( gate.def$parent.gate ) ||
+         !( gate.type.of( gate.def ) %in% ag.threshold.types ) )
+        return( out )
+    gp <- gate.def$gate.param %||% list()
+    rests.on.parent <- function( axis, algorithms ) axis.algorithm( gate.def, axis ) %in% algorithms &&
+        !has.value( gp[[ paste0( "fixed.threshold.", axis ) ]] ) &&
+        !is.matrix( gp[[ paste0( "fixed.curve.", axis ) ]] )
+    few <- n.parent < borrow.below
+    out$axes <- Filter( function( a ) rests.on.parent( a, c( if ( few ) "tail", "robust_tail" ) ), threshold.axes( gate.def ) )
+    if ( length( out$axes ) == 0L ) return( out )
+
+    # The parent itself is the population of parent.gate; start above it.
+    large <- list()
+    g <- by.name[[ gate.def$parent.gate ]]
+    while ( !is.null( g ) && has.value( g$parent.gate ) ) {
+        if ( n.events( g$parent.gate, g$parent.popul %||% "" ) >= ag.defaults$borrow.source.events )
+            large[[ length( large ) + 1L ]] <- c( g$parent.gate, g$parent.popul %||% "" )
+        g <- by.name[[ g$parent.gate ]]
+    }
+    if ( few ) {
+        if ( length( large ) ) {
+            out$population <- population.key( large[[ 1L ]][ 1L ], large[[ 1L ]][ 2L ] )
+            out$gate.def <- threshold.on.population( gate.def, out$axes, out$population )
+        }
+        return( out )
+    }
+    axes <- out$axes
+    out$axes <- character( 0 )
+    out$reason <- "peak"
+    if ( is.null( values ) ) return( out )
+    for ( axis in axes ) {
+        channel <- gate.def[[ paste0( "gate.marker.", axis ) ]]
+        x <- values( channel )
+        peak <- negative.peak( trim.events( x, ag.defaults$quantile.trim ) )
+        for ( p in large ) {
+            lower <- negative.peak( trim.events( values( channel, p[ 1L ], p[ 2L ] ), ag.defaults$quantile.trim ) )
+            if ( peak - lower <= ag.defaults$peak.shift || mean( x <= lower ) < ag.defaults$peak.negatives ) next
+            key <- population.key( p[ 1L ], p[ 2L ] )
+            if ( !is.null( out$population ) && key != out$population ) next
+            out$axes <- c( out$axes, axis )
+            out$population <- key
+            break
+        }
+    }
+    if ( length( out$axes ) )
+        out$gate.def <- threshold.on.population( gate.def, out$axes, out$population )
+    out
+}
+
+
+#' Calculate thresholds on another population
+#'
+#' @title Threshold on Population
+#'
+#' @param gate.def Effective gate definition.
+#' @param axes Axes to change.
+#' @param population Population key.
+#'
+#' @return The definition with the thresholds of \code{axes} replicated
+#'   on \code{population}.
+#'
+#' @keywords internal
+threshold.on.population <- function( gate.def, axes, population ) {
+    for ( axis in axes ) {
+        gate.def$gate.param[[ paste0( "replicate.", axis ) ]] <- 
+            list( population = population, algorithm = axis.algorithm( gate.def, axis ) )
+        if ( identical( gate.def$gate.type, "2dsep" ) )
+            gate.def$gate.param[[ paste0( "algorithm.", axis ) ]] <- "replicate"
+        else gate.def$algorithm <- "replicate"
+    }
+    gate.def
 }
 
 
@@ -400,6 +560,10 @@ boundary.drift <- function( gate.def, boundary, reference ) {
 #' \code{drift.limit}.  Each gate is applied to its parent population only,
 #' in hierarchy order.
 #'
+#' In gates on two markers, the threshold of a marker that most cells of the
+#' parent carry is taken from the populations above where that lies in a thinner
+#' part of the parent (\code{\link{thresholds.from.above}}).
+#'
 #' @param gate.defs List of gate definitions.
 #' @param data Event matrix (transformed), columns named by channel.
 #' @param reference Named list gate -> boundary entries, or \code{NULL}.
@@ -408,19 +572,31 @@ boundary.drift <- function( gate.def, boundary, reference ) {
 #' @param drift.limit Largest drift not flagged.
 #' @param drift.action "flag", or "reference" to use the reference boundary
 #'   for flagged gates.
+#' @param borrow.below Tail thresholds of a calculated gate whose parent has
+#'   fewer events than this are calculated on a larger population above it
+#'   (\code{\link{borrow.thresholds}}); without one the gate is flagged
+#'   "few events".  Above 0, a robust_tail threshold is also calculated on a
+#'   population above when most of the parent's cells are positive.  0 (default)
+#'   always uses the parent.
 #' @param axis.limits Named list channel -> \code{c(lo, hi)} display limits:
 #'   polygons and ranges test off-scale events on these edges, and threshold
 #'   rectangles are drawn to them.  \code{NULL} gives the display scale, 0 to
 #'   1, for every channel in \code{transforms}.
 #' @param transforms Named list of transform parameters (for threshold
 #'   factors and the default display limits).
+#' @param tissue Tissues of the events, one value for all or one per event
+#'   (\code{\link{sample.tissue}}).  A population of one tissue, such as
+#'   microglia, holds no events of samples from other tissues, and is left out
+#'   where all are; the thresholds of its gate are calculated on the samples of
+#'   its tissue.  \code{NULL} or "" when not known.
 #'
 #' @return Gating result (see the file header of \code{gate_application.R}).
 #'
 #' @export
 run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
                         default.mode = "fixed", drift.limit = ag.defaults$drift.limit,
-                        drift.action = "flag", axis.limits = NULL, transforms = NULL ) {
+                        drift.action = "flag", axis.limits = NULL, transforms = NULL,
+                        borrow.below = 0L, tissue = NULL ) {
     n <- nrow( data )
     by.name <- gates.by.name( gate.defs )
     if ( is.null( axis.limits ) && length( transforms ) )
@@ -429,6 +605,9 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
     result <- list( boundaries = list(), events = list(), parent.events = list(),
                     status = list() )
     all.rows <- seq_len( n )
+    elsewhere <- character( 0 )                 # populations of other tissues
+    if ( length( tissue ) == 1L ) tissue <- rep( tissue, n )
+    result$tissue <- unique( tissue )
 
     for ( gate.def in ordered.gate.defs( gate.defs ) ) {
         name <- gate.def$gate.name
@@ -437,6 +616,13 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
 
         if ( has.value( gate.def$parent.gate ) ) {
             parent.idx <- result$events[[ gate.def$parent.gate ]][[ gate.def$parent.popul %||% "" ]]
+            parent.key <- population.key( gate.def$parent.gate, gate.def$parent.popul %||% "" )
+            if ( parent.key %in% elsewhere ) {
+                status$message <- sprintf( "%s is not a population of this tissue", parent.key )
+                result$status[[ name ]] <- status
+                elsewhere <- c( elsewhere, population.key( name, names( population.regions( eff ) ) ) )
+                next
+            }
             if ( is.null( parent.idx ) ) {
                 status$flag <- "skipped"
                 status$message <- sprintf( "parent population %s/%s is not available",
@@ -459,14 +645,34 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
                 status$message <- "no stored boundary"
             }
         } else {
+            above <- tryCatch( thresholds.from.above( eff, data, result, by.name, ctx ),
+                               error = function( e ) list( gate.def = eff, axes = character( 0 ) ) )
+            if ( length( above$axes ) ) status$from.above <- above$axes
+            borrowed <- borrow.thresholds( above$gate.def, by.name, length( parent.idx ),
+                function( g, p ) length( result$events[[ g ]][[ p ]] ), borrow.below,
+                function( channel, g, p ) if ( channel %in% colnames( data ) )
+                    data[ if ( missing( g ) ) parent.idx else result$events[[ g ]][[ p ]], channel ] else 0 )
+            if ( length( borrowed$axes ) )
+                status$borrowed <- list( axes = borrowed$axes, population = borrowed$population,
+                                         n.events = length( parent.idx ) )
             boundary <- tryCatch( {
-                res <- resolve.replicates( eff, data, result, by.name, ctx )
+                res <- resolve.replicates( borrowed$gate.def, data, result, by.name, ctx )
                 if ( is.null( res$gate.def ) ) {
                     status$message <- res$reason
                     list()
                 } else {
                     notes <- ctx$notes
-                    b <- calculate.gate( parent.data, res$gate.def, ctx, trained = result$boundaries )
+                    # Where a population of one tissue is, its samples set the thresholds.
+                    here <- Reduce( `|`, lapply( Filter( has.value, lapply( gate.def$populations, `[[`, "tissue" ) ),
+                                                 lives.here, tissue = tissue[ parent.idx ] ) )
+                    own <- if ( length( here ) == nrow( parent.data ) && sum( here ) >= ag.defaults$min.events )
+                        parent.data[ here, , drop = FALSE ] else parent.data
+                    if ( has.value( gate.def$parent.gate ) )
+                        res$gate.def <- within.outline( res$gate.def, result$boundaries[[ gate.def$parent.gate ]][[ gate.def$parent.popul ]],
+                                                        by.name[[ gate.def$parent.gate ]] )
+                    b <- calculate.gate( own, res$gate.def, ctx, trained = result$boundaries )
+                    b <- add.tissue.outlines( eff, b, parent.data, tissue[ parent.idx ], ref )
+                    b <- add.bright.outline( eff, b, parent.data, ref )
                     notes <- c( notes, ctx$notes )
                     if ( length( notes ) ) status$message <- paste( notes, collapse = "; " )
                     b
@@ -496,11 +702,20 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
                     }
                 }
             }
+            if ( length( boundary ) && length( borrowed$axes ) ) {
+                text <- sprintf( "parent has %d events", length( parent.idx ) )
+                if ( borrowed$reason == "peak" ) text <- "most of the parent's cells are positive"
+                text <- if ( is.null( borrowed$population ) )
+                    paste0( text, " and no population above it has enough to borrow its threshold from" )
+                else sprintf( "tail threshold calculated on %s (%s)", borrowed$population, text )
+                status$message <- paste( c( if ( nzchar( status$message ) ) status$message, text ), collapse = "; " )
+                if ( is.null( borrowed$population ) && is.na( status$flag ) ) status$flag <- "few events"
+            }
         }
 
         result$status[[ name ]] <- status
         if ( length( boundary ) == 0L ) next
-        masks <- population.masks( eff, boundary, parent.data, ctx$axis.limits )
+        masks <- population.masks( eff, boundary, parent.data, ctx$axis.limits, tissue[ parent.idx ] )
         if ( length( masks ) == 0L ) {
             if ( is.na( status$flag ) ) status$flag <- "failed"
             if ( !nzchar( status$message ) ) status$message <- "gate channels not in the data"
@@ -510,6 +725,12 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
         n.parent <- length( parent.idx )
         events <- list()
         for ( p in names( masks ) ) {
+            here <- lives.here( gate.def$populations[[ p ]]$tissue, tissue[ parent.idx ] )
+            if ( length( parent.idx ) && !any( here ) ) {
+                elsewhere <- c( elsewhere, population.key( name, p ) )
+                next
+            }
+            masks[[ p ]] <- masks[[ p ]] & here
             events[[ p ]] <- parent.idx[ masks[[ p ]] ]
             if ( !is.null( boundary[[ p ]] ) ) {
                 k <- sum( masks[[ p ]] )
@@ -540,14 +761,15 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
 #'
 #' @export
 train.boundaries <- function( gate.defs, data, axis.limits = NULL, done = NULL,
-                              transforms = NULL ) {
+                              transforms = NULL, borrow.below = 0L, tissue = NULL ) {
     if ( length( done ) == 0L )
         return( run.gating( gate.defs, data, reference = NULL, axis.limits = axis.limits,
-                            transforms = transforms ) )
+                            transforms = transforms, borrow.below = borrow.below, tissue = tissue ) )
     nm <- vapply( gate.defs, function( g ) g$gate.name, character( 1 ) )
     modes <- stats::setNames( as.list( ifelse( nm %in% names( done ), "fixed", "recalculate" ) ), nm )
     result <- run.gating( gate.defs, data, reference = done, modes = modes,
-                          axis.limits = axis.limits, transforms = transforms )
+                          axis.limits = axis.limits, transforms = transforms,
+                          borrow.below = borrow.below, tissue = tissue )
     for ( g in names( result$status ) )
         if ( result$status[[ g ]]$source %in% c( "recalculated", "fixed" ) )
             result$status[[ g ]]$source <- "trained"

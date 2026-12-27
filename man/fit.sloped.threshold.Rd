@@ -16,7 +16,8 @@ fit.sloped.threshold(values, cond, algorithm, params = list())
 \item{params}{Named list: \code{tail.fraction}, \code{axis.lo},
 \code{axis.hi}, \code{mixture.components}, \code{mixture.cut},
 \code{slope.negatives}, \code{slope.slices}, \code{slope.min.events},
-\code{slope.body}.}
+\code{slope.body}; for a split boundary also \code{slope.zero} and
+\code{slope.above}.}
 }
 \value{
 List with \code{knots} (k x 2 matrix, or \code{NULL} when a
@@ -24,35 +25,43 @@ straight threshold must be used) and \code{note} (why not).
 }
 \description{
 The positive boundary on the separation channel along the other plot
-channel, as the mirror image of the negative population's lower edge.
-The tail algorithm mirrors one lower edge of the negatives about their
-peak to place one threshold; here the lower edge is traced along the
-other channel instead, so the boundary opens wherever the negatives
-spread (the trumpet that spillover spread draws) and drifts with them.
+channel: the robust tail of the negatives in each slice of that channel,
+passing through the straight threshold of the gate's algorithm.
 \enumerate{
 \item The negatives are the events below the straight threshold of
-\code{algorithm}.
-\item Their main body on the other channel, between its quantiles
-\code{slope.body} and 1 - \code{slope.body} (2\\% to 98\\%), is cut
-into \code{slope.slices} (20) slices of equal width.  In each slice
-with at least \code{slope.min.events} (50) negatives the lower edge
-is the \code{tail.fraction} quantile of the negatives.
-\item The traced edge is smoothed by LOWESS (over half the slices),
-extended past each end of the main body by 5\\% of its width along
-its end slope, and flat beyond that.
-\item The edge is mirrored about the negatives' density peak:
-boundary = 2 x peak - edge.
-\item With \code{algorithm = "mixture"} the mirrored edge is shifted so
-that, at the negatives' median on the other channel, it equals the
-straight mixture threshold: the line keeps the traced shape but runs
-through the mixture's cut instead of just above the negatives.
+\code{algorithm}, or below a 2-component mixture's where that is lower.
+\item Their main body on the other channel is cut into slices
+(\code{\link{traced.line}}).  The upper edge of a slice is its density
+peak plus the spread of its lower half reflected about that peak
+(\code{\link{negative.spread}}), out to \code{tail.fraction}.  For a
+mixture or blend the spread counts less the further apart the two
+populations are (\code{\link{spread.weight}}).  It lies
+at most two spreads from the edge of all negatives.  Slices with more
+than \code{ag.slope$slice.positives} positive cells above the negatives'
+median are left out: where two markers go together, their few events
+below the line are the lower end of the positives.
+\item The edge is smoothed by LOWESS, within the range of the slices'
+edges, and may not fall towards higher values of the other channel (\code{\link{rising.line}}).
+\item The negatives are taken again as the events below this line, and
+the line is traced again (three passes in all), so positive cells
+found at one end only do not lift it.
+\item It is extended past each end of the main body by 5\\% of its width
+along its end slope, and flat beyond that.
+\item With \code{algorithm = "mixture"}, \code{"robust_tail"},
+\code{"positive_tail"} or \code{"blend"} the line is shifted so that,
+at the negatives' median on the other channel, it equals the straight
+threshold.  It lies at most one
+spread below and two above that threshold.  With \code{"tail"} it stays
+where it was traced.
 }
 With \code{slope.negatives = "rare"} (positives too rare to form a
 population of their own, such as antigen-specific T cells beside a
 stream of spillover from a bright marker on the other channel), the
 slices are taken over all events and each slice's boundary comes from
 \code{\link{rare.slice.boundary}}; the line is then smoothed and extended
-as in step 3.  The gate's threshold factor nudges the whole line
+as in steps 3 and 5, and may fall.  With \code{slope.negatives = "split"}
+or \code{"auto"} the boundary comes from \code{\link{fit.split.threshold}} instead.  The gate's
+threshold factor nudges the whole line
 afterwards (\code{\link{sloped.knots}}).
 }
 \details{

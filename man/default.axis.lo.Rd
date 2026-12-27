@@ -13,8 +13,9 @@ default.axis.lo(algorithm)
 Numeric fraction of the range.
 }
 \description{
-\code{tail} mirrors the events below the negative population's peak, so
-it starts uncropped; other algorithms drop the lowest 1\\% of the range.
+\code{tail}, \code{robust_tail} and \code{blend} use the events below the
+negative population's peak, so they start uncropped; other algorithms drop
+the lowest 1\\% of the range.
 }
 \details{
 Default lower crop of a threshold calculation

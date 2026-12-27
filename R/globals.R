@@ -10,7 +10,17 @@
 utils::globalVariables( c(
     # statistics figures
     "group", "logFC", "neglog10p", "significance", "display", "comparison",
-    "value", "group.position", "star"
+    "value", "group.position", "star",
+    "x", "position",
+    # trend figures
+    "slope", "shape", "pattern", "feature", "panel", "low", "high", "part", "width",
+    # coherence figures
+    "y", "xend", "yend", "differs", "lineage", "turn", "side",
+    # sample analysis figures
+    "PC1", "PC2", "label.x", "label.y", "label", "false.positive", "true.positive", "model", "direction", "n.features", "AUC",
+    "actual", "predicted", "how", "selection",
+    # enrichment figures
+    "immune_state", "NES", "leading.share", "ringed", "signed", "colour"
 ) )
 
 # Null default: a unless it is NULL, else b (the same as base R 4.4.0 and

@@ -1,0 +1,243 @@
+# Models from population names, on a small T and B cell panel.
+panel <- c( `FSC-A` = "FSC-A", `FSC-H` = "FSC-H", `SSC-A` = "SSC-A", d1 = "Viability", d2 = "CD3", d3 = "CD19",
+            d4 = "CD4", d5 = "CD8", d6 = "CD45RA", d7 = "CCR7", d8 = "CD38", d9 = "CD27", d10 = "CD25", d11 = "FoxP3" )
+plan.of <- function( ... ) plan.hierarchy( c( ... ), panel )
+build <- function( plan, map = panel ) suppressMessages( build.gating.model( plan, map ) )
+row <- function( plan, population ) plan[ plan$population == population, ]
+gate.at <- function( model, key ) {
+    p <- parse.population.key( key, gates.by.name( model$gate.definitions ) )
+    gates.by.name( model$gate.definitions )[[ p[ 1L ] ]]
+}
+
+test_that( "the list holds only what the panel can gate", {
+    can <- gateable.populations( panel )
+    expect_true( all( c( "T cell", "CD4 Treg", "CD8 Tconv EM", "Plasmablast" ) %in% can$cell_type ) )
+    expect_false( any( c( "NK", "pDC", "CD14 Monocyte" ) %in% can$cell_type ) )
+    expect_error( plan.populations( "pDC", panel ), "cannot be gated" )
+    expect_error( plan.populations( "Unicorn cells", panel ), "Not in the cell type database" )
+} )
+
+test_that( "chosen populations bring the ones they are gated from, parents first", {
+    plan <- plan.populations( c( "CD8 Tconv EM", "CD8 Tconv CM" ), panel )
+    expect_true( all( c( "Cells", "Single cells", "Viable cells", "T cell", "CD8" ) %in% plan$cell_type ) )
+    up <- sub( " > [^>]*$", "", plan$path[ grepl( ">", plan$path ) ] )
+    expect_true( all( match( up, plan$path ) < match( plan$path[ grepl( ">", plan$path ) ], plan$path ) ) )
+    model <- build( plan )
+    done <- attr( model, "plan" )
+    expect_false( anyNA( done$gate ) )
+    # Siblings on the same markers share one gate.
+    em <- gate.at( model, done$gate[ done$cell_type == "CD8 Tconv EM" ] )
+    expect_identical( em, gate.at( model, done$gate[ done$cell_type == "CD8 Tconv CM" ] ) )
+    expect_equal( em$gate.type, "2dsep" )
+    expect_setequal( c( em$gate.marker.x, em$gate.marker.y ), c( "d6", "d7" ) )
+} )
+
+test_that( "CD27 and IgE stand in for CCR7 and CD123 only when these are not stained", {
+    memory <- c( "Na\u00efve CD8 Tconv", "CD8 Tconv CM", "CD8 Tconv EM", "CD8 Tconv TEMRA" )
+    markers.of <- function( types, map ) { can <- gateable.populations( map ); can$gate_markers[ match( types, can$cell_type ) ] }
+    expect_true( all( grepl( "CCR7", markers.of( memory, panel ), fixed = TRUE ) ) )
+    without <- panel[ panel != "CCR7" ]
+    expect_equal( markers.of( memory, without ), c( "CD45RA+;CD27+", "CD45RA-;CD27+", "CD45RA-;CD27-", "CD45RA+;CD27-" ) )
+    expect_equal( markers.of( "CD4 Tconv CM", without ), NA_character_ )
+    ige <- c( panel, d12 = "IgE", d13 = "HLA-DR" )
+    expect_equal( markers.of( "Basophil", ige ), "IgE+;HLA-DR-" )
+    expect_equal( markers.of( "Basophil", c( ige, d14 = "CD123" ) ), "CD123+;HLA-DR-" )
+} )
+
+test_that( "human NK cells take a first step on CD161 and CD56 where CD161 is stained", {
+    nk <- c( panel, d12 = "CD56", d13 = "CD16", d14 = "CD14", d15 = "CD161" )
+    plan <- plan.populations( "NK", nk )
+    expect_equal( utils::tail( plan$population, 2L ), c( "NK or ILC", "NK" ) )
+    model <- build( plan, nk )
+    done <- attr( model, "plan" )
+    first <- gate.at( model, done$gate[ done$population == "NK or ILC" ] )
+    second <- gate.at( model, done$gate[ done$population == "NK" ] )
+    expect_setequal( c( first$gate.marker.x, first$gate.marker.y ), c( "d12", "d15" ) )
+    expect_setequal( c( second$gate.marker.x, second$gate.marker.y ), c( "d12", "d13" ) )
+    expect_equal( second$parent.popul, "NK or ILC" )
+    for ( g in list( first, second ) ) expect_equal( g$populations[[ 1L ]]$region, "x+y-|x-y+|x+y+" )
+    one <- plan.populations( "NK", nk[ nk != "CD161" ] )
+    expect_equal( utils::tail( one$gate_markers, 1L ), "CD56+;CD14-" )
+    expect_false( "NK or ILC" %in% one$population )
+    # Below a population of the user's own, the first step is not there.
+    given <- plan.hierarchy( c( "Cells", "Cells > CD3-CD19-", "Cells > CD3-CD19- > NK" ), nk )
+    expect_match( row( given, "NK" )$gate_markers, "CD56+;CD14-", fixed = TRUE )
+} )
+
+test_that( "names are understood by type, by lineage above, and by signs", {
+    plan <- plan.of( "Cells", "Cells > Singlets", "Cells > Singlets > T cells", "Cells > Singlets > T cells > CD8+",
+                     "Cells > Singlets > T cells > CD8+ > Tem", "Cells > Singlets > T cells > CD8+ > CD38+",
+                     "Cells > Singlets > T cells > CD8+ > Odd ones", "Cells > Singlets > T cells > CD8+ > CD56+" )
+    expect_equal( row( plan, "Tem" )$cell_type, "CD8 Tconv EM" )
+    expect_equal( row( plan, "CD38+" )$gate_markers, "CD38+" )
+    expect_true( is.na( row( plan, "Odd ones" )$gate_markers ) )
+    expect_equal( row( plan, "Odd ones" )$note, "name not recognised" )
+    expect_match( row( plan, "CD56+" )$note, "CD56" )
+    # The viability dye has no population of its own in this hierarchy.
+    expect_equal( sum( plan$cell_type %in% "Viable cells" ), 1L )
+    expect_match( row( plan, "T cells" )$path, "Singlets > Viable cells > T cells" )
+    done <- attr( build( plan ), "plan" )
+    expect_equal( done$population[ is.na( done$gate ) ], c( "Odd ones", "CD56+" ) )
+} )
+
+test_that( "signs beyond the type's own are kept, and other names of a marker are known", {
+    plan <- plan.of( "B cells", "CD38+ B cells", "B cells > CD197+" )
+    expect_match( row( plan, "CD38+ B cells" )$gate_markers, "CD38+", fixed = TRUE )
+    expect_true( is.na( row( plan, "CD38+ B cells" )$cell_type ) )
+    model <- build( plan )
+    done <- attr( model, "plan" )
+    expect_equal( gate.at( model, done$gate[ done$population == "CD197+" ] )$gate.marker.x, "d7" )
+} )
+
+test_that( "FlowJo's quadrant names and names with 'T cells' are read", {
+    expect_equal( quadrant.name( "Q2: ICOS (CD278)-A+ , CD39-A-" ), "ICOS+CD39-" )
+    expect_equal( quadrant.name( "Q1 cells" ), "Q1 cells" )
+    plan <- plan.of( "T cells", "T cells > CD8+", "T cells > CD8+ > naive T cells", "T cells > CD8+ > Q1: CD38-A- , CD27-A+",
+                     "T cells > CD8+ > Q2: CD38-A+ , CD27-A+" )
+    expect_equal( row( plan, "naive T cells" )$cell_type, "Na\u00efve CD8 Tconv" )
+    expect_equal( row( plan, "Q1: CD38-A- , CD27-A+" )$gate_markers, "CD38-;CD27+" )
+    model <- build( plan )
+    key <- attr( model, "plan" )$gate[ grepl( "^Q", plan$population ) ]
+    expect_identical( gate.at( model, key[ 1L ] ), gate.at( model, key[ 2L ] ) )
+} )
+
+test_that( "a cell type defined as the rest of another can be reached from further up", {
+    gd <- c( panel, d12 = "TCRgd" )
+    plan <- plan.hierarchy( c( "Cells", "Cells > non B", "Cells > non B > CD3+ ab T cells", "Cells > non B > CD3+ ab T cells > CD4+" ), gd )
+    expect_match( row( plan, "CD3+ ab T cells" )$gate_markers, "CD3+;CD19-;TCRgd-", fixed = TRUE )
+    expect_false( is.na( attr( build( plan, gd ), "plan" )$gate[ plan$population == "CD4+" ] ) )
+    # Everything but Tregs takes two markers, which no single sign can say.
+    far <- plan.hierarchy( c( "Cells", "Cells > CD4 Tconv" ), panel )
+    expect_match( row( far, "CD4 Tconv" )$note, "in one step" )
+} )
+
+test_that( "the rest of a gate, and marker-only populations of an unbuilt parent", {
+    plan <- plan.of( "T cells", "T cells > CD8+", "T cells > non-CD8+", "T cells > Mystery", "T cells > Mystery > CD25+",
+                     "T cells > Mystery > CD4+" )
+    plan$gate_markers[ plan$population == "non-CD8+" ] <- "not CD8+"
+    model <- build( plan )
+    done <- attr( model, "plan" )
+    g <- gate.at( model, done$gate[ done$population == "CD8+" ] )
+    expect_identical( g, gate.at( model, done$gate[ done$population == "non-CD8+" ] ) )
+    expect_true( is.na( done$gate[ done$population == "CD25+" ] ) )
+    # Its own definition does not depend on the population that is missing.
+    expect_match( done$note[ done$population == "CD4+" ], "gated from T cells" )
+    plan$gate_markers[ plan$population == "Mystery" ] <- "CD27+"
+    expect_false( anyNA( attr( build( plan ), "plan" )$gate ) )
+} )
+
+test_that( "'hi' cuts above the positive cells", {
+    model <- build( plan.of( "B cells", "B cells > CD38hi" ) )
+    g <- gate.at( model, attr( model, "plan" )$gate[ attr( model, "plan" )$population == "CD38hi" ] )
+    expect_equal( g$algorithm, "mixture" )
+    expect_equal( g$gate.param$mixture.components, 3L )
+    expect_equal( g$gate.param$mixture.cut, "upper" )
+} )
+
+test_that( "a model from names trains and finds the cells", {
+    set.seed( 1 )
+    n <- 20000L
+    t <- stats::runif( n ) < 0.6
+    cd4 <- t & stats::runif( n ) < 0.65
+    on <- function( pos ) stats::rnorm( n, ifelse( pos, 0.75, 0.2 ), 0.05 )
+    data <- cbind( d2 = on( t ), d3 = on( !t ), d4 = on( cd4 ), d5 = on( t & !cd4 ) )
+    map <- panel[ colnames( data ) ]
+    model <- build( plan.hierarchy( c( "T cells", "T cells > CD4+", "T cells > CD8+", "B cells" ), map ), map )
+    done <- attr( model, "plan" )
+    events <- train.boundaries( model$gate.definitions, data )$events
+    of <- function( p ) { k <- parse.population.key( done$gate[ done$population == p ], names( events ) ); events[[ k[ 1L ] ]][[ k[ 2L ] ]] }
+    expect_gt( mean( cd4[ of( "CD4+" ) ] ), 0.99 )
+    expect_gt( length( of( "CD4+" ) ) / sum( cd4 ), 0.97 )
+    expect_gt( length( of( "B cells" ) ) / sum( !t ), 0.97 )
+} )
+
+test_that( "a species has its own cell types and is kept in the model", {
+    expect_error( gateable.populations( "CD3", species = "rat" ), "species must be" )
+    expect_equal( of.species( c( "human", "human;mouse", "mouse", "" ), "mouse" ), c( FALSE, TRUE, TRUE, TRUE ) )
+    expect_equal( name.cell.type( "CD8 TEM", "", gating.database() ), "CD8 Tconv EM" )
+    model <- suppressMessages( build.gating.model( plan.of( "T cells" ), panel ) )
+    expect_equal( model$metadata$species, "human" )
+} )
+
+test_that( "a mouse panel gets mouse gates and expression levels", {
+    markers <- c( "Viability", "CD45", "CD3", "CD19", "TCRb", "CD4", "CD8", "Foxp3", "CD44", "CD62L", "Ly-6C", "NK1.1", "IA/IE", "CD11c" )
+    mouse <- stats::setNames( as.list( markers ), markers )
+    found <- gateable.populations( mouse, species = "mouse" )$cell_type
+    expect_true( all( c( "CD4 Treg", "Memory CD8", "NK", "DC" ) %in% found ) )
+    expect_false( any( c( "CD4 Tconv EM", "Monocyte" ) %in% found ) )
+    plan <- plan.populations( c( "CD4 TCM", "Memory CD8" ), mouse, species = "mouse" )
+    expect_setequal( plan$gate_markers[ plan$population %in% c( "Memory CD4 Tconv", "Memory CD8" ) ], "CD44+;CD62L+" )
+    table <- marker.expression( species = "mouse" )
+    expect_true( all( table$cell_type %in% gating.database( "mouse" )$cell_type ) )
+    model <- suppressMessages( build.gating.model( plan, mouse, species = "mouse" ) )
+    expect_identical( model$metadata$species, "mouse" )
+} )
+
+test_that( "CD15 separates granulocytes before the natural killer gate, but not the monocytes", {
+    markers <- c( "Viability", "CD45", "CD3", "CD19", "CD14", "CD16", "CD56", "CD161", "HLA-DR" )
+    parents <- function( markers ) {
+        map <- stats::setNames( as.list( markers ), markers )
+        plan <- plan.populations( c( "NK", "DC", "CD14 Monocyte" ), map )
+        stats::setNames( grepl( "Non-granulocyte", plan$path ), plan$cell_type )[ c( "NK", "DC", "CD14 Monocyte" ) ]
+    }
+    expect_equal( unname( parents( c( markers, "CD15" ) ) ), c( TRUE, TRUE, FALSE ) )
+    expect_equal( unname( parents( markers ) ), c( FALSE, FALSE, FALSE ) )
+} )
+
+test_that( "rare cell types get a second cut on the lineage markers they lack", {
+    markers <- c( "Viability", "CD45", "CD3", "CD19", "CD14", "CD56", "HLA-DR", "CD127", "CD34" )
+    build <- function( markers, cells ) {
+        map <- stats::setNames( as.list( markers ), markers )
+        suppressMessages( build.gating.model( plan.populations( cells, map ), map ) )
+    }
+    holds <- function( model, name ) Filter( function( g ) name %in% names( g$populations ), model$gate.definitions )[[ 1L ]]
+    model <- build( markers, c( "T cell", "B cell", "ILC", "HSC" ) )
+    clean <- holds( model, "CD3-negative cell" )
+    expect_equal( clean$gate.param$replicate.x$algorithm, "robust_tail" )
+    expect_equal( parse.population.key( clean$gate.param$replicate.x$population )[ 2L ], "B cell" )
+    expect_equal( clean$gate.param$tail.fraction, ag.clean.up.tail )
+    # Of the lineage markers, only those that are stained are used.
+    expect_equal( unlist( holds( model, "Lineage-negative cell" )[ c( "gate.marker.x", "gate.marker.y" ) ], use.names = FALSE ), "CD14" )
+    expect_equal( holds( model, "HSC" )$parent.popul, "CD34+ cell" )
+    expect_equal( holds( model, "HSC" )$gate.param$mixture.cut, "upper" )
+    # Without T and B cells in the plan, the parent's own cells set the cut.
+    alone <- holds( build( markers, "HSC" ), "CD3-negative cell" )
+    expect_equal( alone$algorithm, "robust_tail" )
+    expect_null( alone$gate.param$replicate.x )
+} )
+
+test_that( "plasmablasts are cut twice, by CD20 or by CD38", {
+    second <- function( ... ) {
+        markers <- c( "CD3", "CD19", "CD27", "CD38", ... )
+        map <- stats::setNames( as.list( markers ), markers )
+        plan <- plan.populations( "Plasmablast", map )
+        expect_true( "CD27+CD38+ B cell" %in% plan$population )
+        plan$gate_markers[ plan$population == "Plasmablast" ]
+    }
+    expect_equal( second( "CD20" ), "CD20-" )
+    expect_equal( second(), "CD38hi" )
+} )
+
+test_that( "the viability threshold rises with side scatter, so granular cells stay", {
+    map <- c( `FSC-A` = "FSC-A", `SSC-A` = "SSC-A", V = "Viability", A = "CD3", B = "CD19" )
+    viable <- function( map, species = "human" ) {
+        plan <- plan.populations( c( "T cell", "B cell" ), as.list( map ), list( name = names( map ), desc = unname( map ) ),
+                                  species = species )
+        m <- suppressMessages( build.gating.model( plan, as.list( map ), species = species ) )
+        gates.by.name( m$gate.definitions )[[ "Viable cells" ]]
+    }
+    g <- viable( map )
+    expect_equal( g$gate.marker.y, "SSC-A" )
+    expect_equal( g$gate.param$boundary.shape, "sloped" )
+    expect_null( viable( map[ names( map ) != "SSC-A" ] )$gate.marker.y )
+    expect_null( viable( map, "mouse" )$gate.marker.y )
+    set.seed( 1 )
+    n <- 20000L
+    dead <- stats::runif( n ) < 0.05
+    side <- stats::runif( n, 0.1, 0.9 )
+    x <- cbind( V = stats::rnorm( n, ifelse( dead, 0.8, 0.15 + 0.25 * side ), 0.03 ), `SSC-A` = side )
+    g$parent.gate <- g$parent.popul <- NULL
+    kept <- seq_len( n ) %in% train.boundaries( list( g ), x )$events[[ 1L ]][[ 1L ]]
+    expect_gt( mean( kept[ !dead & side > 0.8 ] ), 0.97 )
+    expect_lt( mean( kept[ dead ] ), 0.01 )
+} )

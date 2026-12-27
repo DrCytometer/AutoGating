@@ -19,6 +19,12 @@ gates, see \code{\link{effective.gate.def}}).}
 Named list of boundary entries.
 }
 \description{
+Each threshold is calculated on all events.  With
+\code{gate.param$within.x} or \code{within.y} set to "+" or "-", that one
+is calculated on the events on that side of the other threshold only
+(CCR7 on the CD45RA- cells); with both set, only \code{within.x} counts.
+}
+\details{
 Two-threshold gate
 }
 \keyword{internal}

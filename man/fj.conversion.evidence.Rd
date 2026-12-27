@@ -12,7 +12,11 @@ fj.conversion.evidence(
   zeros,
   anchor,
   ctx,
-  seed = 42L
+  seed = 42L,
+  shared = list(),
+  types = character(0),
+  table = NULL,
+  db = NULL
 )
 }
 \arguments{
@@ -31,6 +35,16 @@ fj.conversion.evidence(
 \item{ctx}{Calculation context.}
 
 \item{seed}{Seed of the parent subsample.}
+
+\item{shared}{References already chosen for other gates
+(\code{fj.upstream.reference}).}
+
+\item{types}{Cell types of the populations
+(\code{\link{population.cell.types}}).}
+
+\item{table}{Expression table (\code{\link{marker.expression}}).}
+
+\item{db}{Gating rows of the cell type database.}
 }
 \value{
 Empty list when the gate has no drawn shape or too few parent

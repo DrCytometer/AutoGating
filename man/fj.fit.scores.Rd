@@ -4,7 +4,7 @@
 \alias{fj.fit.scores}
 \title{Fit Scores}
 \usage{
-fj.fit.scores(definition, parent, drawn, ctx, candidates)
+fj.fit.scores(definition, parent, drawn, ctx, candidates, given = list())
 }
 \arguments{
 \item{definition}{Gate definition.}
@@ -17,6 +17,9 @@ fj.fit.scores(definition, parent, drawn, ctx, candidates)
 
 \item{candidates}{Named list axis -> candidate labels (\code{NA}: the
 axis keeps its algorithm).}
+
+\item{given}{Named list axis -> cuts already known (\code{fj.cut.of}),
+named by candidate label.}
 }
 \value{
 Named numeric vector, names the per-axis labels joined with "|".

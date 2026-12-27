@@ -317,6 +317,12 @@ remap.boundaries <- function( gate.defs, boundaries, src.params, dst.params,
                     b <- simplify.polygon( b, ag.defaults$simplify.tolerance )
                 e[[ "boundary" ]] <- b
             }
+            e$outlines <- if ( length( e$outlines ) ) lapply( e$outlines, function( o ) {
+                b <- densify.polygon( o$boundary, points.per.edge, max.spacing = ag.defaults$densify.spacing )
+                for ( k in which( lengths( convs ) > 0L ) ) b[ , k ] <- convs[[ k ]]( b[ , k ] )
+                o$boundary <- simplify.polygon( b, ag.defaults$simplify.tolerance )
+                o
+            } )
             entries[[ p ]] <- e
         }
         boundaries[[ name ]] <- entries

@@ -65,6 +65,11 @@
 #'       (relative to \code{ap$data.dir}), in manifest order.}
 #'     \item{\code{fcs.sample.gate.calc}}{Character vector of sample names
 #'       for which \code{gate.calculation == TRUE} in the manifest.}
+#'     \item{\code{fcs.sample.donor}, \code{fcs.sample.batch}}{Character
+#'       vectors named by sample, from the optional \code{donor} and
+#'       \code{batch} columns of the manifest.  A sample without a donor is
+#'       its own donor; \code{fcs.sample.batch} is \code{NULL} without a
+#'       \code{batch} column.}
 #'     \item{\code{fcs.event.n}}{Integer.  Number of events in
 #'       \code{fcs.expr.data}.}
 #'     \item{\code{fcs.event.sample}}{Factor.  Per-event sample membership
@@ -138,6 +143,15 @@ setup.autogating <- function( ap ) {
     fcs.sample.n         <- length( fcs.sample )
     fcs.sample.filename  <- fcs.experiment$filename
     fcs.sample.gate.calc <- fcs.sample[ fcs.experiment$gate.calculation ]
+
+    by.sample <- function( col ) stats::setNames( trimws( as.character( fcs.experiment[[ col ]] ) ), fcs.sample )
+    fcs.sample.donor <- stats::setNames( as.character( fcs.sample ), fcs.sample )
+    if ( "donor" %in% names( fcs.experiment ) ) {
+        donor <- by.sample( "donor" )
+        given <- !is.na( donor ) & donor != ""
+        fcs.sample.donor[ given ] <- donor[ given ]
+    }
+    fcs.sample.batch <- if ( "batch" %in% names( fcs.experiment ) ) by.sample( "batch" )
 
     message( sprintf( "%d samples total, %d used for gate calculation.",
                       fcs.sample.n, length( fcs.sample.gate.calc ) ) )
@@ -221,6 +235,8 @@ setup.autogating <- function( ap ) {
         fcs.sample.n             = fcs.sample.n,
         fcs.sample.filename      = fcs.sample.filename,
         fcs.sample.gate.calc     = fcs.sample.gate.calc,
+        fcs.sample.donor         = fcs.sample.donor,
+        fcs.sample.batch         = fcs.sample.batch,
         fcs.panel                = fcs.panel,
         fcs.panel.scatter.idx    = fcs.panel.scatter.idx,
         fcs.panel.lineage.idx    = fcs.panel.lineage.idx,

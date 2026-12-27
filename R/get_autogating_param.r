@@ -23,7 +23,8 @@
 #' @param panel.filename Character.  Path to the panel CSV file with columns
 #'   \code{dye}, \code{antigen}, and \code{type}.
 #' @param experiment.filename Character.  Path to the experiment CSV file with
-#'   columns \code{filename}, \code{sample}, and \code{gate.calculation}.
+#'   columns \code{filename}, \code{sample}, and \code{gate.calculation},
+#'   and optionally \code{donor} and \code{batch}.
 #' @param compensation.filename Character or \code{NULL}.  Path to a square
 #'   compensation matrix CSV.  \code{NULL} disables spectral compensation.
 #' @param transformation.filename Character or \code{NULL}.  Path to a
@@ -31,8 +32,12 @@
 #'   either Gating-ML columns (\code{id}, \code{scale.t}, \code{linear.a},
 #'   \code{logicle.w}, \code{logicle.m}, \code{logicle.a}, \code{log.m}) or
 #'   FlowJo biex columns (\code{max.range}, \code{pos}, \code{neg},
-#'   \code{width}); see \code{\link{read.transformation}}.  \code{NULL}
-#'   uses the cytometer defaults in \code{ap$transform.defaults}.
+#'   \code{width}); see \code{\link{read.transformation}}.  A FlowJo
+#'   workspace (\code{.wsp}, \code{.wspt}) or a SpectroFlo experiment or
+#'   worksheet (\code{.Expt}, \code{.WTML}) can take its place, whose
+#'   display scales are then used (\code{\link{read.display.scales}}).
+#'   \code{NULL} uses the cytometer defaults in
+#'   \code{ap$transform.defaults}.
 #' @param population.gates.filename Character or \code{NULL}.  Path to an R
 #'   source file or RDS file containing the population gate definition list.
 #'   \code{NULL} uses an empty list (no population gating).
@@ -45,6 +50,13 @@
 #' @param events.per.sample Integer.  Events drawn from each training
 #'   sample for gate calculation (0 = all).  Default \code{50000L}, as in
 #'   Honeychrome.
+#' @param stability.splits Integer.  Number of times the training donors are
+#'   split into halves to test whether each gate depends on them
+#'   (\code{\link{gate.stability}}); 0 skips the test.  Default \code{10L}.
+#' @param borrow.below Integer.  Tail thresholds of a population with fewer
+#'   pooled training events than this are calculated on the nearest population
+#'   above it with at least 10,000 (\code{\link{borrow.thresholds}}); 0 always
+#'   uses the population itself.  Default \code{1000L}.
 #' @param figure.dir Character.  Directory of the gate figures.  Default
 #'   \code{"figures"}.
 #' @param figure.training Logical.  Draw each gate on the pooled training
@@ -53,6 +65,9 @@
 #' @param figure.samples Logical.  Draw each gate on each sample in
 #'   \code{\link{run.autogating}} (\code{figure.dir/<sample>}); one PNG
 #'   per gate and sample.  Default \code{FALSE}.
+#' @param display.events Integer.  Events of each sample kept by
+#'   \code{\link{run.autogating}} for drawing populations after the run
+#'   (\code{\link{population.figure}}); 0 keeps none.  Default \code{20000}.
 #' @param statistics.dir Character.  Directory where output CSV statistics are
 #'   written.  Default \code{"statistics"}.
 #' @param population.statistics.filename Character.  Filename (within
@@ -103,9 +118,12 @@ get.autogating.param <- function(
     activation.gates.filename      = NULL,
     model.filename                 = NULL,
     events.per.sample              = 50000L,
+    stability.splits               = 10L,
+    borrow.below                   = 1000L,
     figure.dir                     = "figures",
     figure.training                = TRUE,
     figure.samples                 = FALSE,
+    display.events                 = 20000L,
     statistics.dir                 = "statistics",
     population.statistics.filename = "population_statistics.csv",
     median.statistics.filename     = "population_medians.csv",
@@ -129,9 +147,12 @@ get.autogating.param <- function(
     ap$activation.gates.filename       <- activation.gates.filename
     ap$model.filename                  <- model.filename
     ap$events.per.sample               <- as.integer( events.per.sample )
+    ap$stability.splits                <- as.integer( stability.splits )
+    ap$borrow.below                    <- as.integer( borrow.below )
     ap$figure.dir                      <- figure.dir
     ap$figure.training                 <- isTRUE( figure.training )
     ap$figure.samples                  <- isTRUE( figure.samples )
+    ap$display.events                  <- as.integer( display.events )
     ap$statistics.dir                  <- statistics.dir
     ap$population.statistics.filename  <- population.statistics.filename
     ap$median.statistics.filename      <- median.statistics.filename

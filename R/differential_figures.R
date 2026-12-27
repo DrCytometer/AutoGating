@@ -102,8 +102,8 @@ volcano.figure <- function( tests, x.title, n.labels = 8L ) {
 #' @param fill.title Title of the colour scale.
 #' @param max.rows Most results shown (smallest p-values first).
 #'
-#' @return A \pkg{ggplot2} object, or \code{NULL} when nothing is
-#'   significant.
+#' @return A \pkg{ggplot2} object with attribute features (from the lowest
+#'   row up), or \code{NULL} when nothing is significant.
 #'
 #' @importFrom ggplot2 ggplot aes geom_tile geom_text scale_fill_gradient2 labs
 #' @importFrom ggplot2 theme_bw theme element_blank element_text
@@ -123,7 +123,7 @@ effect.map <- function( tests, fill.title, max.rows = 60L ) {
     tests$comparison <- factor( tests$comparison, levels = unique( tests$comparison ) )
     tests$star <- ifelse( tests$significant, "*", "" )
     lim <- max( abs( tests$logFC ), na.rm = TRUE )
-    ggplot( tests, aes( x = comparison, y = display, fill = logFC ) ) +
+    fig <- ggplot( tests, aes( x = comparison, y = display, fill = logFC ) ) +
         geom_tile( colour = "white" ) +
         geom_text( aes( label = star ), size = 4, vjust = 0.75 ) +
         scale_fill_gradient2( low = "#2E6FB7", mid = "white", high = "#C0392B", midpoint = 0,
@@ -131,6 +131,8 @@ effect.map <- function( tests, fill.title, max.rows = 60L ) {
         labs( x = NULL, y = NULL ) +
         theme_bw() +
         theme( panel.grid = element_blank(), axis.text.x = element_text( angle = 30, hjust = 1 ) )
+    attr( fig, "features" ) <- rev( keep[ match( order.display, tests$display[ match( keep, tests$feature ) ] ) ] )
+    fig
 }
 
 
@@ -198,7 +200,7 @@ group.figure <- function( values, groups, group.levels, tests, y.title, max.pane
 #' tests (see the file header of \code{differential_figures.R}), as PNG
 #' files written with \pkg{ragg}: \code{frequency_volcano.png},
 #' \code{frequency_effects.png}, \code{frequency_groups.png} and the same
-#' for \code{marker_}.  Effect maps and group plots are written only when
+#' for \code{count_} and \code{marker_}.  Effect maps and group plots are written only when
 #' something is significant.
 #'
 #' @param stats Result of \code{\link{differential.statistics}}.
@@ -225,6 +227,8 @@ write.differential.figures <- function( stats, dir, resolution = 150 ) {
         list( prefix = "frequency", tests = stats$frequencies, values = stats$frequency.values,
               x.title = "Difference (log2 odds ratio)", y.title = "% of parent",
               fill.title = "log2 odds\nratio" ),
+        list( prefix = "count", tests = stats$counts, values = stats$count.values,
+              x.title = "Difference (log2 ratio)", y.title = "Events", fill.title = "log2\nratio" ),
         list( prefix = "marker", tests = stats$markers, values = stats$marker.values,
               x.title = "Difference in median (display scale)", y.title = "Median (display scale)",
               fill.title = "Difference" ) )

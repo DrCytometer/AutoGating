@@ -9,6 +9,13 @@
 #            for them); the events below the peak are mirrored to model
 #            it, and the threshold leaves a fraction tail.fraction of that
 #            population above it.
+#   robust_tail  as tail, but the spread of the negative population is
+#            estimated from the whole of its lower side, by a robust line
+#            through its quantiles, instead of from its lowest events.
+#   positive_tail  robust_tail turned round, for a marker that nearly all
+#            events carry: the lower edge of the positive population.
+#   blend    a weighted mean of robust_tail and a 2-component mixture:
+#            nearer the mixture the better its two components separate.
 #   mixture  a Gaussian mixture (2 or 3 components, unequal variances) is
 #            fitted; the threshold is where two components are equally
 #            dense: the lowest and highest ("outer"), the lowest two
@@ -288,6 +295,137 @@ threshold.tail <- function( x, tail.fraction = ag.defaults$tail.fraction ) {
 }
 
 
+#' Spread of the negative population
+#'
+#' @title Negative Spread
+#'
+#' @description
+#' Standard deviation of the negative population, taken as symmetric about
+#' \code{peak}, from the events below the peak alone.  The 2\% to 50\%
+#' quantiles of their distances from the peak are regressed through the
+#' origin on those of a half-normal distribution, by M-estimation with
+#' bisquare weights (\code{MASS::rlm}), so neither the lowest events nor a
+#' departure from the normal shape in part of the range decides the result.
+#'
+#' @param x Numeric vector.
+#' @param peak Peak of the negative population.
+#'
+#' @return Numeric.
+#'
+#' @keywords internal
+negative.spread <- function( x, peak ) {
+    distance <- peak - x[ x <= peak ]
+    from.median <- stats::median( distance ) / stats::qnorm( 0.75 )
+    if ( length( distance ) < 20L )
+        return( from.median )
+    p <- seq( 0.02, 0.5, by = 0.04 )
+    normal <- stats::qnorm( 1 - p / 2 )
+    observed <- stats::quantile( distance, 1 - p, names = FALSE )
+    fit <- tryCatch(
+        suppressWarnings( MASS::rlm( cbind( normal ), observed, psi = MASS::psi.bisquare, maxit = 50L ) ),
+        error = function( e ) NULL )
+    slope <- if ( is.null( fit ) ) NA_real_ else unname( stats::coef( fit ) )
+    if ( is.finite( slope ) && slope > 0 ) slope else stats::median( observed / normal )
+}
+
+
+#' Robust tail threshold
+#'
+#' @title Robust Tail Threshold
+#'
+#' @description
+#' Upper tail of the negative population, assumed symmetric about its peak
+#' (\code{\link{negative.peak}}) and normal: \eqn{peak + z_{1 - f} s} for tail
+#' fraction \eqn{f} and spread \eqn{s} (\code{\link{negative.spread}}).
+#' \code{\link{threshold.tail}} mirrors the lowest events instead, so a few
+#' outliers below the negatives move it.
+#'
+#' @param x Numeric vector.
+#' @param tail.fraction Fraction of the negative population left above the
+#'   threshold.
+#'
+#' @return Numeric threshold.
+#'
+#' @export
+threshold.robust.tail <- function( x, tail.fraction = ag.defaults$tail.fraction ) {
+    x <- as.numeric( x )
+    peak <- negative.peak( x )
+    if ( length( x ) < ag.defaults$min.events || sum( x <= peak ) < 5L )
+        return( threshold.tail( x, tail.fraction ) )
+    f <- min( max( tail.fraction, 1e-12 ), 0.5 )
+    peak + stats::qnorm( 1 - f ) * negative.spread( x, peak )
+}
+
+
+#' Lower edge of the positive population
+#'
+#' @title Positive Tail Threshold
+#'
+#' @description
+#' \code{\link{threshold.robust.tail}} turned round, for a marker that nearly all
+#' events carry: the tallest density peak in the upper half of the range is
+#' taken as the positive population, and the threshold leaves the fraction
+#' \code{tail.fraction} of it below.
+#'
+#' @param x Numeric vector.
+#' @param tail.fraction Fraction of the positive population left below the
+#'   threshold.
+#'
+#' @return Numeric threshold.
+#'
+#' @export
+threshold.positive.tail <- function( x, tail.fraction = ag.defaults$tail.fraction ) {
+    if ( length( x ) ) -threshold.robust.tail( -as.numeric( x ), tail.fraction ) else 0
+}
+
+
+#' Blend of the robust tail and mixture thresholds
+#'
+#' @title Blend Threshold
+#'
+#' @description
+#' \eqn{w \cdot mixture + (1 - w) \cdot robust\ tail}.  The weight of the
+#' 2-component mixture threshold rises with the separation of its components
+#' (Ashman's D): \eqn{w = 1 / (1 + e^{-(D - D_0) / s})}, with \eqn{D_0}
+#' \code{ag.defaults$blend.separation} (1.25) and \eqn{s}
+#' \code{ag.defaults$blend.width} (0.25).  It is 0 when a component holds less
+#' than \code{ag.defaults$blend.min.weight} (5\%) of the events.  Two clear
+#' populations are thus divided by the mixture and a rare or absent positive
+#' population by the tail, without a jump between the two.
+#'
+#' @param x Numeric vector.
+#' @param tail.fraction As in \code{\link{threshold.robust.tail}}.
+#'
+#' @return Numeric threshold.
+#'
+#' @export
+threshold.blend <- function( x, tail.fraction = ag.defaults$tail.fraction ) {
+    x <- as.numeric( x )
+    tail <- threshold.robust.tail( x, tail.fraction )
+    if ( length( x ) < 20L )
+        return( tail )
+    fit <- fit.mixture( x, 2L )
+    w <- mixture.weight( fit )
+    if ( w == 0 ) tail else w * mixture.crossing( fit ) + ( 1 - w ) * tail
+}
+
+
+#' Weight of the mixture threshold in a blend
+#'
+#' @title Mixture Weight
+#'
+#' @param fit 2-component fit (\code{\link{fit.mixture}}).
+#'
+#' @return The weight \eqn{w} of \code{\link{threshold.blend}}, 0 to 1.
+#'
+#' @keywords internal
+mixture.weight <- function( fit ) {
+    if ( min( fit$weight ) < ag.defaults$blend.min.weight ) return( 0 )
+    separation <- sqrt( 2 ) * abs( diff( fit$mean ) ) / sqrt( sum( fit$sd^2 ) )
+    stats::plogis( ( separation - ag.defaults$blend.separation ) / ag.defaults$blend.width )
+}
+
+
 #' Density valley threshold
 #'
 #' @title KDE Minimum Threshold
@@ -432,6 +570,30 @@ fit.mixture <- function( x, n.components, tol = 1e-3, max.iter = 200L ) {
 }
 
 
+#' Crossing point of two mixture components
+#'
+#' @title Mixture Crossing
+#'
+#' @param fit Result of \code{\link{fit.mixture}}.
+#' @param cut See \code{\link{threshold.mixture}}.
+#'
+#' @return Numeric threshold.
+#'
+#' @keywords internal
+mixture.crossing <- function( fit, cut = "outer" ) {
+    o <- order( fit$mean )
+    k <- length( o )
+    ij <- switch( cut, lower = c( 1L, 2L ), upper = c( k - 1L, k ), c( 1L, k ) )
+    a <- o[ ij[ 1 ] ]
+    b <- o[ ij[ 2 ] ]
+    f <- function( v ) fit$weight[ a ] * stats::dnorm( v, fit$mean[ a ], fit$sd[ a ] ) -
+        fit$weight[ b ] * stats::dnorm( v, fit$mean[ b ], fit$sd[ b ] )
+    tryCatch(
+        stats::uniroot( f, c( fit$mean[ a ], fit$mean[ b ] ), tol = 1e-12 )$root,
+        error = function( e ) ( fit$mean[ a ] + fit$mean[ b ] ) / 2 )
+}
+
+
 #' Gaussian mixture crossover threshold
 #'
 #' @title Mixture Threshold
@@ -454,17 +616,37 @@ threshold.mixture <- function( x, n.components = 2L, cut = "outer" ) {
     x <- as.numeric( x )
     if ( length( x ) < 20L )
         return( if ( length( x ) ) stats::median( x ) else 0 )
-    fit <- fit.mixture( x, n.components )
-    o <- order( fit$mean )
-    k <- length( o )
-    ij <- switch( cut, lower = c( 1L, 2L ), upper = c( k - 1L, k ), c( 1L, k ) )
-    a <- o[ ij[ 1 ] ]
-    b <- o[ ij[ 2 ] ]
-    f <- function( v ) fit$weight[ a ] * stats::dnorm( v, fit$mean[ a ], fit$sd[ a ] ) -
-        fit$weight[ b ] * stats::dnorm( v, fit$mean[ b ], fit$sd[ b ] )
-    tryCatch(
-        stats::uniroot( f, c( fit$mean[ a ], fit$mean[ b ] ), tol = 1e-12 )$root,
-        error = function( e ) ( fit$mean[ a ] + fit$mean[ b ] ) / 2 )
+    mixture.crossing( fit.mixture( x, n.components ), cut )
+}
+
+
+#' Threshold when hardly any cell is negative
+#'
+#' @title Threshold Without Negatives
+#'
+#' @description
+#' Negative cells lie around zero.  When the lower of two mixture components is
+#' centred nearer to the upper one than to zero, both are positive (CD45 on the
+#' cells of spleen or lymph node), and a threshold between them would divide the
+#' positive cells.  The threshold is then set halfway between zero and the upper
+#' component, or, where the lowest of three components does lie at zero (tissue
+#' cells beside microglia and lymphocytes), between the lowest two.
+#'
+#' @param x Numeric vector (transformed scale).
+#' @param threshold Threshold calculated on \code{x}.
+#' @param zero Zero on the same scale.
+#'
+#' @return The threshold to use, at most \code{threshold}.
+#'
+#' @keywords internal
+threshold.without.negatives <- function( x, threshold, zero ) {
+    if ( length( x ) < ag.defaults$min.events ) return( threshold )
+    centre <- range( fit.mixture( as.numeric( x ), 2L )$mean )
+    halfway <- ( zero + centre[ 2L ] ) / 2
+    if ( centre[ 1L ] <= halfway ) return( threshold )
+    three <- fit.mixture( as.numeric( x ), 3L )
+    if ( min( three$mean ) < ( zero + halfway ) / 2 ) halfway <- mixture.crossing( three, "lower" )
+    min( threshold, halfway )
 }
 
 
@@ -476,7 +658,9 @@ threshold.mixture <- function( x, n.components = 2L, cut = "outer" ) {
 #' @param algorithm One of \code{ag.threshold.algorithms}; unknown names use
 #'   \code{"tail"}.
 #' @param params Named list: \code{tail.fraction},
-#'   \code{mixture.components}, \code{mixture.cut}.
+#'   \code{mixture.components}, \code{mixture.cut} ("separate" cuts between two
+#'   components only where they are clearly apart, see
+#'   \code{\link{threshold.separate}}).
 #'
 #' @return Numeric threshold.
 #'
@@ -487,9 +671,12 @@ compute.threshold <- function( x, algorithm, params = list() ) {
     cut <- as.character( params[[ "mixture.cut" ]] %||% "outer" )
     switch( algorithm,
         kde_min = threshold.kde.min( x ),
-        mixture = threshold.mixture( x, nc, cut ),
+        mixture = if ( cut == "separate" ) threshold.separate( x, params[[ "other.cells" ]] ) else threshold.mixture( x, nc, cut ),
         otsu    = threshold.otsu( x ),
         bimodal = threshold.kde.min( x ),
+        robust_tail = threshold.robust.tail( x, tf ),
+        positive_tail = threshold.positive.tail( x, tf ),
+        blend   = threshold.blend( x, tf ),
         threshold.tail( x, tf ) )
 }
 
@@ -602,36 +789,4 @@ bimodality.ashman.d <- function( x, max.events = 5000L, trim = 0.001, seed = 0L 
         x <- x[ seeded.call( seed, function() sample.int( length( x ), max.events ) ) ]
     fit <- fit.mixture( x, 2L )
     sqrt( 2 ) * abs( diff( fit$mean ) ) / sqrt( sum( fit$sd^2 ) )
-}
-
-
-#' Suggest a threshold algorithm for a gate
-#'
-#' @title Recommend Algorithm
-#'
-#' @description
-#' Threshold gates get \code{"mixture"} when any separation axis looks
-#' bimodal (\eqn{\Delta}BIC above \code{min.delta.bic}), otherwise
-#' \code{"tail"}.  Other gate types keep their algorithm.
-#'
-#' @param gate.def Gate definition.
-#' @param data Matrix of the parent population's events (columns named by
-#'   channel).
-#' @param min.delta.bic \eqn{\Delta}BIC threshold.
-#'
-#' @return Character algorithm.
-#'
-#' @export
-recommend.algorithm <- function( gate.def, data, min.delta.bic = 10 ) {
-    gate.type <- gate.type.of( gate.def )
-    if ( !( gate.type %in% ag.threshold.types ) )
-        return( if ( has.value( gate.def$algorithm ) ) gate.def$algorithm else
-                    if ( gate.type == "free" ) "all" else gate.type )
-    axes <- gate.def$gate.marker.x
-    if ( gate.type == "2dsep" ) axes <- c( axes, gate.def$gate.marker.y )
-    for ( ch in axes )
-        if ( ch %in% colnames( data ) && nrow( data ) >= 100L &&
-             bimodality.delta.bic( data[ , ch ] ) > min.delta.bic )
-            return( "mixture" )
-    "tail"
 }

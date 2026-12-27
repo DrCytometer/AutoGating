@@ -156,7 +156,7 @@ prepare.model <- function( model, fcs.setup ) {
 #' @param ap Autogating parameter object.
 #'
 #' @return List with samples, events.per.sample, seed, rows, per.sample,
-#'   data (the pooled events) and messages.
+#'   donor (of each pooled event), data (the pooled events) and messages.
 #'
 #' @export
 training.set <- function( fcs.setup, ap ) {
@@ -170,6 +170,8 @@ training.set <- function( fcs.setup, ap ) {
     tr <- training.events( fcs.setup, samples, events.per.sample, ap$seed )
     list( samples = samples, events.per.sample = events.per.sample, seed = ap$seed,
           rows = tr$rows, per.sample = tr$per.sample,
+          tissue = unname( sample.tissue( fcs.setup )[ as.character( fcs.setup$fcs.event.sample[ tr$rows ] ) ] ),
+          donor = unname( fcs.setup$fcs.sample.donor[ as.character( fcs.setup$fcs.event.sample[ tr$rows ] ) ] ),
           data = fcs.setup$fcs.expr.data[ tr$rows, , drop = FALSE ], messages = messages )
 }
 
@@ -197,8 +199,104 @@ record.training <- function( model, result, ts ) {
         n_events_pooled       = length( ts$rows ),
         per_sample            = ts$per.sample,
         gate_status           = lapply( result$status, function( s )
-            list( source = s$source, drift = s$drift, flag = s$flag, message = s$message ) ),
+            c( list( source = s$source, drift = s$drift, flag = s$flag, message = s$message ),
+               if ( !is.null( s$borrowed$population ) ) list( borrowed = s$borrowed ),
+               if ( length( s$from.above ) ) list( from.above = as.list( s$from.above ) ) ) ),
         complete              = TRUE )
+    model
+}
+
+
+#' Store the stability of the trained gates in a model
+#'
+#' @title Record Stability
+#'
+#' @param model Gating model after \code{\link{record.training}}.
+#' @param ts Training set (\code{\link{training.set}}).
+#' @param gates Names of the gates to report.
+#' @param n.splits Largest number of splits of the donors; 0 for none.
+#'
+#' @return The model with \code{training.summary$stability} (one entry per
+#'   row of \code{\link{gate.stability}}) and the flags of its unstable
+#'   gates.
+#'
+#' @keywords internal
+record.stability <- function( model, ts, gates, n.splits ) {
+    if ( n.splits < 1L ) return( model )
+    if ( length( unique( ts$donor ) ) < 2L ) {
+        message( "Stability between donors not tested: the training samples come from one donor." )
+        return( model )
+    }
+    tbl <- gate.stability( model, ts, n.splits = n.splits )
+    shared <- lapply( attr( tbl, "gates" ), intersect, gates )
+    kept <- which( lengths( shared ) > 0L )
+    model$training.summary$stability <- lapply( kept, function( i )
+        c( as.list( tbl[ i, ] ), list( gates = as.list( shared[[ i ]] ) ) ) )
+    for ( i in kept[ !is.na( tbl$flag[ kept ] ) ] ) {
+        f <- tbl[ i, ]
+        text <- if ( f$flag == "unstable" )
+            sprintf( "%s threshold depends on the training donors (%s; overlap between halves: median %.2f, lowest %.2f)",
+                     f$channel, f$algorithm, f$overlap, f$overlap.worst )
+        else sprintf( "%s could not be calculated on every half of the donors", f$channel )
+        more <- length( shared[[ i ]] ) - 1L
+        message( sprintf( "Gate '%s'%s: %s", shared[[ i ]][ 1L ],
+                          if ( more ) sprintf( " and %d more", more ) else "", text ) )
+        for ( name in shared[[ i ]] ) {
+            st <- model$training.summary$gate_status[[ name ]]
+            if ( is.null( st ) || !( st$flag %in% c( NA, "unstable" ) ) ) next
+            st$message <- paste( c( if ( nzchar( st$message ) ) st$message, text ), collapse = "; " )
+            st$flag <- "unstable"
+            model$training.summary$gate_status[[ name ]] <- st
+        }
+    }
+    model
+}
+
+
+#' Flag the gates that depend on a flagged gate
+#'
+#' @title Flag Dependent Gates
+#'
+#' @description
+#' A gate is only as good as the gates it takes its cells or its threshold
+#' from.  Every gate without a flag of its own that lies below a gate flagged
+#' "unstable" or "few events", or uses a threshold or reference population of
+#' one, is flagged "upstream", with the name of the flagged gate.
+#'
+#' @param model Gating model after \code{\link{record.training}} and
+#'   \code{\link{record.stability}}.
+#'
+#' @return The model.
+#'
+#' @keywords internal
+flag.dependents <- function( model ) {
+    status <- model$training.summary$gate_status
+    by.name <- gates.by.name( model$gate.definitions )
+    cause <- list()
+    n <- 0L
+    for ( g in ordered.gate.defs( model$gate.definitions ) ) {
+        name <- g$gate.name
+        st <- status[[ name ]]
+        if ( is.null( st ) ) next
+        if ( isTRUE( st$flag %in% c( "unstable", "few events" ) ) ) {
+            cause[[ name ]] <- name
+            next
+        }
+        # A replicated gate shares its origin's settings, not its threshold.
+        eff <- effective.gate.def( g, by.name )
+        eff$origin.gate <- NULL
+        above <- unlist( cause[ intersect( gate.dependencies( eff ), names( cause ) ) ], use.names = FALSE )
+        if ( length( above ) == 0L ) next
+        cause[[ name ]] <- above[ 1L ]
+        if ( !is.na( st$flag ) ) next
+        text <- sprintf( "depends on gate '%s', flagged %s", above[ 1L ], status[[ above[ 1L ] ]]$flag )
+        st$message <- paste( c( if ( nzchar( st$message ) ) st$message, text ), collapse = "; " )
+        st$flag <- "upstream"
+        status[[ name ]] <- st
+        n <- n + 1L
+    }
+    if ( n ) message( sprintf( "%d gate(s) depend on a flagged gate and are flagged \"upstream\".", n ) )
+    model$training.summary$gate_status <- status
     model
 }
 
@@ -225,7 +323,18 @@ record.training <- function( model, result, ts ) {
 #'     is marked).  Gates with a stored boundary are applied as they are.
 #' }
 #' The model's transforms are set to the data's, and its training summary
-#' records the samples and events used.  With \code{ap$figure.training},
+#' records the samples and events used.  With \code{ap$stability.splits}
+#' above 0 and at least two donors, the gates are also trained on halves of
+#' the donors (\code{\link{gate.stability}}); gates that depend on the donors
+#' keep their boundary, are named in a message and are flagged
+#' \code{"unstable"} in the training summary, which stores the table as
+#' \code{stability}.  Tail thresholds of populations with fewer than
+#' \code{ap$borrow.below} events are calculated on the nearest larger
+#' population above (\code{\link{borrow.thresholds}}).  A model with
+#' \code{metadata$backgating = TRUE}, as \code{\link{build.gating.model}} makes
+#' them, is checked with the populations it finds, and gates that cut into
+#' them are moved (\code{\link{backgate}}).  Gates that depend on a
+#' flagged gate are flagged \code{"upstream"}.  With \code{ap$figure.training},
 #' each gate is drawn on the pooled training events in
 #' \code{ap$figure.dir/training} (\code{\link{write.gate.figures}}).  Save
 #' the model for Honeychrome with \code{\link{write.agmodel}}, or edit it in
@@ -278,13 +387,30 @@ define.gates <- function( fcs.setup, ap, model = NULL, retrain = FALSE ) {
         message( msg )
     message( sprintf( "Training %d gate(s) on %d events from %d sample(s).",
                       length( to.train ), length( ts$rows ), length( ts$samples ) ) )
-    result <- train.boundaries( gate.defs, ts$data, done = done, transforms = model$transforms )
+    if ( isTRUE( model$metadata$backgating ) ) {
+        checked <- backgate( model, ts$data, done = done, borrow.below = ap$borrow.below %||% 0L, tissue = ts$tissue )
+        model <- checked$model
+        gate.defs <- model$gate.definitions
+        result <- checked$result
+        report.moves( checked$moves )
+    } else
+        result <- train.boundaries( gate.defs, ts$data, done = done, transforms = model$transforms,
+                                    borrow.below = ap$borrow.below %||% 0L, tissue = ts$tissue )
     for ( g in names( result$status ) ) {
         s <- result$status[[ g ]]
         if ( isTRUE( s$flag %in% c( "failed", "skipped" ) ) )
             message( sprintf( "Gate '%s' not trained: %s", g, s$message ) )
     }
+    borrowed <- vapply( result$status, function( s ) !is.null( s$borrowed$population ), logical( 1 ) )
+    if ( any( borrowed ) )
+        message( sprintf( "%d gate(s) took their tail threshold from a larger population above (see the gate status).",
+                          sum( borrowed ) ) )
+    few <- vapply( result$status, function( s ) isTRUE( s$flag == "few events" ), logical( 1 ) )
+    if ( any( few ) )
+        message( sprintf( "Few events and no larger population to borrow from: %s", paste( names( few )[ few ], collapse = ", " ) ) )
     model <- record.training( model, result, ts )
+    model <- record.stability( model, ts, to.train, ap$stability.splits %||% 0L )
+    model <- flag.dependents( model )
 
     if ( isTRUE( ap$figure.training ) ) {
         dir <- file.path( ap$figure.dir %||% "figures", "training" )

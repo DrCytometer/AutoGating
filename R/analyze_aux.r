@@ -56,9 +56,13 @@ seeded.call <- function( seed, f ) {
 #'     \code{width}; \code{length} is ignored), converted with
 #'     \code{\link{flowjo.biex.to.logicle}}.
 #' }
+#' A FlowJo workspace or a SpectroFlo experiment or worksheet can take the
+#' place of the CSV: the fluorescence channels it has a scale for take that
+#' scale (\code{\link{read.display.scales}}).
 #'
 #' @param transformation.filepath Character or \code{NULL}.  Path to the
-#'   override CSV.  \code{NULL} uses cytometer defaults throughout.
+#'   override CSV, or to a \code{.wsp}, \code{.wspt}, \code{.Expt} or
+#'   \code{.WTML} file.  \code{NULL} uses cytometer defaults throughout.
 #' @param fcs.panel \code{data.frame}.  Panel definition with columns
 #'   \code{dye} and \code{antigen}.
 #' @param fcs.panel.scatter.idx Integer vector.  Scatter-channel row indices.
@@ -95,7 +99,15 @@ read.transformation <- function( transformation.filepath, fcs.panel,
     for ( i in fcs.panel.time.idx )
         params[ fcs.panel$antigen[ i ] ] <- list( NULL )
 
-    if ( !is.null( transformation.filepath ) ) {
+    if ( !is.null( transformation.filepath ) && is.scale.file( transformation.filepath ) ) {
+
+        scales <- read.display.scales( transformation.filepath )
+        matched <- match.display.scales( scales, fj.experiment( fcs.panel ) )
+        for ( i in which( !is.na( matched$parameter ) ) )
+            params[[ matched$channel[ i ] ]] <- scales$transforms[[ matched$parameter[ i ] ]]
+        for ( text in display.scale.messages( scales, matched ) ) message( text )
+
+    } else if ( !is.null( transformation.filepath ) ) {
 
         ovr <- utils::read.csv( transformation.filepath, stringsAsFactors = FALSE )
         stopifnot( "dye" %in% colnames( ovr ) )

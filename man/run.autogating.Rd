@@ -31,6 +31,9 @@ each sample (\code{\link{qc.time}}); otherwise \code{NULL}.}
 tables written to disk.}
 \item{\code{model}}{The model as applied (boundaries in the data's
 transforms).}
+\item{\code{display}}{Where the display events are and how they are
+drawn: dir, files (named by sample), axes and param; \code{NULL}
+when none are kept.}
 }
 }
 \description{
@@ -65,6 +68,10 @@ boundary, drift, flag and message.}
 }
 With \code{ap$time.qc}, the time QC summary of each sample is written to
 \code{ap$time.qc.filename} as well.
+
+With \code{ap$display.events} above 0, that many events of each sample are
+kept in \code{ap$statistics.dir/display_events}, so that populations can be
+drawn after the run (\code{\link{population.figure}}).
 }
 \details{
 Apply a gating model to every sample

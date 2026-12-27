@@ -15,9 +15,12 @@ get.autogating.param(
   activation.gates.filename = NULL,
   model.filename = NULL,
   events.per.sample = 50000L,
+  stability.splits = 10L,
+  borrow.below = 1000L,
   figure.dir = "figures",
   figure.training = TRUE,
   figure.samples = FALSE,
+  display.events = 20000L,
   statistics.dir = "statistics",
   population.statistics.filename = "population_statistics.csv",
   median.statistics.filename = "population_medians.csv",
@@ -41,7 +44,8 @@ loaded \code{get.autogating.param.<cytometer>()} function
 \code{dye}, \code{antigen}, and \code{type}.}
 
 \item{experiment.filename}{Character.  Path to the experiment CSV file with
-columns \code{filename}, \code{sample}, and \code{gate.calculation}.}
+columns \code{filename}, \code{sample}, and \code{gate.calculation},
+and optionally \code{donor} and \code{batch}.}
 
 \item{compensation.filename}{Character or \code{NULL}.  Path to a square
 compensation matrix CSV.  \code{NULL} disables spectral compensation.}
@@ -51,8 +55,12 @@ per-experiment transformation override CSV keyed by \code{dye}, with
 either Gating-ML columns (\code{id}, \code{scale.t}, \code{linear.a},
 \code{logicle.w}, \code{logicle.m}, \code{logicle.a}, \code{log.m}) or
 FlowJo biex columns (\code{max.range}, \code{pos}, \code{neg},
-\code{width}); see \code{\link{read.transformation}}.  \code{NULL}
-uses the cytometer defaults in \code{ap$transform.defaults}.}
+\code{width}); see \code{\link{read.transformation}}.  A FlowJo
+workspace (\code{.wsp}, \code{.wspt}) or a SpectroFlo experiment or
+worksheet (\code{.Expt}, \code{.WTML}) can take its place, whose
+display scales are then used (\code{\link{read.display.scales}}).
+\code{NULL} uses the cytometer defaults in
+\code{ap$transform.defaults}.}
 
 \item{population.gates.filename}{Character or \code{NULL}.  Path to an R
 source file or RDS file containing the population gate definition list.
@@ -70,6 +78,15 @@ instead of the gate definition files; see \code{\link{define.gates}}.}
 sample for gate calculation (0 = all).  Default \code{50000L}, as in
 Honeychrome.}
 
+\item{stability.splits}{Integer.  Number of times the training donors are
+split into halves to test whether each gate depends on them
+(\code{\link{gate.stability}}); 0 skips the test.  Default \code{10L}.}
+
+\item{borrow.below}{Integer.  Tail thresholds of a population with fewer
+pooled training events than this are calculated on the nearest population
+above it with at least 10,000 (\code{\link{borrow.thresholds}}); 0 always
+uses the population itself.  Default \code{1000L}.}
+
 \item{figure.dir}{Character.  Directory of the gate figures.  Default
 \code{"figures"}.}
 
@@ -80,6 +97,10 @@ Default \code{TRUE}.}
 \item{figure.samples}{Logical.  Draw each gate on each sample in
 \code{\link{run.autogating}} (\code{figure.dir/<sample>}); one PNG
 per gate and sample.  Default \code{FALSE}.}
+
+\item{display.events}{Integer.  Events of each sample kept by
+\code{\link{run.autogating}} for drawing populations after the run
+(\code{\link{population.figure}}); 0 keeps none.  Default \code{20000}.}
 
 \item{statistics.dir}{Character.  Directory where output CSV statistics are
 written.  Default \code{"statistics"}.}

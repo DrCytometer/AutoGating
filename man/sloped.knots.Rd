@@ -31,7 +31,8 @@ events for a sloped threshold.
 Fits the sloped threshold on one axis (\code{\link{fit.sloped.threshold}})
 and multiplies each knot's threshold by the axis's threshold factor in
 raw units.  A rare-population threshold is closed off above its top knot
-(\code{\link{closed.off.knots}}).
+(\code{\link{closed.off.knots}}); a split boundary is given the zero of the
+other channel.
 }
 \details{
 Knots of a sloped threshold, multiplied by the threshold factor

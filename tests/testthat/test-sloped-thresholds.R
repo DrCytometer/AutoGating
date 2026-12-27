@@ -328,3 +328,36 @@ test_that( "a sloped mixture boundary passes through the straight mixture thresh
     expect_gt( fit$knots[ nrow( fit$knots ), 2 ] - fit$knots[ 1L, 2 ], 0.05 )
     expect_lt( curve.values( tail$knots, mid ), t0 - 0.02 )
 } )
+
+test_that( "a sloped threshold follows the drift of the negatives and never falls", {
+    set.seed( 8 )
+    n <- 30000
+    c <- stats::runif( n )
+    up <- 0.2 + 0.25 * c + stats::rnorm( n, 0, 0.03 )
+    # 3% positives, all at the low end of the other channel.
+    rare <- c < 0.3 & stats::runif( n ) < 0.1
+    up[ rare ] <- stats::rnorm( sum( rare ), 0.6, 0.03 )
+    for ( algorithm in c( "tail", "robust_tail", "blend" ) ) {
+        knots <- fit.sloped.threshold( up, c, algorithm )$knots
+        rise <- curve.values( knots, 0.9 ) - curve.values( knots, 0.1 )
+        expect_equal( rise, 0.2, tolerance = 0.25 )
+        expect_false( is.unsorted( knots[ , 2 ] ) )
+    }
+    # Negatives that are wider at the low end do not raise the line there.
+    narrowing <- 0.3 + stats::rnorm( n ) * ( 0.06 - 0.04 * c )
+    expect_false( is.unsorted( fit.sloped.threshold( narrowing, c, "robust_tail" )$knots[ , 2 ] ) )
+} )
+
+test_that( "a sloped mixture threshold falls at most one spread below the straight one", {
+    set.seed( 12 )
+    n <- 12000
+    other <- stats::runif( n, 0.1, 0.6 )
+    # Mostly positive at the high end of the other marker, where the few cells
+    # below the threshold are the lower end of the positives.
+    positive <- stats::runif( n ) < ifelse( other > 0.35, 0.95, 0.35 )
+    v <- ifelse( positive, stats::rnorm( n, 0.36, 0.05 ), stats::rnorm( n, 0.18, 0.05 ) )
+    t0 <- compute.threshold( v, "mixture", list() )
+    knots <- fit.sloped.threshold( v, other, "mixture", list() )$knots
+    expect_true( all( diff( knots[ , 2 ] ) >= 0 ) )
+    expect_gt( min( knots[ , 2 ] ), t0 - 0.09 )
+} )

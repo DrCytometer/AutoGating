@@ -21,6 +21,10 @@ differential.statistics(
   fdr.scope = "global",
   use.stats.parent = TRUE,
   min.parent.events = ds.defaults$min.parent.events,
+  run.counts = FALSE,
+  counts.anchor = NULL,
+  counts.method = "moderated",
+  run.variance = FALSE,
   run.markers = TRUE,
   markers.population.first = TRUE,
   exclude.gating.markers = TRUE,
@@ -66,6 +70,18 @@ one fit) or "pairwise" (every pair, each on its own samples).}
 
 \item{min.parent.events}{Smallest parent measured.}
 
+\item{run.counts}{Test the events relative to an anchor population.}
+
+\item{counts.anchor}{Key of the anchor population of the counts, "root"
+for all events or "parent" for each population's parent; by default the
+model's anchor (\code{\link{anchor.population}}).}
+
+\item{counts.method}{"moderated" or "ql" (see the file header; "ql" needs
+\pkg{edgeR}).}
+
+\item{run.variance}{Also work out how much of the variation goes with each
+variable (\code{\link{variance.table}}).}
+
 \item{run.markers}{Test marker medians.}
 
 \item{markers.population.first}{Stage-wise FDR with populations as
@@ -83,14 +99,17 @@ there as CSV files.}
 \code{output.dir} (\code{\link{write.differential.figures}}).}
 }
 \value{
-List with frequencies (results), frequency.values (\\% of the
-denominator, samples x populations), markers, marker.values,
+List with frequencies (results), frequency.values (\% of the
+denominator, samples x populations), counts, count.values (events) and
+counts.anchor when the counts are tested, markers, marker.values,
+variance (a list with frequencies and markers) when asked for,
 comparisons, samples, groups (sample -> group), group.levels,
 pairing.mode and notes.
 }
 \description{
-Tests the population frequencies (log2 odds within the parent) and the
-marker medians of every population between groups of samples, as
+Tests the population frequencies (log2 odds within the parent),
+optionally the counts relative to an anchor population, and the marker
+medians of every population between groups of samples, as
 Honeychrome Automated Gating does; the method is described in the file
 header of \code{differential_statistics.R}.
 }

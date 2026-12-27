@@ -1,3 +1,249 @@
+# AutoGating 0.5.0
+
+## New
+
+* Human plasmablasts are gated with an ellipse on CD27 and CD38 where they lie apart
+  from the other B cells, and by the two thresholds elsewhere. A mixture on the CD27+
+  B cells gives the ellipse; it is used when at least 40% of the cells inside belong to
+  the population and the cells are less dense at its lower edge than in its centre
+  (`ag.bright.outline`). This is decided once, on all training samples together. CD20 is still cut where it is stained; without it,
+  the second cut on CD38 is left out for the ellipse. The ellipse is stored in the model
+  (`outlines`, tissue "all") and holds for every tissue, blood included.
+* Mouse panels in `build.gating.model( species = "mouse" )`:
+  * The Cells gate is drawn from landmarks: a lymphoid marker (CD4, else CD3, CD19,
+    B220 or CD8) and a myeloid one (CD11b, else Gr-1, Ly6G, Ly6C or F4/80). Small dying
+    T cells are always left out, at the dip in forward scatter below the T cells of full size.
+  * CD45 is cut by a mixture, or below all cells where hardly any is negative, as in
+    spleen, lymph node and blood.
+  * CD45.1 and CD45.2 separate the genotypes: a gate on one marker, or on both where both
+    are stained. The threshold is set once, on all leukocytes, and copied to every cell type,
+    where it is the last gate.
+  * Injected CD45 (also named ivCD45 or injCD45) is gated in the same way, by a mixture
+    of three components of which only the uppermost is positive.
+  * T cells are gated in two steps: by CD3 and CD19, and then by a limit on side scatter
+    (algorithm "lymphocytes"), four spreads above the peak of the T cells. It keeps large
+    autofluorescent cells of tissues such as lung and skin out of the T cells.
+  * Macrophages of tissues, which carry less CD45 than other leukocytes, are kept in the
+    CD45 gate: its threshold is lower for cells positive for CD11b (else CD64 or F4/80).
+    They are offered as "CD45low macrophage" with any panel that has these markers.
+  * Where these cells form a population of their own (brain, liver, skin), they are gated
+    with an ellipse on CD11b and CD45 instead of the two thresholds. Its shape is held near
+    a common one and its centre is found in each tissue; other tissues keep the thresholds.
+    `ag.outline$width` (0.98), or `gate.param$outline.width` of a gate, sets how wide it
+    is. A model stores one ellipse per tissue (`outlines` in the boundary entries); models
+    without them are read and applied as before, and programs that do not know them use the
+    thresholds, which are stored as well.
+  * TCRgd on T cells is cut by a mixture of three components, above the two lower ones,
+    which keeps dim alpha-beta T cells out of the gamma-delta T cells.
+* Cell types that live in one tissue are offered for samples of that tissue only:
+  `gateable.populations( tissue = "Brain" )`. Microglia, border-associated macrophages (BAM),
+  disease-associated microglia (DAM), oligodendrocytes, astrocytes and sinusoidal
+  endothelial cells of the liver (LSEC) have gating definitions for this
+  (`inst/extdata/tissue_cell_types.csv`), as have human Langerhans cells. Human macrophages
+  are offered for any tissue but blood. `detect.tissue()` reads the tissues from file names;
+  the app takes them from there, and they can be changed on the Setup page.
+  With several tissues in one model, such a population is left out of the samples whose
+  names mention other tissues (`run.gating( tissue = )`), and the thresholds of its gate are
+  calculated on the samples of its tissue.
+* `detect.species()` scores a marker list from mouse (-1) to human (1). The app sets the
+  species from it when an experiment is opened and shows the markers that decided; the
+  species can still be changed, and the choice is kept for the same markers.
+* `build.gating.model()` for human panels cuts gamma-delta T cells by a blend of tail and
+  mixture instead of the tail alone, which lost them where TCRgd is dim, and places the
+  tail closer to the negative cells (`tail.fraction` 0.01) in the gates of regulatory T
+  cells, conventional CD8 T cells and natural killer cells (`ag.tail.fractions`).
+* Backgating of a threshold on one marker that divides two named populations takes at most
+  half of the cells beyond it, since no other marker shows whose cells they are.
+* `backgate()` checks each gate with the populations found below it. A population
+  is found again without the marker of the gate, which shows whether it runs on
+  past the threshold; a threshold that cuts into a population is moved to the far
+  edge of that population, but not into other cells, and the gates are trained and
+  checked again. The moves are kept in the model (`gate.param` `threshold.shift.x`,
+  `threshold.shift.y`) and added whenever the gate is calculated. Models from
+  `build.gating.model()` are trained this way by `define.gates()` and in the app;
+  set `metadata$backgating` to `FALSE` to train without. Models made from drawn
+  gates are trained as before.
+* Human CD45 is cut by a mixture where a viability gate lies above it, since debris and
+  erythrocytes can outnumber the leukocytes.
+* Human panels with CD15 or CD66b separate granulocytes (population "Non-granulocyte")
+  before natural killer cells, dendritic cells, innate lymphoid cells, basophils and stem
+  cells are gated. Monocytes, which are dim in CD15, are gated beside this step.
+* Human plasmablasts are gated in two steps: CD27+ CD38+ B cells, and among them the
+  cells without CD20 or, where CD20 is not stained, the brighter ones in CD38.
+* Human stem cells and innate lymphoid cells get a second, lower cut on lineage markers
+  first, at the upper end of cells that lack the marker (`clean` in `gate_markers`): CD3
+  for both, CD14 and CD11c for stem cells. Stem cells are then the brighter CD34+ cells.
+* Backgating returns a threshold to its own place where it would have to move by the
+  largest allowed distance. The clean-up gates (viability, CD45) move by half of that
+  at most (`ag.backgate$max.clean.up`) and stay there.
+  It also returns there when it is pulled clearly one way and then clearly the other
+  (`ag.backgate$both.ways`).
+* Backgating checks the singlet gate too. When a cell type found by its markers loses clearly
+  more cells there than the others (`ag.backgate$lost.singlets`), as monocytes can, the lower
+  edge of the gate moves down, but not as far as the doublets.
+* The viability threshold of human models from `build.gating.model()` follows the living cells along side
+  scatter (SSC-A), because large and granular cells take up more of the dye. Without SSC-A
+  it is straight.
+* `build.gating.model()` has rules for single markers (`ag.marker.rules`): CCR7 on
+  the CD45RA- (or CD45RO+) T cells, between its two lowest levels on CD4; CD45RA on CD8
+  T cells between its two lowest levels; CD123 at the gap below basophils and
+  plasmacytoid dendritic cells; CD1c with the negative cells of all dendritic cells;
+  CD56 of NK cells and ILCs with the negative cells of all non-T non-B cells. Its
+  singlet gate is `singlets_mixture`, which keeps large monocytes.
+* The first gate of `build.gating.model()` is drawn from landmarks when CD3 and CD14
+  are stained (algorithm "landmarks" of a gate on forward against side scatter).
+  Viable, CD45+ cells positive for CD3, CD4, CD14, CD16 or CD56 are found without a scatter
+  gate, and the gate is the outline of where they lie, so monocytes stay in and debris
+  stays out. A second peak of small CD3+ cells is left out where dead cells are much
+  more frequent at that size. New outline gates in the app start with it too.
+* `build.gating.model( sample = "whole blood" )`, also a choice on the app's Setup page, draws
+  the Cells gate of human samples for granulocytes too: CD16+ cells are kept when they are
+  smaller than T cells, and granulocytes without a landmark marker get an outline of their own.
+
+* The app has a new layout and eleven pages: Data, Transforms, Setup,
+  Hierarchy, Train, Run, Results, Populations, Explore, Enrichment and Export. Setup makes gates in four ways: Auto
+  (every population the panel can gate, and your own), Draw (polygons, rectangles and
+  quadrants), Convert (a FlowJo workspace) and Load (an `.agmodel` file, with its
+  channels matched to the panel). Drawn and imported gates are shown beside the
+  calculated gate proposed for each. Data starts from a folder of FCS files, Run
+  gates every sample in a separate R process that goes on when the app is closed,
+  and Results shows the tables and compares groups. The app now also needs shinyjs,
+  callr and ps, and no longer bslib.
+* `drawn.gates()` turns drawn polygons, rectangles and quadrants into gate
+  definitions, joining shapes that are sides or quadrants of one gate.
+* `gate.stability()`: how far each gate moves when it is trained on other
+  donors, as the overlap of the cells selected by gates trained on two halves
+  of the training donors. `define.gates()` runs it after training
+  (`stability.splits` in `get.autogating.param()`, 0 to skip), names the gates
+  that depend on the donors and flags them "unstable" in the training summary.
+* Two threshold algorithms. `robust_tail` takes the width of the negative
+  population from all of its lower side by robust regression, so outliers
+  hardly move it. `blend` is a weighted mean of `robust_tail` and a 2-component
+  mixture, nearer to the mixture the better its components separate; new
+  gates start with it. Existing gates keep their algorithm, and `tail` is
+  unchanged.
+* `positive_tail`, the lower edge of the positive population, for a marker that
+  nearly all cells carry. `recommend.algorithm()` chooses it from 90% expected
+  positive cells, and `convert.imported.gates()` (new argument `species`) no
+  longer uses `tail` where most cells of the parent are expected to be positive.
+* `convert.imported.gates()` places more thresholds where they were drawn. A marker
+  that most of the parent carries is replicated from a population above that has
+  negative cells, also in gates with two markers. CCR7 on CD4 T
+  cells is calculated on the CD45RA- cells (`gate.param` `within.x`, `within.y`: one
+  threshold on the cells on one side of the other). A 3-component mixture is
+  tried on markers with three levels in the expression table (CD56, CD16) or with two
+  different edges drawn on the population or below it. Gates on two markers get
+  sloped thresholds unless straight ones fit the drawn gate clearly better. A
+  marker positive on under 10% of the parent takes `tail` or `blend`. `robust_tail`
+  replaces `tail` where outliers below the negatives push `tail` far up, unless
+  `tail` fits the drawn gate clearly better. A shape drawn around the
+  double negatives keeps its three quadrants, a marker that a gate does not use is
+  left out, and monocytes drawn on scatter become a mixture on side scatter.
+* The Treg gate, FOXP3 against CD127, gets a boundary calculated on the CD127- and
+  the CD127+ cells separately (`gate.param` `slope.negatives = "split"`): a mixture on
+  the CD127- cells and the robust tail of the CD127+ cells, joined by a line that
+  falls gently towards the FOXP3 background one level up on the CD127- side and
+  levels off on the CD127+ side. So do CD56 against CD16 on NK cells, CD3 against
+  CD27 on B cells, and CD123 against CD45 (with `blend` for the mixture, and without
+  a threshold on CD45). `convert.imported.gates()` and `build.gating.model()`
+  use it for these pairs of markers. In the app it is "Each side of the other marker" in
+  the gate editor, for any gate with two markers. IL-7R and IL-7Ra are read as CD127.
+* Every other gate on two markers now gets the same kind of sloped boundary by default
+  (`slope.negatives = "auto"`), in `build.gating.model()` and
+  `convert.imported.gates()`. A threshold stays straight where the cells positive for
+  the other marker do not show the negatives (two markers of the same cells, such as
+  CD19 and CD20), where the negatives reach no higher there, and for IgD against
+  CD27, CD38 against CD24 and CD21 against CD27. In the app it is "Each side, where both show the negatives".
+* In these gates, the threshold of a marker that most cells of the parent carry (CD127
+  on CD4 T cells) is taken from the populations above, which have more negative cells.
+  It is calculated on all viable leukocytes, a mixture with two components, and pulled
+  towards the negatives of each population on the way down, by their number. It is used
+  only where no more of the gated cells lie on it than on the threshold calculated from
+  the population itself, and no population of its own lies between the two. Mixtures with
+  three components (CD45RA on CD8 T cells) keep their own threshold. The message of the
+  gate in the training summary says when it was used.
+* A threshold switched to "replicate" in the gate editor starts from a mixture with two
+  components.
+* Human NK cells are gated in two steps when CD161 and CD16 are stained: CD161 against
+  CD56, keeping the cells positive for either, then CD16 against CD56, which leaves the
+  CD16- CD56- cells (ILCs) out. CD16+ cells without CD56 and CD161 stay out of the NK gate,
+  and NK cells with little CD56 stay in. Without CD161 the gate is CD56+ CD14-, as before.
+* A split boundary no longer has a step at the other marker's zero when the cells
+  below the split lie at zero themselves (CD56 against CD16).
+* `import.transform()` puts the events on the display scales stored in a FlowJo
+  workspace (`.wsp`, `.wspt`) or a SpectroFlo experiment or worksheet (`.Expt`,
+  `.WTML`); `read.display.scales()` reads them. The file can also be given as
+  `transformation.filename`. In the app, the Transforms page takes the scales of
+  such a file, and Convert uses those of the workspace unless told not to.
+* `recommend.algorithm()` chooses the algorithm of each threshold, and the
+  population it is calculated on, from the expected expression of the marker
+  instead of from a mixture fit to the data. It takes the model's gate
+  definitions and channel map and returns the changed definition with the
+  reasons. `marker.expression()` is the table behind it: percentage positive,
+  density peaks and brightness by cell type and marker, from human blood, spleen
+  and lymph node panels. `population.cell.types()` shows which populations of a
+  model are recognised by name. In the app, "Recommend algorithm" fills in the
+  form.
+* Gating models without drawn gates. `gateable.populations()` lists the cell
+  types that a panel can gate, `plan.populations()` makes a gating plan for the
+  chosen ones and every population they are gated from, and
+  `build.gating.model()` turns the plan into gates with their algorithms.
+  `plan.hierarchy()` makes the plan from population names in a hierarchy of your
+  own and `plan.flowjo.hierarchy()` from the names in a FlowJo workspace. A plan
+  is a data frame that can be edited; names that are not understood stay in it
+  with a note. In the app, use Auto on the Setup page, or Convert with "The names
+  and their hierarchy" for a FlowJo workspace.
+* `immune.state.enrichment()`: which immune states, such as CD8 T-cell exhaustion,
+  differ between groups of samples. It is Honeychrome's Flow Set Enrichment
+  Analysis: gene set enrichment analysis with lists of cell types and markers in
+  place of gene sets, tested by permuting the sample labels. It needs 30 samples
+  in the two groups compared and 10 in each. `enrichment.library()` holds the
+  states for human and for mouse, a draft shared with Honeychrome, and reads your
+  own; `match.immune.states()` shows what each row is matched to. In the app, use
+  the Enrichment page.
+* Populations page in the app: choose a population from the list, or click it in a
+  results table, volcano plot or effect map, and see where it is gated in the pooled
+  events of each group, its frequency in every sample as violin plots with the test
+  result, and the medians of its markers. The figures save as PNG, PDF or SVG.
+  Runs keep up to 20,000 events of each sample for this (`display.events` in
+  `get.autogating.param()`, 0 for none); gate the samples again to see the biplots
+  of an older run.
+* `trend.statistics()`: how frequencies, counts and marker medians change with a
+  number such as age or time, as a straight line or a smooth curve, over all samples
+  or for each group, with a test of whether the groups change differently.
+  Populations that change alike can be put into patterns.
+* `differential.statistics()` can also compare cell counts relative to an anchor
+  population (`run.counts`), with limma or with edgeR's quasi-likelihood test, set
+  the smallest difference that matters, and list how much of the variation between
+  samples each known factor accounts for (`run.variance`).
+* `trend.enrichment()`: which immune states follow a number.
+* `state.coherence()`: whether the features of an immune state rise and fall
+  together across samples, whether that differs between groups, and which states are
+  correlated.
+* `sample.pca()`, `group.prediction()` and `immune.age.model()`: a map of the samples
+  by principal components, how well the populations predict the group (lasso and
+  random forest, tested on samples held out) with the shortest list of populations
+  that does so, and an age predicted from the populations. In the app, use the
+  Explore page.
+* `write.result.report()`: the results of a run in one HTML file, which prints to
+  PDF. In the app, use the Export page.
+* Mouse as well as human: these functions take `species = "mouse"`. The cell type
+  database has gating definitions for both, and `marker.expression()` has mouse
+  levels for T cell markers from blood, spleen and lymph nodes. In the
+  app, choose the species at the top of Auto on the Setup page.
+* The gate editor sets the number of populations in a mixture and its cut.
+* Tail thresholds of populations with fewer than 1,000 pooled training events
+  (`borrow.below` in `get.autogating.param()`, 0 to switch off) are calculated
+  on the nearest population above them with at least 10,000 events. The gating
+  status names the population used. A gate without such a population above it is
+  trained on its own events and flagged "few events". A `robust_tail` threshold
+  is also taken from a population above when most of the parent's cells are
+  positive, so that their peak would be taken for the negative one.
+* Gates that take their cells or their threshold from a gate flagged "unstable"
+  or "few events" are flagged "upstream", with the name of the flagged gate.
+* The experiment file can have `donor` and `batch` columns
+  (`create.experiment.file( ..., donor.col, batch.col )`).
+
 # AutoGating 0.4.1
 
 ## New
@@ -40,6 +286,11 @@
   tail and with the best mixture, and in `repeats` the gate above whose
   thresholds a gate repeats (drawn on the same channels with the same
   edges).
+* Sloped thresholds are traced differently: in each slice of the other marker, the
+  robust tail of the negatives there, instead of the mirror image of their lower
+  edge about one peak. The line now rises where the negatives shift up as a whole
+  (FoxP3 along CD127) and never falls towards the bright end of the other marker.
+  Models with sloped thresholds have to be trained again to use it.
 * Sloped boundaries with algorithm "mixture" are shifted to cross the
   straight mixture threshold at the negatives' median on the other channel,
   instead of sitting where a tail threshold would.

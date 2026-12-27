@@ -21,7 +21,7 @@ Volcano plots, effect maps and group plots of the frequency and marker
 tests (see the file header of \code{differential_figures.R}), as PNG
 files written with \pkg{ragg}: \code{frequency_volcano.png},
 \code{frequency_effects.png}, \code{frequency_groups.png} and the same
-for \code{marker_}.  Effect maps and group plots are written only when
+for \code{count_} and \code{marker_}.  Effect maps and group plots are written only when
 something is significant.
 }
 \details{

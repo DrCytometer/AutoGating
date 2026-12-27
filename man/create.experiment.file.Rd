@@ -9,7 +9,9 @@ create.experiment.file(
   fcs.dir,
   filename = "fcs_experiment.csv",
   sample.col = "Sample",
-  condition.col = NULL
+  condition.col = NULL,
+  donor.col = NULL,
+  batch.col = NULL
 )
 }
 \arguments{
@@ -29,6 +31,12 @@ Default \code{"Sample"}.}
 \item{condition.col}{Character scalar or \code{NULL}.  Name of the column
 in \code{metadata} to write as the \code{Group} column in the output.
 \code{NULL} omits this column.  Default \code{NULL}.}
+
+\item{donor.col, batch.col}{Character scalar or \code{NULL}.  Names of the
+columns in \code{metadata} with the donor each sample came from and the
+batch it was acquired in, written as \code{donor} and \code{batch}.
+Donors are used by \code{\link{gate.stability}}.  \code{NULL} omits
+the column.  Default \code{NULL}.}
 }
 \value{
 The experiment manifest data frame (invisibly), with columns:
@@ -41,6 +49,8 @@ The experiment manifest data frame (invisibly), with columns:
 \item{\code{Group}}{Character (only present when \code{condition.col}
 is not \code{NULL}).  Condition / group label from
 \code{metadata[[condition.col]]}.}
+\item{\code{donor}, \code{batch}}{Character (only present when
+\code{donor.col} / \code{batch.col} is not \code{NULL}).}
 }
 }
 \description{
@@ -49,7 +59,8 @@ pipeline.  For each row of \code{metadata}, the function searches
 \code{fcs.dir} for an FCS filename that contains the sample identifier
 (case-insensitive partial match), then writes a CSV with columns
 \code{filename}, \code{sample}, \code{gate.calculation}, and, if a
-\code{condition.col} is specified, \code{Group}.
+\code{condition.col} is specified, \code{Group}; \code{donor} and
+\code{batch} are added when their columns are given.
 
 The resulting file is written to \code{filename} and returned invisibly as
 a data frame so the caller can inspect it before proceeding.

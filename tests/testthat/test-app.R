@@ -1,0 +1,79 @@
+# The functions of the app's pages that need no browser.
+
+app.functions <- function() {
+    skip_if_not_installed( "shiny" )
+    skip_if_not_installed( "DT" )
+    dir <- system.file( "shiny", "modules", package = "AutoGating" )
+    if ( !nzchar( dir ) ) skip( "The app is not installed." )
+    env <- new.env( parent = asNamespace( "AutoGating" ) )
+    suppressPackageStartupMessages( library( shiny ) )
+    for ( f in list.files( dir, full.names = TRUE ) ) sys.source( f, envir = env )
+    env
+}
+
+test_that( "shapes sent by the browser keep open sides", {
+    env <- app.functions()
+    s <- env$shape.geometry( list( kind = "rectangle", lower = list( 0.2, NULL ), upper = list( 0.8, 0.5 ) ) )
+    expect_equal( s, list( lower = c( 0.2, NA ), upper = c( 0.8, 0.5 ) ) )
+    s <- env$shape.geometry( list( vertices = list( list( 0, 0 ), list( 1, 0 ), list( 1, 1 ) ) ) )
+    expect_equal( s$vertices, rbind( c( 0, 0 ), c( 1, 0 ), c( 1, 1 ) ) )
+} )
+
+test_that( "the script of a run gives the parameters in use", {
+    env <- app.functions()
+    ap <- get.autogating.param( "symphony", data.dir = tempdir(), panel.filename = "p.csv", experiment.filename = "e.csv", seed = 7L )
+    ap$figure.width <- 4
+    p <- env$run.parameters( ap, list( panel.filename = "run_inputs/panel.csv", experiment.filename = "run_inputs/experiment.csv" ),
+                             list( figure.samples = TRUE, time.qc = FALSE, worker.n = 2L ) )
+    expect_equal( p$other, list( figure.width = 4 ) )
+    text <- env$run.script( tempdir(), p )
+    made <- new.env( parent = asNamespace( "AutoGating" ) )
+    code <- parse( text = text )
+    keep <- vapply( code, function( e ) any( all.vars( e ) == "ap" ) && !any( all.names( e ) %in% c( "setup.autogating", "run.autogating", "sample.qc" ) ),
+                    logical( 1 ) )
+    for ( e in code[ keep ] ) eval( e, made )
+    expect_equal( made$ap$figure.width, 4 )
+    expect_equal( made$ap$seed, 7L )
+    expect_true( made$ap$figure.samples )
+    expect_equal( made$ap$figure.limits, ap$figure.limits )
+} )
+
+test_that( "the state of a run is read from its log", {
+    env <- app.functions()
+    dir <- tempfile()
+    dir.create( dir )
+    expect_equal( env$run.state( dir )$overall, "not started" )
+    log <- file.path( dir, env$run.log.file )
+    writeLines( c( "Gating a (1 of 3)", "Gating b (2 of 3)" ), log )
+    st <- env$run.state( dir )
+    expect_equal( st[ c( "overall", "samples", "sample.n" ) ], list( overall = "stopped", samples = 2L, sample.n = 3L ) )
+    cat( "Run finished.\n", file = log, append = TRUE )
+    expect_equal( env$run.state( dir )$overall, "finished" )
+} )
+
+test_that( "agreement is the lowest F1 score of the shared populations", {
+    env <- app.functions()
+    expect_equal( env$event.agreement( list( a = 1:4, b = 1:2 ), list( a = 1:4, b = 2:3 ) ), 0.5 )
+    expect_true( is.na( env$event.agreement( list( a = 1:4 ), NULL ) ) )
+} )
+
+test_that( "the tissues are those of the file names until others are chosen for the same files", {
+    env <- app.functions()
+    env$training.set <- function( ... ) list( messages = NULL, data = matrix( 0, 0, 1 ), rows = 1:3, samples = "a" )
+    open <- function( files, saved = list() ) {
+        setup <- list( fcs.sample.filename = files, fcs.sample = sub( ".fcs", "", files, fixed = TRUE ), fcs.marker = list( CD45 = "CD45" ),
+                       fcs.expr.data = matrix( 0, 1, 1, dimnames = list( NULL, "CD45" ) ) )
+        out <- NULL
+        testServer( function( input, output, session ) {
+            engine <- env$gating.engine( function( ... ) NULL, list( setup = saved ) )
+            isolate( engine$install.data( setup, list() ) )
+            out <<- isolate( list( tissue = engine$rv$tissue, tissue.for = engine$rv$tissue.for ) )
+        }, NULL )
+        out
+    }
+    first <- open( c( "Brain_1.fcs", "Liver_1.fcs" ) )
+    expect_equal( first$tissue, c( "Brain", "Liver" ) )
+    expect_equal( open( c( "Brain_1.fcs", "Liver_1.fcs" ), list( tissue = "Skin", tissue.for = first$tissue.for ) )$tissue, "Skin" )
+    expect_null( open( c( "Brain_1.fcs", "Liver_1.fcs" ), list( tissue = NULL, tissue.for = first$tissue.for ) )$tissue )
+    expect_equal( open( "Spleen.fcs", list( tissue = "Skin", tissue.for = first$tissue.for ) )$tissue, "Spleen" )
+} )

@@ -19,7 +19,8 @@ Builds a gate definition from the fields described in the file header of
 \code{gate_editing.R}.  Fields of \code{old} the form does not show
 (number, statistics parents, drawn shapes, other parameters, population
 flags) are kept, except that an axis switched to the mixture algorithm
-from another starts from the default mixture (2 components, outer cut).
+from another starts from the default mixture (2 components, outer cut), as does
+an axis switched to a threshold replicated from another population.
 }
 \details{
 Gate definition from form fields

@@ -4,7 +4,7 @@
 \alias{population.masks}
 \title{Population Masks}
 \usage{
-population.masks(gate.def, boundary, data, axis.limits = NULL)
+population.masks(gate.def, boundary, data, axis.limits = NULL, tissue = NULL)
 }
 \arguments{
 \item{gate.def}{Effective gate definition.}
@@ -14,6 +14,12 @@ population.masks(gate.def, boundary, data, axis.limits = NULL)
 \item{data}{Event matrix (columns named by channel).}
 
 \item{axis.limits}{Named list of display limits, or \code{NULL}.}
+
+\item{tissue}{Tissues of the events, one value for all or one per event
+(\code{\link{sample.tissue}}).  Where a population has an outline for a
+tissue (\code{\link{add.tissue.outlines}}), it replaces the thresholds for
+the events of that tissue; so does the one outline for all tissues that a
+bright population can have (\code{\link{add.bright.outline}}).}
 }
 \value{
 Named list population -> logical vector over the rows of

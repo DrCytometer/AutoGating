@@ -62,7 +62,7 @@
 fj.ellipse.vertices <- 10L
 fj.histogram.mixture.frequency <- 0.25
 fj.layout <- list( grid = 80L, min.cover = 0.25, undrawn.weight = 0.25, edge.tolerance = 0.1,
-                   display = c( -0.05, 1.05 ), scatter.overlap = 0.1 )
+                   display = c( -0.05, 1.05 ), scatter.overlap = 0.1, corner.cost = 0.05 )
 fj.name.sep <- " \u203a "
 
 
@@ -292,7 +292,7 @@ fj.plan.gate <- function( grp ) {
     if ( all( is.na( first$signs ) ) )
         return( list( gate.type = "free", sep = NA_integer_, regions = rep( "inside", n ),
                       algorithm = "cells" ) )
-    layout <- if ( n > 1L ) fj.quadrant.layout( grp ) else NULL
+    layout <- if ( n > 1L ) fj.quadrant.layout( grp ) else fj.corner.layout( first )
     if ( !is.null( layout ) )
         return( c( layout, list( algorithm = "mixture" ) ) )
     list( gate.type = "2dsep", sep = NA_integer_, algorithm = "mixture",
@@ -456,6 +456,38 @@ fj.quadrant.layout <- function( grp ) {
     total <- colSums( costs$cost )
     s <- which( distinct )[ which.min( total[ distinct ] ) ]
     fj.layout.at( grid, costs, s, seq_along( grp ) )
+}
+
+
+#' Layout of a shape drawn around a corner
+#'
+#' @title FlowJo Corner Layout
+#'
+#' @description
+#' A shape in the form of an L covers three quadrants (cells positive for
+#' either of two markers, drawn around the double negatives); its extent
+#' alone does not show that.
+#'
+#' @param piece Piece drawn on two threshold channels.
+#'
+#' @return Layout (see \code{fj.layout.at}) with a region of three quadrants,
+#'   or \code{NULL} when they do not reproduce the shape within
+#'   \code{fj.layout$corner.cost} of the cells it covers, or the corner left
+#'   out is smaller than \code{fj.layout$min.cover} of the extent on an axis.
+#'
+#' @keywords internal
+fj.corner.layout <- function( piece ) {
+    grid <- fj.layout.grid( list( piece$shape$boundary ) )
+    if ( is.null( grid ) ) return( NULL )
+    costs <- fj.layout.costs( grid )
+    code <- costs$code[ 1L, ]
+    missing <- match( 15L - code, c( 1L, 2L, 4L, 8L ) )
+    width <- ifelse( missing %in% c( 1L, 3L ), costs$i, grid$n - costs$i )
+    height <- ifelse( missing %in% c( 1L, 2L ), costs$j, grid$n - costs$j )
+    ok <- !is.na( missing ) & pmin( width, height ) >= fj.layout$min.cover * grid$n &
+        costs$cost[ 1L, ] <= fj.layout$corner.cost * grid$drawn[ 1L ]
+    if ( !any( ok ) ) return( NULL )
+    fj.layout.at( grid, costs, which( ok )[ which.min( costs$cost[ 1L, ok ] ) ], 1L )
 }
 
 

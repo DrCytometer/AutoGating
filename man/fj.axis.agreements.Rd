@@ -13,9 +13,9 @@ fj.axis.agreements(fit, chosen)
 }
 \value{
 List, one entry per axis (\code{NULL} for an axis kept as it is):
-tail and mixture (the agreement with tail and with the best-scoring
-mixture on that axis, the other axis as chosen) and label (that
-mixture's candidate).
+tail and mixture (the agreement with the default tail and with the
+best-scoring other candidate on that axis, the other axis as chosen),
+tail.label (tail or robust_tail) and label (that other candidate).
 }
 \description{
 Agreement of tail and of the best mixture on each axis

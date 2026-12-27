@@ -1,0 +1,153 @@
+# Choice of algorithms from the expected expression, on a small table: a lineage
+# marker (LIN), a marker that is rare on T cells (RARE), one that nearly all of
+# them carry (MOST), one without two peaks (MID) and a graded one (CD38).
+entry <- function( type, marker, percent, peaks, level, positive = 9 )
+    data.frame( cell_type = type, marker = marker, percent_positive = percent, peaks = peaks, level = level, level_positive = positive )
+small.table <- rbind(
+    entry( "Leukocyte", "LIN", 50, 2L, 5 ), entry( "Leukocyte", "MOST", 60, 2L, 6 ), entry( "Leukocyte", "RARE", 5, 1L, 1 ),
+    entry( "T cell", "RARE", 3, 1L, 1 ), entry( "T cell", "MOST", 97, 1L, 9 ), entry( "T cell", "MID", 40, 1L, 3 ),
+    entry( "Leukocyte", "HALF", 60, 1L, 5 ), entry( "T cell", "HALF", 70, 1L, 7 ),
+    entry( "B cell", "CD38", 43, 1L, 3.7, 5.4 ), entry( "Plasmablast", "CD38", 99, 1L, 10 ), entry( "Na\u00efve B cell", "CD38", 47, 1L, 4, 5 ) )
+gate <- function( name, channel, positive, parent = NULL ) list(
+    gate.name = name, gate.type = "1dsep", gate.marker.x = channel, algorithm = "tail", parent.gate = parent[ 1L ], parent.popul = parent[ 2L ],
+    populations = stats::setNames( list( list( region = "below" ), list( region = "above" ) ), c( paste( "not", positive ), positive ) ), gate.param = list() )
+defs <- list( gate( "live", "d0", "Leukocytes" ), gate( "lin", "d1", "T cells", c( "live", "Leukocytes" ) ),
+              gate( "b", "d1", "B cells", c( "live", "Leukocytes" ) ) )
+map <- list( d1 = "LIN", d2 = "RARE", d3 = "MOST", d4 = "MID", d5 = "CD38", d6 = "other", d7 = "RARE_CD38", d8 = "HALF" )
+choose <- function( g, ... ) recommend.algorithm( g, c( defs, list( g ) ), map, table = small.table, ... )
+on.t <- c( "lin", "T cells" )
+
+test_that( "the expected percentage and peaks choose the algorithm and the population", {
+    expect_equal( choose( gate( "g", "d2", "R+", on.t ) )$gate.def$algorithm, "robust_tail" )
+    expect_equal( choose( gate( "g", "d4", "M+", on.t ) )$gate.def$algorithm, "blend" )
+    expect_equal( choose( defs[[ 2 ]] )$gate.def$algorithm, "mixture" )
+    most <- choose( gate( "g", "d3", "M+", on.t ) )
+    expect_equal( most$gate.def$algorithm, "replicate" )
+    expect_equal( most$gate.def$gate.param$replicate.x, list( population = "live/Leukocytes", algorithm = "mixture" ) )
+    expect_match( most$reason[[ "x" ]], "MOST expected 60% positive on Leukocyte" )
+    half <- choose( gate( "g", "d8", "H+", on.t ) )
+    expect_equal( half$gate.def$gate.param$replicate.x, list( population = "live/Leukocytes", algorithm = "blend" ) )
+} )
+
+test_that( "a marker on nearly all cells gets the lower edge of the positives", {
+    on.live <- c( "live", "Leukocytes" )
+    all <- rbind( small.table, entry( "Leukocyte", "MOST2", 96, 1L, 9 ) )
+    g <- gate( "g", "d9", "M+", on.live )
+    expect_equal( recommend.algorithm( g, c( defs, list( g ) ), c( map, d9 = "MOST2" ), table = all )$gate.def$algorithm, "positive_tail" )
+} )
+
+test_that( "tail is replaced only where most of the parent is expected to be positive", {
+    types <- population.cell.types( defs, table = small.table )
+    avoid <- function( g ) avoid.tail.on.positives( g, defs, map, types, small.table )
+    most <- avoid( gate( "g", "d3", "M+", on.t ) )
+    expect_equal( most$gate.def$gate.param$replicate.x, list( population = "live/Leukocytes", algorithm = "mixture" ) )
+    expect_match( most$reason[[ "x" ]], "MOST expected" )
+    for ( g in list( gate( "g", "d2", "R+", on.t ), gate( "g", "d6", "O+", on.t ), utils::modifyList( gate( "g", "d3", "M+", on.t ), list( algorithm = "blend" ) ) ) )
+        expect_equal( avoid( g ), list( gate.def = g, reason = character( 0 ) ) )
+    quad <- list( gate.name = "q", gate.type = "2dsep", gate.marker.x = "d2", gate.marker.y = "d3", algorithm = "tail",
+                  parent.gate = "lin", parent.popul = "T cells", populations = list( DP = list( region = "x+y+" ) ), gate.param = list() )
+    changed <- avoid( quad )
+    expect_equal( names( changed$reason ), "y" )
+    expect_equal( axis.algorithm( changed$gate.def, "x" ), "tail" )
+    expect_equal( changed$gate.def$gate.param$algorithm.y, "replicate" )
+} )
+
+test_that( "a daughter brighter than the parent's positive cells gets the upper cut", {
+    bright <- choose( gate( "g", "d5", "Plasmablasts", c( "b", "B cells" ) ) )$gate.def
+    expect_equal( bright$algorithm, "mixture" )
+    expect_equal( bright$gate.param$mixture.components, 3L )
+    expect_equal( bright$gate.param$mixture.cut, "upper" )
+    expect_equal( choose( gate( "g", "d5", "CD38+", c( "b", "B cells" ) ) )$gate.def$algorithm, "blend" )
+    expect_equal( choose( gate( "g", "d5", "Naive B cells", c( "b", "B cells" ) ) )$gate.def$algorithm, "blend" )
+    # An earlier choice does not linger.
+    again <- choose( utils::modifyList( bright, list( gate.marker.x = "d6" ) ) )$gate.def
+    expect_equal( again$algorithm, "blend" )
+    expect_null( again$gate.param$mixture.components )
+} )
+
+test_that( "each axis of a 2dsep gate is chosen on its own", {
+    quad <- list( gate.name = "q", gate.type = "2dsep", gate.marker.x = "d2", gate.marker.y = "d3", algorithm = "tail",
+                  parent.gate = "lin", parent.popul = "T cells", populations = list( DP = list( region = "x+y+" ) ),
+                  gate.param = list( tail.fraction.x = 0.01 ) )
+    g <- choose( quad )$gate.def
+    expect_equal( g$gate.param$algorithm.x, "robust_tail" )
+    expect_equal( g$gate.param$algorithm.y, "replicate" )
+    expect_equal( g$gate.param$tail.fraction.x, 0.01 )
+    quad$gate.param$fixed.threshold.x <- 0.4
+    kept <- choose( quad )
+    expect_equal( kept$reason[[ "x" ]], "manual threshold kept" )
+    expect_equal( kept$gate.def$gate.param$fixed.threshold.x, 0.4 )
+} )
+
+test_that( "unknown markers get blend, and unknown populations use the one above", {
+    expect_match( choose( gate( "g", "d6", "O+", on.t ) )$reason[[ "x" ]], "no expected expression of other" )
+    child <- gate( "g", "d2", "R+", c( "sub", "odd" ) )
+    all <- c( defs, list( gate( "sub", "d4", "odd", on.t ), child ) )
+    expect_match( recommend.algorithm( child, all, map, table = small.table )$reason[[ "x" ]], "on T cell" )
+    named <- recommend.algorithm( child, all, map, cell.types = c( "sub/odd" = "B cell" ), table = small.table )
+    expect_match( named$reason[[ "x" ]], "on T cell" )
+    expect_warning( recommend.algorithm( child, all, map, cell.types = c( "sub/none" = "B cell" ), table = small.table ), "No such population" )
+    # Two antigens on one dye: the one with an entry on the population counts.
+    expect_match( choose( gate( "g", "d7", "R+", on.t ) )$reason[[ "x" ]], "^RARE_CD38 expected 3%" )
+} )
+
+test_that( "the shipped tables agree with the cell type database", {
+    database <- utils::read.csv( system.file( "extdata", "cell_type_database.csv", package = "AutoGating" ), encoding = "UTF-8" )
+    for ( species in ag.species ) {
+        table <- marker.expression( species = species )
+        aliases <- cell.type.aliases( species )
+        names <- database$cell_type[ of.species( database$species, species ) ]
+        expect_true( all( table$cell_type %in% names ) )
+        expect_true( all( aliases$cell_type %in% c( names, table$cell_type ) ) )
+        expect_false( anyDuplicated( table[ c( "cell_type", "marker" ) ] ) > 0L )
+        expect_false( anyDuplicated( plain.name( aliases$alias ) ) > 0L )
+        expect_true( all( table$level >= 1 & table$level <= 10 & table$percent_positive >= 0 & table$percent_positive <= 100 ) )
+    }
+    expect_equal( unname( population.cell.types( defs )[ c( "live/Leukocytes", "lin/T cells" ) ] ), c( "Leukocyte", "T cell" ) )
+} )
+
+test_that( "CD28 on T cells is calculated where cells without it are", {
+    cd4 <- gate( "cd4", "d4", "CD4", on.t )
+    line <- c( defs, list( cd4 ) )
+    chosen <- function( parent ) recommend.algorithm( gate( "g", "d9", "CD28+", parent ), line, list( d1 = "CD3", d4 = "CD4", d9 = "CD28_CD20" ) )
+    subset <- chosen( c( "cd4", "CD4" ) )
+    expect_equal( subset$gate.def$gate.param$replicate.x$population, "live/Leukocytes" )
+    expect_match( subset$reason[[ "x" ]], "expected 90% positive on CD4" )
+} )
+
+test_that( "the mixture setting survives the form", {
+    g <- gate( "g", "d5", "Plasmablasts" )
+    g$algorithm <- "mixture"
+    g$gate.param <- list( mixture.components = 3L, mixture.cut = "upper" )
+    v <- gate.form.values( g )
+    expect_equal( v$mixture.x, "3.upper" )
+    expect_equal( gate.from.form( v, g )$gate.param$mixture.cut, "upper" )
+    v$mixture.x <- "2"
+    expect_null( gate.from.form( v, g )$gate.param$mixture.components )
+} )
+
+test_that( "dim populations get a threshold closer to the negative cells", {
+    markers <- c( "FSC-A", "FSC-H", "SSC-A", "Viability", "CD3", "CD19", "CD14", "HLA-DR", "CD4", "CD8", "TCRgd", "CD127", "CD25", "FOXP3", "CD56", "CD161", "CD16" )
+    map <- stats::setNames( as.list( markers ), markers )
+    panel <- data.frame( dye = markers, antigen = markers, type = ifelse( grepl( "SC-", markers ), "scatter", "lineage" ) )
+    cells <- c( "ab T cell", "gd T cell", "CD4", "CD8", "CD4 Treg", "NK", "CD14 Monocyte", "CD16 Monocyte" )
+    m <- suppressMessages( build.gating.model( plan.populations( cells, map, panel ), map, panel ) )
+    of <- function( name ) Filter( function( g ) name %in% names( g$populations ), m$gate.definitions )[[ 1L ]]
+    expect_equal( of( "gd T cell" )$algorithm, "blend" )
+    expect_equal( of( "CD4 Treg" )$gate.param$tail.fraction, 1e-2 )
+    expect_equal( of( "NK" )$gate.param$tail.fraction, 1e-2 )
+    expect_null( of( "CD4" )$gate.param$tail.fraction )
+    expect_null( of( "CD14 Monocyte" )$gate.param$tail.fraction )
+} )
+
+test_that( "gamma-delta T cells of the mouse are the uppermost of three components", {
+    markers <- c( "FSC-A", "FSC-H", "SSC-A", "Viability", "CD45", "CD3", "CD4", "CD8", "CD11b", "TCRgd" )
+    map <- stats::setNames( as.list( markers ), markers )
+    panel <- data.frame( dye = markers, antigen = markers, type = ifelse( grepl( "SC-", markers ), "scatter", "lineage" ) )
+    m <- suppressMessages( build.gating.model(
+        plan.populations( c( "ab T cell", "gd T cell" ), map, panel, species = "mouse" ), map, panel, species = "mouse" ) )
+    gate <- Filter( function( g ) "gd T cell" %in% names( g$populations ), m$gate.definitions )[[ 1L ]]
+    expect_equal( gate$algorithm, "mixture" )
+    expect_equal( gate$gate.param$mixture.components, 3L )
+    expect_equal( gate$gate.param$mixture.cut, "upper" )
+} )

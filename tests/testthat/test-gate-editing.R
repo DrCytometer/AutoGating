@@ -30,6 +30,12 @@ test_that( "form fields round-trip a gate definition", {
     expect_equal( g$gate.param$axis.lo.x, 0.1 )
     r <- gate.from.form( gate.form.values( m$gate.definitions[[ 3 ]] ), m$gate.definitions[[ 3 ]] )
     expect_equal( r$gate.param$replicate.x, list( gate = "Q" ) )
+    # A threshold that becomes replicated starts from two components.
+    q$gate.param[ c( "mixture.components.y", "mixture.cut.y" ) ] <- list( 3L, "lower" )
+    three <- gate.form.values( q )
+    expect_equal( gate.from.form( three, q )$gate.param$mixture.components.y, 3L )
+    three[ c( "algorithm.y", "replicate.y", "replicate.algorithm.y" ) ] <- list( "replicate", "population:T/neg", "mixture" )
+    expect_null( gate.from.form( three, q )$gate.param$mixture.components.y )
     v$populations[ "x+y-" ] <- ""
     expect_equal( unname( population.regions( gate.from.form( v, q ) ) ), c( "x-y-|x-y+", "x+y+" ) )
     v$x <- ""
@@ -98,4 +104,14 @@ test_that( "a channel can be given a new transform and the transforms written as
     expect_equal( back[[ 3 ]]$a$logicle.w, 0.5 )
     expect_equal( back[[ 3 ]]$a$id, 1 )
     expect_equal( back[[ 3 ]]$b$id, 0 )
+} )
+
+test_that( "a gate with an empty parameter list can be changed", {
+    m <- editing.model()
+    m$gate.definitions[[ 1 ]]$gate.param <- list()
+    v <- gate.form.values( m$gate.definitions[[ 1 ]] )
+    v$fixed.threshold.x <- 0.6
+    m2 <- put.gate( m, gate.from.form( v, m$gate.definitions[[ 1 ]] ), "T" )
+    expect_equal( m2$gate.definitions[[ 1 ]]$gate.param$fixed.threshold.x, 0.6 )
+    expect_null( m2$trained.boundaries$T )
 } )

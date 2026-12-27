@@ -43,6 +43,10 @@
 #' With \code{ap$time.qc}, the time QC summary of each sample is written to
 #' \code{ap$time.qc.filename} as well.
 #'
+#' With \code{ap$display.events} above 0, that many events of each sample are
+#' kept in \code{ap$statistics.dir/display_events}, so that populations can be
+#' drawn after the run (\code{\link{population.figure}}).
+#'
 #' @param fcs.setup Named list returned by \code{\link{setup.autogating}}.
 #' @param model Gating model with trained boundaries.
 #' @param ap Autogating parameter object returned by
@@ -63,6 +67,9 @@
 #'       tables written to disk.}
 #'     \item{\code{model}}{The model as applied (boundaries in the data's
 #'       transforms).}
+#'     \item{\code{display}}{Where the display events are and how they are
+#'       drawn: dir, files (named by sample), axes and param; \code{NULL}
+#'       when none are kept.}
 #'   }
 #'
 #' @seealso \code{\link{setup.autogating}}, \code{\link{read.sample.events}},
@@ -97,13 +104,28 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
     qc.time.channel <- fcs.setup$fcs.panel$antigen[ fcs.setup$fcs.panel.time.idx ][ 1L ]
     if ( is.na( qc.time.channel ) ) qc.time.channel <- NULL
     figure.dir <- ap$figure.dir %||% "figures"
+    display.n <- as.integer( ap$display.events %||% 0L )
+    display <- NULL
+    if ( isTRUE( display.n > 0L ) ) {
+        display.dir <- file.path( ap$statistics.dir, display.events.folder )
+        dir.create( display.dir, recursive = TRUE, showWarnings = FALSE )
+        display <- list( dir = normalizePath( ap$statistics.dir ),
+                         files = stats::setNames( sprintf( "sample_%04d.rds", seq_along( fcs.setup$fcs.sample ) ),
+                                                  fcs.setup$fcs.sample ),
+                         axes = figure.axes( fcs.setup, ap ),
+                         param = ap[ intersect( display.param, names( ap ) ) ] )
+        display.chans <- display.channels( gate.defs, reference )
+    }
 
 
     # ==========================================================================
     # 1. Gate each sample
     # ==========================================================================
 
+    samples <- fcs.setup$fcs.sample
+    tissue <- sample.tissue( fcs.setup )
     gate.sample <- function( s ) {
+        message( sprintf( "Gating %s (%d of %d)", s, match( s, samples ), length( samples ) ) )
         d <- read.sample.events( fcs.setup, s )
         qc <- NULL
         if ( qc.on ) {
@@ -114,7 +136,7 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
         res <- run.gating( gate.defs, d, reference = reference,
                            modes = app$mode.per.gate, default.mode = app$default.mode,
                            drift.limit = app$drift.limit, drift.action = app$drift.action,
-                           transforms = transforms )
+                           transforms = transforms, tissue = tissue[[ s ]] )
         pt <- population.table( gate.defs, res, nrow( d ) )
         if ( nrow( pt ) )
             pt <- cbind( sample = s, pt, stringsAsFactors = FALSE )
@@ -132,11 +154,13 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
         if ( figures )
             write.gate.figures( gate.defs, res, d, fcs.setup, ap,
                                 file.path( figure.dir, gsub( "[^A-Za-z0-9._+-]+", "_", s ) ), title = s )
+        if ( !is.null( display ) )
+            saveRDS( display.record( gate.defs, res, d, display.chans, display.n, ap$seed %||% 0L ),
+                     file.path( display.dir, display$files[[ s ]] ) )
         list( result = if ( keep.results ) res, populations = pt, medians = med, status = st,
               time.qc = qc )
     }
 
-    samples <- fcs.setup$fcs.sample
     worker.n <- as.integer( ap$worker.n %||% 1L )
     if ( worker.n > 1L ) {
         par <- create.parallel.lapply( list( worker.process.n = worker.n, bird.seed = ap$seed ),
@@ -201,6 +225,7 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
         medians          = medians,
         status           = status,
         time.qc          = time.qc.tbl,
-        model            = model
+        model            = model,
+        display          = display
     )
 }

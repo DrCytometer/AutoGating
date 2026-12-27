@@ -15,8 +15,8 @@ significant).}
 \item{max.rows}{Most results shown (smallest p-values first).}
 }
 \value{
-A \pkg{ggplot2} object, or \code{NULL} when nothing is
-significant.
+A \pkg{ggplot2} object with attribute features (from the lowest
+row up), or \code{NULL} when nothing is significant.
 }
 \description{
 Effect map of statistics results

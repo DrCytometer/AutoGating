@@ -8,55 +8,78 @@ autogating.app(
   fcs.setup = NULL,
   ap = NULL,
   model = NULL,
-  launch.browser = interactive()
+  launch.browser = interactive(),
+  dir = getwd(),
+  port = NULL
 )
 }
 \arguments{
 \item{fcs.setup}{Optional experiment returned by
 \code{\link{setup.autogating}}.}
 
-\item{ap}{Optional autogating parameter object; with \code{fcs.setup}
-it sets the training events, figure and output settings.}
+\item{ap}{Optional autogating parameter object: with \code{fcs.setup} it
+sets the training events, figure and output settings; without, it fills
+the files of the Data page.}
 
 \item{model}{Optional gating model; without one, the files named in
 \code{ap} are used (as in \code{\link{define.gates}}), else the model
 starts empty.}
 
 \item{launch.browser}{Passed to \code{\link[shiny]{runApp}}.}
+
+\item{dir}{Folder the app starts in, for browsing, saving and new runs.}
+
+\item{port}{Optional port, passed to \code{\link[shiny]{runApp}}.}
 }
 \value{
-When closed with "Finish", a list with the \code{model} and the
-\code{fcs.setup} (whose transforms may have changed); otherwise
+When closed with "Return to R", a list with the \code{model} and
+the \code{fcs.setup} (whose transforms may have changed); otherwise
 \code{NULL}.
 }
 \description{
-Opens the app in a browser.  Start it empty and load an experiment from
-its files, or pass an experiment already read with
-\code{\link{setup.autogating}} (and optionally a model) to edit it.
-Gates are calculated on the pooled training events
-(\code{ap$events.per.sample} events from each sample marked
-\code{gate.calculation}), as \code{\link{define.gates}} does.
+Opens the app in a browser.  Start it empty and choose a folder of FCS
+files, or pass an experiment already read with
+\code{\link{setup.autogating}} (and optionally a model).  Gates are
+calculated on the pooled training events (\code{ap$events.per.sample}
+events from each sample marked \code{gate.calculation}), as
+\code{\link{define.gates}} does.
 
-The app has four tabs:
+The app has eight pages:
 \describe{
-\item{Data}{Load an experiment (cytometer, FCS folder, panel,
-experiment, compensation and transformation files) and a gating
-model: empty, an \code{.agmodel} file, a FlowJo workspace (optionally
-converted to calculated gates, \code{\link{convert.imported.gates}})
-or the earlier R gate lists.}
-\item{Transforms}{Change the logicle, log or linear transform of a
-channel, previewed on the training events or any population;
-stored boundaries follow the change.  Save the transforms as a CSV
-(\code{\link{write.transformation.csv}}).}
-\item{Gates}{The gate hierarchy with each population's share of its
-parent; the figure of the selected gate; an editor for its type,
-parent, channels, populations, algorithm and parameters.  Clicking
-the figure sets a manual threshold.  Changes are recalculated at
-once and can be undone.}
-\item{Save and run}{Save the model (\code{\link{write.agmodel}}),
-write the training figures, run the model on every sample
-(\code{\link{run.autogating}}) and return to R.}
+\item{Data}{The samples and the panel, read from a folder of FCS files
+or from CSV files, corrected in the page and loaded.}
+\item{Transforms}{The logicle, log or linear transform of each channel,
+previewed on the training events or any population; stored boundaries
+follow the change.}
+\item{Setup}{Four ways to make the gates.  \emph{Auto} lists the
+populations of the cell type database that the panel can gate
+(\code{\link{gateable.populations}}) and builds those chosen, with
+populations of your own, into gates
+(\code{\link{build.gating.model}}).  \emph{Draw} takes polygons,
+rectangles and quadrants drawn on any population
+(\code{\link{drawn.gates}}).  \emph{Convert} imports the gates of a
+FlowJo workspace.  \emph{Load} opens an \code{.agmodel} file and
+matches its channels to the panel.  Drawn and imported gates get a
+proposed calculated gate each
+(\code{\link{convert.imported.gates}}), to take or leave.}
+\item{Hierarchy}{The gates with each population's share of its parent,
+the figure of the selected gate and its editor.  Clicking the figure
+sets a threshold by hand.}
+\item{Train}{The training samples, the calculation of every gate and the
+test of how far each gate depends on the donors.}
+\item{Run}{Gates every sample (\code{\link{run.autogating}}) in a
+separate R process that goes on when the app is closed, from a script
+that also runs without the app.}
+\item{Results}{Population shares, flagged gates and sample QC of a run,
+and the comparison of groups of samples
+(\code{\link{differential.statistics}}).}
+\item{Export}{Saves the model (\code{\link{write.agmodel}}), the
+transforms and the training figures, and returns the model to R.}
 }
+
+Changes to the gates can be undone.  Opened without an experiment, the app
+keeps its state in \code{autogating_app_state.rds} in \code{dir} and takes
+it up when it is opened there again.
 }
 \details{
 Open the AutoGating app

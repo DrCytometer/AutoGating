@@ -16,7 +16,8 @@ read.transformation(
 }
 \arguments{
 \item{transformation.filepath}{Character or \code{NULL}.  Path to the
-override CSV.  \code{NULL} uses cytometer defaults throughout.}
+override CSV, or to a \code{.wsp}, \code{.wspt}, \code{.Expt} or
+\code{.WTML} file.  \code{NULL} uses cytometer defaults throughout.}
 
 \item{fcs.panel}{\code{data.frame}.  Panel definition with columns
 \code{dye} and \code{antigen}.}
@@ -58,6 +59,9 @@ accepted, keyed by the \code{dye} column:
 \code{width}; \code{length} is ignored), converted with
 \code{\link{flowjo.biex.to.logicle}}.
 }
+A FlowJo workspace or a SpectroFlo experiment or worksheet can take the
+place of the CSV: the fluorescence channels it has a scale for take that
+scale (\code{\link{read.display.scales}}).
 }
 \details{
 Build forward and inverse transform lists for all panel channels
