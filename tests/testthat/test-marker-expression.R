@@ -154,6 +154,14 @@ test_that( "the shipped tables agree with the cell type database", {
     expect_equal( unname( population.cell.types( defs )[ c( "live/Leukocytes", "lin/T cells" ) ] ), c( "Leukocyte", "T cell" ) )
 } )
 
+test_that( "CD39 on monocytes and CCR6 on B cells are cut where cells without them are", {
+    line <- c( defs, list( gate( "mono", "d4", "CD14 Monocytes", c( "live", "Leukocytes" ) ) ) )
+    chosen <- function( channel, parent )
+        recommend.algorithm( gate( "g", channel, "+", parent ), line, list( d1 = "CD3", d4 = "CD14", d9 = "CD39", d10 = "CCR6" ) )$gate.def
+    expect_equal( chosen( "d9", c( "mono", "CD14 Monocytes" ) )$gate.param$replicate.x$population, "live/Leukocytes" )
+    expect_equal( chosen( "d10", c( "b", "B cells" ) )$gate.param$replicate.x$population, "lin/T cells" )
+} )
+
 test_that( "CD28 on T cells is calculated where cells without it are", {
     cd4 <- gate( "cd4", "d4", "CD4", on.t )
     line <- c( defs, list( cd4 ) )

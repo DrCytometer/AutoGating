@@ -23,7 +23,10 @@
 # counted by sequencing: "BD AbSeq", or "CITE-seq (Hao 2021)" where AbSeq has no
 # marker.  Those under 10% are entered as 10% in a single peak, since they do
 # not tell a rare marker from a weak antibody; percent_low and percent_high
-# keep the estimates.  They have no level.
+# keep the estimates.  They have no level.  CD39 and CCR6 have flow cytometry
+# data, but their percentages on B cells, monocytes (CD39) and the populations
+# above them are medians of public data sets counted by sequencing; subsets
+# without an entry use the one of the population above.
 #
 # Choice for a marker on a parent population:
 #   1. When a population of the gate is a cell type that is much brighter than
