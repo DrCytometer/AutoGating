@@ -4,7 +4,7 @@
 \alias{choose.threshold}
 \title{Choose Threshold}
 \usage{
-choose.threshold(antigen, line, daughters, table)
+choose.threshold(antigen, line, daughters, table, others = character(0))
 }
 \arguments{
 \item{antigen}{Antigen of the channel.}
@@ -16,6 +16,9 @@ recognised).}
 \item{daughters}{Cell types of the gate's populations above the threshold.}
 
 \item{table}{Expression table.}
+
+\item{others}{Named character vector like \code{line}: the T, B and NK cells
+that are not on it.}
 }
 \value{
 List with \code{algorithm}; \code{components} and \code{cut} of a

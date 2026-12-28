@@ -36,6 +36,51 @@ test_that( "a marker on nearly all cells gets the lower edge of the positives", 
     expect_equal( recommend.algorithm( g, c( defs, list( g ) ), c( map, d9 = "MOST2" ), table = all )$gate.def$algorithm, "positive_tail" )
 } )
 
+test_that( "T, B and NK cells borrow thresholds from each other before the populations above", {
+    beside <- rbind( small.table, entry( "Leukocyte", "BOTH", 40, 1L, 5 ), entry( "T cell", "BOTH", 80, 1L, 8 ),
+                     entry( "B cell", "BOTH", 98, 1L, 9 ), entry( "NK", "BOTH", 4, 1L, 1 ),
+                     entry( "Leukocyte", "ALL", 96, 1L, 9 ), entry( "T cell", "ALL", 97, 1L, 9 ), entry( "B cell", "ALL", 70, 2L, 5 ),
+                     entry( "Leukocyte", "FULL", 45, 1L, 5 ), entry( "T cell", "FULL", 80, 1L, 9 ), entry( "B cell", "FULL", 60, 1L, 9 ) )
+    model <- c( defs, list( gate( "nk", "d10", "NK cells", c( "live", "Leukocytes" ) ) ) )
+    pick <- function( g, others = model )
+        recommend.algorithm( g, c( others, list( g ) ), c( map, d9 = "BOTH", d11 = "ALL", d12 = "FULL" ), table = beside )
+    from <- function( chosen ) chosen$gate.def$gate.param$replicate.x
+    on.b <- c( "b", "B cells" )
+
+    expect_equal( from( pick( gate( "g", "d9", "+", on.t ) ) ), list( population = "nk/NK cells", algorithm = "robust_tail" ) )
+    expect_equal( from( pick( gate( "g", "d9", "+", on.b ) ) )$population, "nk/NK cells" )
+    expect_match( pick( gate( "g", "d9", "+", on.t ) )$reason[[ "x" ]], "BOTH expected 80% positive on T cell; 4% on NK" )
+    # A subset borrows like the cells it is part of.
+    subset <- c( model, list( gate( "sub", "d4", "CD4", on.t ) ) )
+    expect_equal( from( pick( gate( "g", "d9", "+", c( "sub", "CD4" ) ), subset ) )$population, "nk/NK cells" )
+    # Two peaks make a mixture, also where every population above is positive.
+    expect_equal( from( pick( gate( "g", "d11", "+", on.t ) ) ), list( population = "b/B cells", algorithm = "mixture" ) )
+    # Too few negative cells on the others, or none of them gated: the population above.
+    expect_equal( from( pick( gate( "g", "d12", "+", on.t ) ) )$population, "live/Leukocytes" )
+    expect_equal( from( pick( gate( "g", "d9", "+", on.t ), defs[ 1:2 ] ) )$population, "live/Leukocytes" )
+    # Enough negative cells of its own.
+    expect_null( from( pick( gate( "g", "d4", "+", on.t ) ) ) )
+} )
+
+test_that( "a population that depends on the gate lends no threshold", {
+    lin <- gate( "g", "d9", "T cells", c( "live", "Leukocytes" ) )
+    after <- gate( "nk", "d10", "NK cells", c( "g", "not T cells" ) )
+    model <- list( defs[[ 1 ]], lin, after )
+    types <- c( "live/Leukocytes" = "Leukocyte", "g/T cells" = "T cell", "nk/NK cells" = "NK" )
+    child <- gate( "h", "d9", "+", c( "g", "T cells" ) )
+    others <- function( g, all ) other.lymphocytes( g, all, types, parent.line( g, all, types ) )
+    expect_equal( others( child, c( model, list( child ) ) ), c( "nk/NK cells" = "NK" ) )
+    expect_length( others( lin, model ), 0L )
+    needed <- utils::modifyList( after, list( parent.gate = "h", parent.popul = "not +" ) )
+    expect_length( others( child, list( defs[[ 1 ]], lin, child, needed ) ), 0L )
+} )
+
+test_that( "a population named after the cell type counts before those typed by their markers", {
+    expect_equal( lymphocyte.populations( c( "a/CD14-CD16+" = "NK", "b/NK cells" = "NK", "c/T cells" = "T cell" ) ),
+                  c( "c/T cells", "b/NK cells" ) )
+    expect_equal( lymphocyte.populations( c( "a/CD3-CD56+" = "NK" ) ), "a/CD3-CD56+" )
+} )
+
 test_that( "tail is replaced only where most of the parent is expected to be positive", {
     types <- population.cell.types( defs, table = small.table )
     avoid <- function( g ) avoid.tail.on.positives( g, defs, map, types, small.table )
@@ -101,8 +146,11 @@ test_that( "the shipped tables agree with the cell type database", {
         expect_true( all( aliases$cell_type %in% c( names, table$cell_type ) ) )
         expect_false( anyDuplicated( table[ c( "cell_type", "marker" ) ] ) > 0L )
         expect_false( anyDuplicated( plain.name( aliases$alias ) ) > 0L )
-        expect_true( all( table$level >= 1 & table$level <= 10 & table$percent_positive >= 0 & table$percent_positive <= 100 ) )
+        expect_true( all( table$level >= 1 & table$level <= 10, na.rm = TRUE ) )
+        expect_true( all( table$percent_positive >= 0 & table$percent_positive <= 100 ) )
     }
+    human <- marker.expression()
+    expect_true( all( human$percent_positive[ is.na( human$level ) ] >= ag.expression$rare ) )
     expect_equal( unname( population.cell.types( defs )[ c( "live/Leukocytes", "lin/T cells" ) ] ), c( "Leukocyte", "T cell" ) )
 } )
 

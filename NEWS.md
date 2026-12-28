@@ -1,3 +1,15 @@
+# AutoGating 0.5.1
+
+## New
+
+* Thresholds are borrowed between T, B and NK cells. Where a threshold on one of them
+  would have been calculated on a larger population above it, or no negative cells were
+  expected at all, it is now taken from the one of the other two with the fewest cells
+  expected to be positive. BTLA on T and B cells is one case: it is cut on NK cells.
+* `marker.expression()` has percentages for 55 more human markers, among them BTLA, CD2,
+  CD40 and TIM-3, from antibodies counted by sequencing (BD AbSeq and CITE-seq). They are
+  used only for markers without flow cytometry data. Estimates under 10% count as unknown.
+
 # AutoGating 0.5.0
 
 ## New

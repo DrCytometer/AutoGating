@@ -19,6 +19,11 @@
 #                      percentage is a chosen starting point.  CD28 is one:
 #                      surface staining can miss it on most T cells.  Its
 #                      subsets have no entry and use the one of CD4 or CD8.
+# Human markers without flow cytometry data have percentages from antibodies
+# counted by sequencing: "BD AbSeq", or "CITE-seq (Hao 2021)" where AbSeq has no
+# marker.  Those under 10% are entered as 10% in a single peak, since they do
+# not tell a rare marker from a weak antibody; percent_low and percent_high
+# keep the estimates.  They have no level.
 #
 # Choice for a marker on a parent population:
 #   1. When a population of the gate is a cell type that is much brighter than
@@ -34,6 +39,11 @@
 #      show where the negative ones are: the nearest population above with at
 #      most 50% is used, by the same limits, or, without one, blend on the
 #      largest population with a cell type.
+#   4. Where 2 or 3 would leave the T, B or NK cells for a larger population
+#      above them, or find no negative cells at all, the threshold is taken from
+#      the one of the other two of these three with the fewest positive cells,
+#      by the limits of 2 and 3.  They resemble the gated cells more than all
+#      leukocytes do.  Where neither has enough negative cells, 2 and 3 stand.
 # A marker without an entry gets the blend algorithm.
 
 ag.expression <- list(
@@ -41,7 +51,8 @@ ag.expression <- list(
     common        = 90,
     majority      = 50,
     high.margin   = 2,
-    high.positive = 5
+    high.positive = 5,
+    lymphocytes   = c( "T cell", "B cell", "NK" )
 )
 
 
@@ -161,13 +172,49 @@ expression.entry <- function( table, cell.type, antigen ) {
 #'   recognised).
 #' @param daughters Cell types of the gate's populations above the threshold.
 #' @param table Expression table.
+#' @param others Named character vector like \code{line}: the T, B and NK cells
+#'   that are not on it.
 #'
 #' @return List with \code{algorithm}; \code{components} and \code{cut} of a
 #'   mixture; \code{population}, the key of the population the threshold is
 #'   calculated on, \code{NULL} for the parent; and \code{reason}.
 #'
 #' @keywords internal
-choose.threshold <- function( antigen, line, daughters, table ) {
+choose.threshold <- function( antigen, line, daughters, table, others = character( 0 ) ) {
+    chosen <- choose.threshold.on.line( antigen, line, daughters, table )
+    lymphocyte <- which( line %in% ag.expression$lymphocytes )
+    if ( length( lymphocyte ) == 0L || length( others ) == 0L )
+        return( chosen )
+    used <- match( chosen$population %||% names( line )[ 1L ], names( line ) )
+    if ( used <= max( lymphocyte ) && !identical( chosen$algorithm, "positive_tail" ) )
+        return( chosen )
+    entries <- Filter( Negate( is.null ), lapply( others, expression.entry, table = table, antigen = antigen ) )
+    if ( length( entries ) == 0L )
+        return( chosen )
+    percent <- vapply( entries, function( e ) as.numeric( e$percent_positive ), numeric( 1 ) )
+    peaks <- vapply( entries, function( e ) as.numeric( e$peaks ), numeric( 1 ) )
+    usable <- percent <= ag.expression$majority | percent <= ag.expression$common & peaks >= 2
+    if ( !any( usable ) )
+        return( chosen )
+    from <- names( which.min( percent[ usable ] ) )
+    mixture <- percent[[ from ]] >= ag.expression$rare && peaks[[ from ]] >= 2
+    c( list( algorithm = if ( mixture ) "mixture" else if ( percent[[ from ]] >= ag.expression$rare ) "blend" else "robust_tail" ),
+       if ( mixture ) list( components = 2L, cut = "outer" ),
+       list( population = from, reason = sprintf( "%s; %s%% on %s, which has negative cells",
+             sub( ";.*", "", chosen$reason ), format( signif( percent[[ from ]], 2 ) ), others[[ from ]] ) ) )
+}
+
+
+#' Choose a threshold from the parent and those above
+#'
+#' @title Choose Threshold on Line
+#'
+#' @inheritParams choose.threshold
+#'
+#' @return As \code{\link{choose.threshold}}.
+#'
+#' @keywords internal
+choose.threshold.on.line <- function( antigen, line, daughters, table ) {
     entries <- lapply( line, function( type ) if ( !is.na( type ) ) expression.entry( table, type, antigen ) )
     known <- which( lengths( entries ) > 0L )
     if ( length( known ) == 0L )
@@ -272,6 +319,62 @@ parent.line <- function( gate.def, gate.defs, types ) {
 }
 
 
+#' Populations that are the T, B or NK cells of a model
+#'
+#' @title Lymphocyte Populations
+#'
+#' @description
+#' Several populations can have the type of one cell type: those that merely
+#' lead to it are typed by their markers.  Where one of them bears the cell
+#' type's own name, only that one counts.
+#'
+#' @param types Named character vector, population key to cell type.
+#'
+#' @return Population keys.
+#'
+#' @keywords internal
+lymphocyte.populations <- function( types ) {
+    unlist( lapply( ag.expression$lymphocytes, function( type ) {
+        keys <- names( types )[ which( types == type ) ]
+        own <- plain.name( sub( "^.*/", "", keys ) ) == plain.name( type )
+        if ( any( own ) ) keys[ own ] else keys
+    } ) )
+}
+
+
+#' T, B and NK cells gated beside a gate's parent
+#'
+#' @title Other Lymphocytes
+#'
+#' @inheritParams recommend.for.types
+#' @param line Result of \code{\link{parent.line}}.
+#'
+#' @return Named character vector, population key to cell type: the T, B and
+#'   NK cells of the model that are not on \code{line} and do not depend on
+#'   this gate.  Empty when none of the three is on \code{line}.
+#'
+#' @keywords internal
+other.lymphocytes <- function( gate.def, gate.defs, types, line ) {
+    keys <- lymphocyte.populations( types )
+    if ( !any( keys %in% names( line ) ) )
+        return( character( 0 ) )
+    keys <- keys[ !( types[ keys ] %in% types[ intersect( keys, names( line ) ) ] ) ]
+    keys <- keys[ !duplicated( types[ keys ] ) ]
+    by.name <- gates.by.name( gate.defs )
+    independent <- vapply( keys, function( key ) {
+        open <- parse.population.key( key, by.name )[ 1L ]
+        seen <- character( 0 )
+        while ( length( open ) ) {
+            seen <- c( seen, open )
+            open <- setdiff( unlist( lapply( by.name[ open ], gate.dependencies ) ), seen )
+            open <- intersect( open, names( by.name ) )
+        }
+        !( gate.def$gate.name %in% seen )
+    }, logical( 1 ) )
+    types[ keys[ independent ] ]
+}
+
+
 #' Replace tail thresholds on markers that most cells carry
 #'
 #' @title Avoid Tail on Positives
@@ -335,6 +438,7 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
     if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) )
         return( out )
     line <- parent.line( gate.def, gate.defs, types )
+    others <- other.lymphocytes( gate.def, gate.defs, types, line )
     regions <- population.regions( gate.def )
     two <- identical( gate.def$gate.type, "2dsep" )
     for ( axis in threshold.axes( gate.def ) ) {
@@ -348,7 +452,7 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
         daughters <- types[ population.key( gate.def$gate.name, names( regions )[ above ] ) ]
         channel <- gate.def[[ paste0( "gate.marker.", axis ) ]]
         antigen <- as.character( channel.map[[ channel ]] %||% channel )
-        chosen <- choose.threshold( antigen, line, unname( daughters[ !is.na( daughters ) ] ), table )
+        chosen <- choose.threshold( antigen, line, unname( daughters[ !is.na( daughters ) ] ), table, others )
 
         s <- if ( two ) paste0( ".", axis ) else ""
         mixture <- identical( chosen$algorithm, "mixture" ) && chosen$components > 2L
