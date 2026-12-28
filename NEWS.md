@@ -22,6 +22,10 @@
 * `marker.expression()` has percentages for 55 more human markers, among them BTLA, CD2,
   CD40 and TIM-3, from antibodies counted by sequencing (BD AbSeq and CITE-seq). They are
   used only for markers without flow cytometry data. Estimates under 10% count as unknown.
+* `marker.expression()` has percentages on T, B and NK cells from a LEGENDScreen data set
+  (Amir et al. 2019) for 22 more human markers, among them CD7, CD11a, CD18 and CD44, and
+  uses them instead of CITE-seq for 29 others. They too are used only for markers without
+  flow cytometry data.
 * CD39 is expected on most B cells and monocytes, and CCR6 on most B cells, as in public
   CITE-seq and AbSeq data. The flow cytometry panels behind the table had shown them on few
   cells, so the CD39 threshold on monocytes could end above all of them.

@@ -19,11 +19,15 @@
 #                      percentage is a chosen starting point.  CD28 is one:
 #                      surface staining can miss it on most T cells.  Its
 #                      subsets have no entry and use the one of CD4 or CD8.
-# Human markers without flow cytometry data have percentages from antibodies
-# counted by sequencing: "BD AbSeq", or "CITE-seq (Hao 2021)" where AbSeq has no
-# marker.  Those under 10% are entered as 10% in a single peak, since they do
-# not tell a rare marker from a weak antibody; percent_low and percent_high
-# keep the estimates.  They have no level.  CD39 and CCR6 have flow cytometry
+# Human markers without flow cytometry data have percentages from other public
+# data, the first of these that has the marker: antibodies counted by sequencing
+# with "BD AbSeq"; on T, B and NK cells an antibody screen by mass cytometry,
+# "LEGENDScreen (Amir 2019)", doi 10.3389/fimmu.2019.01315, four donors; and
+# "CITE-seq (Hao 2021)".  Those under 10% are entered as 10% in a single peak,
+# since they do not tell a rare marker from a weak antibody; percent_low and
+# percent_high keep the estimates.  They have no level.  Where the screen and
+# CITE-seq differ by more than 20 points on T, B or NK cells, their subsets have
+# no entry and use the one of the population above.  CD39 and CCR6 have flow cytometry
 # data, but their percentages on B cells, monocytes (CD39) and the populations
 # above them are medians of public data sets counted by sequencing; subsets
 # without an entry use the one of the population above.
