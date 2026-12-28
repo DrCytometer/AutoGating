@@ -36,7 +36,9 @@
 library( AutoGating )
 library( ggplot2 )
 
-hc.dir  <- "~/dev/sandboxes/hc_harness/results/ag_r_match/20261117T102742Z"
+# Folder that holds the package and the test data; set AUTOGATING_DEV_DIR if
+# this is not the folder above the working directory.
+hc.dir  <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "hc_harness/results/ag_r_match/20261117T102742Z" )
 fcs.dir <- "~/Experiments/UCL IMMPROVE/Unmixed/IC controls"
 
 r.dir   <- file.path( hc.dir, "r" )

@@ -12,7 +12,9 @@
 
 library( AutoGating )
 
-hc.dir  <- "~/dev/sandboxes/hc_harness/results/ag_model_run/20261117T132714Z"
+# Folder that holds the package and the test data; set AUTOGATING_DEV_DIR if
+# this is not the folder above the working directory.
+hc.dir  <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "hc_harness/results/ag_model_run/20261117T132714Z" )
 model   <- "~/Experiments/UCL IMMPROVE/AG_MODEL/IMMPROVE_stacked_panel2.agmodel"
 fcs.dir <- "~/Experiments/UCL IMMPROVE/Unmixed/IC controls"
 hc.samples <- c( BuffyCoat_Donor_E = "Raw/IC controls/C4 IC_BuffyCoat_Donor_E_Plate 4.fcs",

@@ -13,7 +13,9 @@
 library( AutoGating )
 
 fcs.data.dir <- "~/path/to/10.01_fcs_data_devel_st1"
-st1.dir      <- "~/dev/sandboxes/AutoGating-sandbox/scripts/ST1"
+# Folder that holds the package and the test data; set AUTOGATING_DEV_DIR if
+# this is not the folder above the working directory.
+st1.dir      <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "AutoGating-sandbox/scripts/ST1" )
 output.dir   <- file.path( st1.dir, "output" )
 dir.create( output.dir, showWarnings = FALSE )
 

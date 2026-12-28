@@ -29,9 +29,11 @@
 
 library( AutoGating )
 
-hc.dir  <- "~/dev/sandboxes/hc_harness/results/ag_r_match/20261117T102742Z"
+# Folder that holds the package and the test data; set AUTOGATING_DEV_DIR if
+# this is not the folder above the working directory.
+hc.dir  <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "hc_harness/results/ag_r_match/20261117T102742Z" )
 fcs.dir <- "~/Experiments/UCL IMMPROVE/Unmixed/IC controls"
-wspt    <- "~/dev/sandboxes/FlowJo_workspace/20251212_IMMPROVE panel template_new_panel_v2.wspt"
+wspt    <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "FlowJo_workspace/20251212_IMMPROVE panel template_new_panel_v2.wspt" )
 
 out.dir <- file.path( hc.dir, "r" )
 dir.create( out.dir, showWarnings = FALSE, recursive = TRUE )

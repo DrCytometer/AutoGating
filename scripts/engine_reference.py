@@ -3,7 +3,7 @@ the R port in AutoGating (scripts/engine_check_test.R).
 
 Uses the ag_core.py snapshot in AutoGating-sandbox/dev/reference. Run in the
 Honeychrome virtual environment:
-    python ~/dev/sandboxes/AutoGating-sandbox/scripts/engine_reference.py
+    python scripts/engine_reference.py
 Writes CSV and JSON files to scripts/engine_reference/.
 """
 

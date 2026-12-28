@@ -13,12 +13,14 @@
 # are relative to it); bench.dir holds hpap_panel.csv and
 # hpap_experiment.csv.  Set hpap.samples to choose other files.
 # Then:
-#   source( "~/dev/sandboxes/AutoGating-sandbox/scripts/time_qc_hpap_test.R" )
+#   source( "scripts/time_qc_hpap_test.R" )
 # Figures and time_qc_hpap.csv are written to out.dir.
 
-pkg.dir   <- "~/dev/sandboxes/AutoGating-sandbox"
+# Folder that holds the package and the test data; set AUTOGATING_DEV_DIR if
+# this is not the folder above the working directory.
+pkg.dir   <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "AutoGating-sandbox" )
 if ( !exists( "bench.dir" ) )
-    bench.dir <- "~/dev/sandboxes/ag_flowsom_benchmark/hpap"
+    bench.dir <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "ag_flowsom_benchmark/hpap" )
 if ( !exists( "hpap.dir" ) )
     hpap.dir <- "/Volumes/T7/IMMPROVE paper/Clustering_comparison"
 if ( !exists( "out.dir" ) )

@@ -3,13 +3,15 @@
 # Compares the R gating engine with the Honeychrome engine (ag_core).
 #
 # Before running, in the Honeychrome virtual environment:
-#   python ~/dev/sandboxes/AutoGating-sandbox/scripts/engine_reference.py
+#   python scripts/engine_reference.py
 # Then:
-#   source( "~/dev/sandboxes/AutoGating-sandbox/scripts/engine_check_test.R" )
+#   source( "scripts/engine_check_test.R" )
 #
 # Differences are on the 0-1 display scale (thresholds) or in events.
 
-pkg.dir <- "~/dev/sandboxes/AutoGating-sandbox"
+# Folder that holds the package and the test data; set AUTOGATING_DEV_DIR if
+# this is not the folder above the working directory.
+pkg.dir <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "AutoGating-sandbox" )
 suppressPackageStartupMessages( devtools::load_all( pkg.dir, quiet = TRUE ) )
 ref.dir <- file.path( pkg.dir, "scripts", "engine_reference" )
 

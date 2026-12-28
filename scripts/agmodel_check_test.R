@@ -4,15 +4,17 @@
 # AutoGating, on the synthetic events of engine_reference.py.
 #
 # In the Honeychrome virtual environment, first:
-#   python ~/dev/sandboxes/AutoGating-sandbox/scripts/agmodel_reference.py make
+#   python scripts/agmodel_reference.py make
 # Then:
-#   source( "~/dev/sandboxes/AutoGating-sandbox/scripts/agmodel_check_test.R" )
+#   source( "scripts/agmodel_check_test.R" )
 # Then, in the Honeychrome virtual environment:
-#   python ~/dev/sandboxes/AutoGating-sandbox/scripts/agmodel_reference.py apply \
-#       ~/dev/sandboxes/AutoGating-sandbox/scripts/engine_reference/model_r.agmodel
+#   python scripts/agmodel_reference.py apply \
+#       scripts/engine_reference/model_r.agmodel
 # and source this file again for part 3.
 
-pkg.dir <- "~/dev/sandboxes/AutoGating-sandbox"
+# Folder that holds the package and the test data; set AUTOGATING_DEV_DIR if
+# this is not the folder above the working directory.
+pkg.dir <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "AutoGating-sandbox" )
 if ( !exists( "read.agmodel" ) )
     suppressPackageStartupMessages( devtools::load_all( pkg.dir, quiet = TRUE ) )
 ref.dir <- file.path( pkg.dir, "scripts", "engine_reference" )

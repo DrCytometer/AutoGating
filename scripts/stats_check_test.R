@@ -4,11 +4,13 @@
 # ag_results.run_statistics on one synthetic experiment and five designs.
 #
 # Before running, in the Honeychrome virtual environment:
-#   python ~/dev/sandboxes/AutoGating-sandbox/scripts/stats_reference.py
+#   python scripts/stats_reference.py
 # Then:
-#   source( "~/dev/sandboxes/AutoGating-sandbox/scripts/stats_check_test.R" )
+#   source( "scripts/stats_check_test.R" )
 
-pkg.dir <- "~/dev/sandboxes/AutoGating-sandbox"
+# Folder that holds the package and the test data; set AUTOGATING_DEV_DIR if
+# this is not the folder above the working directory.
+pkg.dir <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "AutoGating-sandbox" )
 if ( !exists( "differential.statistics" ) )
     suppressPackageStartupMessages( devtools::load_all( pkg.dir, quiet = TRUE ) )
 ref.dir <- file.path( pkg.dir, "scripts", "stats_reference" )

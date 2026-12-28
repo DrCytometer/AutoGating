@@ -14,7 +14,9 @@
 library( AutoGating )
 
 data.dir <- "~/Experiments/UCL IMMPROVE/Unmixed/IC controls"
-wspt     <- "~/dev/sandboxes/FlowJo_workspace/20251212_IMMPROVE panel template_new_panel_v2.wspt"
+# Folder that holds the package and the test data; set AUTOGATING_DEV_DIR if
+# this is not the folder above the working directory.
+wspt     <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "FlowJo_workspace/20251212_IMMPROVE panel template_new_panel_v2.wspt" )
 out.dir  <- "~/Experiments/UCL IMMPROVE/AutoGating_walkthrough"
 
 dir.create( out.dir, showWarnings = FALSE, recursive = TRUE )

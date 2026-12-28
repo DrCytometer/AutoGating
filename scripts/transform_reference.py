@@ -2,7 +2,7 @@
 the R implementation in AutoGating (scripts/data_layer_check_test.R).
 
 Run in the Honeychrome virtual environment:
-    python ~/dev/sandboxes/AutoGating-sandbox/scripts/transform_reference.py
+    python scripts/transform_reference.py
 Writes transform_reference.csv next to this script.
 """
 

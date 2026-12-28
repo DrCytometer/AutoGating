@@ -4,20 +4,22 @@
 # transforms) of AutoGating.
 #
 # Before running, in the Honeychrome virtual environment:
-#   python ~/dev/sandboxes/AutoGating-sandbox/scripts/transform_reference.py
+#   python scripts/transform_reference.py
 # Then:
-#   source( "~/dev/sandboxes/AutoGating-sandbox/scripts/data_layer_check_test.R" )
+#   source( "scripts/data_layer_check_test.R" )
 #
 # Section 2 reads the first three Aurora spleen files in
-# sandboxes/FlowCode context/FlowCodeAnalysis/SpectroFlo unmixed/Spleen,
+# FlowCode context/FlowCodeAnalysis/SpectroFlo unmixed/Spleen,
 # with a panel made by create.panel.file() and a synthetic spillover matrix
 # (the files are already unmixed; the matrix only exercises compensation).
 # flowCore is used here only as a reference.
 
-data.dir  <- "~/dev/sandboxes/FlowCode context/FlowCodeAnalysis/SpectroFlo unmixed/Spleen"
+# Folder that holds the package and the test data; set AUTOGATING_DEV_DIR if
+# this is not the folder above the working directory.
+data.dir  <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "FlowCode context/FlowCodeAnalysis/SpectroFlo unmixed/Spleen" )
 n.samples <- 3L
 
-pkg.dir <- "~/dev/sandboxes/AutoGating-sandbox"
+pkg.dir <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "AutoGating-sandbox" )
 suppressPackageStartupMessages( devtools::load_all( pkg.dir, quiet = TRUE ) )
 
 

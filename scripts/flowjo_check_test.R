@@ -4,14 +4,16 @@
 # ag_review snapshots).
 #
 # Before running, in the Honeychrome virtual environment:
-#   python ~/dev/sandboxes/AutoGating-sandbox/scripts/flowjo_reference.py \
-#       ~/dev/sandboxes/FlowJo_workspace/Workspace_test.wsp \
-#       "~/dev/sandboxes/FlowJo_workspace/20251212_IMMPROVE panel template_new_panel_v2.wspt"
+#   python scripts/flowjo_reference.py \
+#       ../FlowJo_workspace/Workspace_test.wsp \
+#       "../FlowJo_workspace/20251212_IMMPROVE panel template_new_panel_v2.wspt"
 # Then:
-#   source( "~/dev/sandboxes/AutoGating-sandbox/scripts/flowjo_check_test.R" )
+#   source( "scripts/flowjo_check_test.R" )
 
-pkg.dir <- "~/dev/sandboxes/AutoGating-sandbox"
-ws.dir  <- "~/dev/sandboxes/FlowJo_workspace"
+# Folder that holds the package and the test data; set AUTOGATING_DEV_DIR if
+# this is not the folder above the working directory.
+pkg.dir <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "AutoGating-sandbox" )
+ws.dir  <- file.path( Sys.getenv( "AUTOGATING_DEV_DIR", ".." ), "FlowJo_workspace" )
 if ( !exists( "import.flowjo.workspace" ) )
     suppressPackageStartupMessages( devtools::load_all( pkg.dir, quiet = TRUE ) )
 ref.dir <- file.path( pkg.dir, "scripts", "flowjo_reference" )
