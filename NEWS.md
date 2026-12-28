@@ -13,6 +13,12 @@
   would have been calculated on a larger population above it, or no negative cells were
   expected at all, it is now taken from the one of the other two with the fewest cells
   expected to be positive. BTLA on T and B cells is one case: it is cut on NK cells.
+* The cells can overrule the expected expression. When a gate is trained, AutoGating checks
+  whether the population is mostly positive, has two parts or is nearly negative for the
+  marker, and changes a threshold method that does not fit: the anchor's tail, the blend or
+  the robust tail. IL-4 on CD8 T cells is one case: the mixture had divided the negative
+  cells. `population.shape()` gives the answer for any population. Thresholds and
+  algorithms set by hand are not changed.
 * `marker.expression()` has percentages for 55 more human markers, among them BTLA, CD2,
   CD40 and TIM-3, from antibodies counted by sequencing (BD AbSeq and CITE-seq). They are
   used only for markers without flow cytometry data. Estimates under 10% count as unknown.

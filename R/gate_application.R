@@ -648,7 +648,9 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
             above <- tryCatch( thresholds.from.above( eff, data, result, by.name, ctx ),
                                error = function( e ) list( gate.def = eff, axes = character( 0 ) ) )
             if ( length( above$axes ) ) status$from.above <- above$axes
-            borrowed <- borrow.thresholds( above$gate.def, by.name, length( parent.idx ),
+            shaped <- tryCatch( thresholds.by.shape( above$gate.def, data, result, by.name, ctx ),
+                                error = function( e ) list( gate.def = above$gate.def, text = character( 0 ) ) )
+            borrowed <- borrow.thresholds( shaped$gate.def, by.name, length( parent.idx ),
                 function( g, p ) length( result$events[[ g ]][[ p ]] ), borrow.below,
                 function( channel, g, p ) if ( channel %in% colnames( data ) )
                     data[ if ( missing( g ) ) parent.idx else result$events[[ g ]][[ p ]], channel ] else 0 )
@@ -701,6 +703,10 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
                         status$source <- "reference"
                     }
                 }
+            }
+            if ( length( boundary ) && length( shaped$text ) ) {
+                status$shape <- shaped$text
+                status$message <- paste( c( if ( nzchar( status$message ) ) status$message, shaped$text ), collapse = "; " )
             }
             if ( length( boundary ) && length( borrowed$axes ) ) {
                 text <- sprintf( "parent has %d events", length( parent.idx ) )

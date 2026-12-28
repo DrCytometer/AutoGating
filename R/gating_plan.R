@@ -1038,7 +1038,7 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
             s <- if ( g$gate.type == "2dsep" ) paste0( ".", axis ) else ""
             g$gate.param[[ paste0( "mixture.components", s ) ]] <- 3L
             g$gate.param[[ paste0( "mixture.cut", s ) ]] <- "upper"
-            g$gate.param[[ paste0( "replicate.", axis ) ]] <- NULL
+            g$gate.param[ paste0( c( "replicate.", "expected." ), axis ) ] <- NULL
             if ( g$gate.type == "2dsep" ) g$gate.param[[ paste0( "algorithm.", axis ) ]] <- "mixture"
             if ( axis == "x" ) g$algorithm <- "mixture"
             chosen$reason[[ axis ]] <- "the brighter part of the positive cells"
@@ -1052,7 +1052,7 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
         rule <- find.split.rule( g, above[ !is.na( above ) ][ 1L ], map )
         if ( !is.null( rule ) ) {
             for ( axis in if ( is.null( rule$other ) ) rule$axis else threshold.axes( g ) )
-                g$gate.param[ paste0( c( "algorithm.", "mixture.components.", "mixture.cut.", "replicate." ), axis ) ] <- NULL
+                g$gate.param[ paste0( c( "algorithm.", "mixture.components.", "mixture.cut.", "replicate.", "expected." ), axis ) ] <- NULL
             g$gate.param[ c( "mixture.components", "mixture.cut" ) ] <- NULL
             g <- give.split.boundary( g, rule )
             g$algorithm <- g$gate.param$algorithm.x %||% rule$algorithm

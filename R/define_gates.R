@@ -380,7 +380,9 @@ flag.dependents <- function( model ) {
 #' \code{"unstable"} in the training summary, which stores the table as
 #' \code{stability}.  Tail thresholds of populations with fewer than
 #' \code{ap$borrow.below} events are calculated on the nearest larger
-#' population above (\code{\link{borrow.thresholds}}).  A model with
+#' population above (\code{\link{borrow.thresholds}}).  Algorithms chosen from
+#' the expected expression are changed where the cells turn out mostly positive,
+#' nearly negative or in two parts (\code{\link{population.shape}}).  A model with
 #' \code{metadata$backgating = TRUE}, as \code{\link{build.gating.model}} makes
 #' them, is checked with the populations it finds, and gates that cut into
 #' them are moved (\code{\link{backgate}}).  Gates that depend on a
@@ -451,6 +453,10 @@ define.gates <- function( fcs.setup, ap, model = NULL, retrain = FALSE ) {
         if ( isTRUE( s$flag %in% c( "failed", "skipped" ) ) )
             message( sprintf( "Gate '%s' not trained: %s", g, s$message ) )
     }
+    shaped <- vapply( result$status, function( s ) length( s$shape ) > 0L, logical( 1 ) )
+    if ( any( shaped ) )
+        message( sprintf( "%d gate(s) had a threshold method changed to fit the cells rather than the expected expression (see the gate status).",
+                          sum( shaped ) ) )
     borrowed <- vapply( result$status, function( s ) !is.null( s$borrowed$population ), logical( 1 ) )
     if ( any( borrowed ) )
         message( sprintf( "%d gate(s) took their tail threshold from a larger population above (see the gate status).",

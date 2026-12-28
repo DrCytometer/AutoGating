@@ -48,6 +48,11 @@
 #      by the limits of 2 and 3.  They resemble the gated cells more than all
 #      leukocytes do.  Where neither has enough negative cells, 2 and 3 stand.
 # A marker without an entry gets the blend algorithm.
+#
+# A threshold calculated on the parent itself is marked as chosen this way
+# (gate.param$expected.x/y).  When the gate is trained, the cells can overrule the
+# choice (population_shape.R).  The viability dye is not marked: its threshold is set
+# before there is a clean population to compare with.
 
 ag.expression <- list(
     rare          = 10,
@@ -444,6 +449,7 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
     others <- other.lymphocytes( gate.def, gate.defs, types, line )
     regions <- population.regions( gate.def )
     two <- identical( gate.def$gate.type, "2dsep" )
+    viability <- unlist( stained.channels( channel.map )[ "VIABILITY" ] )
     for ( axis in threshold.axes( gate.def ) ) {
         gp <- gate.def$gate.param %||% list()
         if ( has.value( gp[[ paste0( "fixed.threshold.", axis ) ]] ) ) {
@@ -464,6 +470,7 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
         gp[[ paste0( "replicate.", axis ) ]] <- NULL
         if ( two ) gp[[ paste0( "algorithm.", axis ) ]] <- chosen$algorithm
         else gate.def$algorithm <- chosen$algorithm
+        gp[[ paste0( "expected.", axis ) ]] <- if ( is.null( chosen$population ) && !( channel %in% viability ) ) chosen$algorithm
         gate.def$gate.param <- gp
         if ( !is.null( chosen$population ) )
             gate.def <- threshold.on.population( gate.def, axis, chosen$population )
@@ -650,7 +657,7 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
         }
         s <- if ( two ) paste0( ".", axis ) else ""
         gp <- gate.def$gate.param %||% list()
-        gp[[ paste0( "replicate.", axis ) ]] <- NULL
+        gp[ paste0( c( "replicate.", "expected." ), axis ) ] <- NULL
         gp[[ paste0( "mixture.components", s ) ]] <- rule$components
         gp[[ paste0( "mixture.cut", s ) ]] <- rule$cut
         if ( !is.null( side ) ) gp[[ paste0( "within.", axis ) ]] <- unname( side )

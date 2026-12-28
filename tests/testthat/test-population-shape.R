@@ -1,0 +1,84 @@
+scale <- list( id = 1L, scale.t = 4194304, logicle.w = 0.8, logicle.m = 4.5, logicle.a = 0 )
+zero <- make.transform( scale )$forward( 0 )
+sides <- list( pos = list( region = "above" ), neg = list( region = "below" ) )
+gate <- function( name, channel, algorithm, parent = NULL, param = list( expected.x = algorithm ) )
+    list( gate.name = name, gate.type = "1dsep", gate.marker.x = channel, parent.gate = parent,
+          parent.popul = if ( !is.null( parent ) ) "pos", populations = sides, algorithm = algorithm, gate.param = param )
+threshold.of <- function( res, name ) res$boundaries[[ name ]][[ 1L ]]$threshold.x
+
+# 60% of the cells are viable and half of those are T cells. "rare" is on 0.1% of
+# the T cells, "both" on 40%, "most" on 99% of them and no other cell.
+make.cells <- function( n = 20000L ) {
+    set.seed( 3 )
+    viable <- stats::runif( n ) < 0.6
+    t.cell <- viable & stats::runif( n ) < 0.5
+    stain <- function( share ) stats::rnorm( n, ifelse( stats::runif( n ) < share, zero + 0.35, zero ), 0.045 )
+    cbind( Live = stain( viable ), CD3 = stain( t.cell ), rare = stain( 0.001 * t.cell ),
+           both = stain( 0.4 * t.cell ), most = stain( 0.99 * t.cell ) )
+}
+train <- function( defs, data ) train.boundaries( defs, data,
+    transforms = stats::setNames( rep( list( scale ), ncol( data ) ), colnames( data ) ) )
+above <- list( gate( "viable", "Live", "mixture", param = list() ), gate( "t", "CD3", "mixture", "viable", list() ) )
+
+test_that( "the shape of a population is read from its cells", {
+    set.seed( 1 )
+    negative <- stats::rnorm( 5000, 0.25, 0.04 )
+    mixed <- c( negative, stats::rnorm( 500, 0.6, 0.05 ) )
+    positive <- stats::rnorm( 5000, 0.6, 0.05 )
+    expect_equal( population.shape( negative, negative )$shape, "negative" )
+    expect_equal( population.shape( mixed, negative )$shape, "two" )
+    expect_equal( population.shape( positive, negative )$shape, "positive" )
+    # All dim, and a few bright: which of the two is wanted depends on the marker.
+    expect_equal( population.shape( c( positive, stats::rnorm( 500, 0.9, 0.02 ) ), negative )$shape, "unclear" )
+    # Without negatives in the anchor, only zero shows that the cells are positive.
+    expect_equal( population.shape( positive, positive )$shape, "negative" )
+    found <- population.shape( positive, positive, zero = 0.25, usual.spread = 0.04 )
+    expect_equal( found$shape, "positive" )
+    expect_gt( mean( positive > found$threshold ), 0.95 )
+    expect_lt( mean( negative > found$threshold ), 0.001 )
+    expect_equal( population.shape( negative + 0.1, negative + 0.1, zero = 0.25, usual.spread = 0.04 )$shape, "unclear" )
+} )
+
+test_that( "the mirrored share counts the negatives above a cut", {
+    x <- c( -3:3, 5, 6 )
+    expect_equal( mirrored.share( x, 0, 2.5 ), 1 / 3 )
+    expect_equal( mirrored.share( x, 0, -1 ), 1 )
+} )
+
+test_that( "a threshold method that does not fit the cells is replaced", {
+    data <- make.cells()
+    res <- train( c( above, list( gate( "rare", "rare", "mixture", "t" ), gate( "both", "both", "positive_tail", "t" ),
+                                  gate( "most", "most", "blend", "t" ) ) ), data )
+    expect_match( res$status$rare$message, "nearly all cells are negative" )
+    expect_match( res$status$both$message, "a positive and a negative part" )
+    expect_match( res$status$most$message, "most cells are positive" )
+    share <- function( name ) length( res$events[[ name ]]$pos ) / length( res$parent.events[[ name ]] )
+    expect_lt( share( "rare" ), 0.005 )
+    expect_equal( share( "both" ), 0.4, tolerance = 0.05 )
+    expect_equal( share( "most" ), 0.99, tolerance = 0.01 )
+} )
+
+test_that( "choices from the expected expression are marked, except for the viability dye", {
+    defs <- list( gate( "viable", "Live", "blend", param = list() ), gate( "t", "CD3", "blend", "viable", list() ) )
+    marked <- function( k ) recommend.algorithm( defs[[ k ]], defs, list( Live = "Viability", CD3 = "CD3" ) )$gate.def
+    expect_null( marked( 1L )$gate.param$expected.x )
+    expect_equal( marked( 2L )$gate.param$expected.x, marked( 2L )$algorithm )
+} )
+
+test_that( "methods that fit, and those set by hand, are kept", {
+    data <- make.cells()
+    own <- function( param ) list( gate( "both", "both", "mixture", "t", param ), gate( "rare", "rare", "robust_tail", "t", param ) )
+    marked <- train( c( above, lapply( own( list() ), function( g ) { g$gate.param$expected.x <- g$algorithm; g } ) ), data )
+    plain <- train( c( above, own( list() ) ), data )
+    expect_null( marked$status$both$shape )
+    expect_equal( threshold.of( marked, "both" ), threshold.of( plain, "both" ) )
+    expect_equal( threshold.of( marked, "rare" ), threshold.of( plain, "rare" ) )
+    # Two clear populations, with the tail closer to the negatives than the blend.
+    tail <- train( c( above, list( gate( "both", "both", "robust_tail", "t" ) ) ), data )
+    expect_null( tail$status$both$shape )
+    # The user chose a mixture where a blend was expected, or set the threshold.
+    by.hand <- train( c( above, list( gate( "rare", "rare", "mixture", "t", list( expected.x = "blend" ) ) ) ), data )
+    expect_null( by.hand$status$rare$shape )
+    fixed <- train( c( above, list( gate( "rare", "rare", "mixture", "t", list( expected.x = "mixture", fixed.threshold.x = 0.7 ) ) ) ), data )
+    expect_equal( threshold.of( fixed, "rare" ), 0.7 )
+} )

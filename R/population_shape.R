@@ -1,0 +1,298 @@
+# population_shape.R
+#
+# Whether a population is mostly positive, in two parts or nearly negative for a
+# marker, read from the cells themselves.
+#
+# The expected expression of a marker chooses how a threshold is calculated
+# (marker_expression.R), but a stain can be weak, cells can be activated, and for
+# many markers there is no expectation.  Each threshold needs something different
+# from the cells: a mixture needs two groups of cells, a tail needs a negative
+# peak, and where most cells are positive neither is found on the population
+# itself.  A mixture fitted to nearly negative cells puts both of its components
+# on the one negative peak, and its threshold then divides the negative cells.
+#
+# Four measures, all on the transformed scale, tell the cases apart:
+#   shift    distance of the population's lowest main peak from that of the anchor
+#            (the cells left by the last clean-up gate), in spreads of the anchor's
+#            negative cells
+#   height   distance of the same peak from zero, in the usual spread of negative
+#            cells: the median, over the markers of the model, of the spread below
+#            the anchor's peak.  It is used where the scale extends below zero.
+#   mirrored negative cells lie symmetrically about their peak, so the cells below
+#            the mirror image of a cut are as many as the negative cells above the
+#            cut.  This is their number as a share of all cells above the cut
+#            between two mixture components.
+#   dip      lowest density between the peak and a further one above it
+#
+# In this order:
+#   positive  shift of 3 or more: the threshold is the robust tail of the anchor,
+#             or that of negative cells of usual spread centred on zero where this is
+#             lower, since the anchor can be positive as well (sorted or expanded
+#             T cells).  A sloped threshold is left to thresholds_from_above.R.
+#             Where a smaller, brighter group lies beyond a dip (CD141 on dendritic
+#             cells, all of them dim but few bright), the expected choice is kept.
+#   two       mirrored share of at most a half: the cells above the cut are
+#             mostly a population of their own.  An expected mixture is kept, and so
+#             is a robust tail below the blend; otherwise the threshold is the blend.
+#   positive  height of 3 or more: as above.
+#   dip       a dip below the robust tail: the threshold is the dip.
+#   unclear   height of 2 or more: the expected choice is kept.
+#   negative  all others: the threshold is the robust tail.  An expected mixture is
+#             kept while at least half of the cells more than 2 spreads above the
+#             peak are not mirrored below it: the positive cells are there, but too
+#             close to the negatives for the mixture to show them (CD45RA on CD4 T
+#             cells in a weak stain).
+#
+# Only thresholds chosen from the expected expression are changed, and only while
+# they are calculated on the gate's own parent (gate.param$expected.x/y holds the
+# algorithm that was chosen).  Manual thresholds, algorithms set by the user or by
+# a rule for one marker, and mixtures of three components stay as they are.
+
+# min.events: fewest events of the population and of the anchor; fit.events:
+# most events the mixture is fitted on (a seeded subsample); shift, height,
+# unclear: see above; mirrored: largest mirrored share of two populations;
+# dip.rise: height of the further peak as a multiple of the density in the dip;
+# dip.above: smallest share of cells above the dip; bright: largest share of the
+# cells of a mostly positive population that counts as a brighter group.
+ag.shape <- list(
+    min.events = 200L,
+    fit.events = 20000L,
+    shift      = 3,
+    height     = 3,
+    unclear    = 2,
+    mirrored   = 0.5,
+    dip.rise   = 1.25,
+    dip.above  = 0.005,
+    bright     = 0.25
+)
+
+
+#' Share of the cells above a cut that the mirrored lower side explains
+#'
+#' @title Mirrored Share
+#'
+#' @description
+#' Negative cells are taken as symmetric about their peak, so as many of them lie
+#' above a cut as lie below its mirror image.
+#'
+#' @param x Numeric vector.
+#' @param peak Peak of the negative cells.
+#' @param cut Cut above the peak.
+#'
+#' @return Number between 0 (all cells above the cut are positive) and 1 (none
+#'   need be); 1 for a cut at or below the peak.
+#'
+#' @keywords internal
+mirrored.share <- function( x, peak, cut ) {
+    if ( cut <= peak ) return( 1 )
+    min( 1, sum( x < 2 * peak - cut ) / max( sum( x > cut ), 1L ) )
+}
+
+
+#' Lowest dip in the density above a peak
+#'
+#' @title Dip Above Peak
+#'
+#' @param x Numeric vector.
+#' @param peak Peak of the negative cells.
+#'
+#' @return Position of the dip, or \code{NA} when no further peak rises
+#'   \code{ag.shape$dip.rise} times above one, or fewer than
+#'   \code{ag.shape$dip.above} of the cells lie beyond it.
+#'
+#' @keywords internal
+dip.above.peak <- function( x, peak ) {
+    k <- kde.grid( x )
+    from <- which.min( abs( k$grid - peak ) )
+    dip <- NA_integer_
+    for ( j in Filter( function( p ) p > from, find.peaks( k$density ) ) ) {
+        low <- from - 1L + which.min( k$density[ from:j ] )
+        if ( k$density[ j ] >= ag.shape$dip.rise * k$density[ low ] &&
+             mean( x > k$grid[ low ] ) >= ag.shape$dip.above &&
+             ( is.na( dip ) || k$density[ low ] < k$density[ dip ] ) )
+            dip <- low
+    }
+    if ( is.na( dip ) ) NA_real_ else k$grid[ dip ]
+}
+
+
+#' Shape of a population on one marker
+#'
+#' @title Population Shape
+#'
+#' @description
+#' Tells from the cells whether a population is mostly positive for a marker, has
+#' a positive and a negative part, or is nearly negative (see the header of
+#' \code{population_shape.R}).
+#'
+#' @param x Values of the population (transformed scale).
+#' @param anchor Values of the anchor, the cells left by the last clean-up gate.
+#' @param zero Zero on the same scale; \code{NA} when the scale does not extend
+#'   below it.
+#' @param usual.spread Usual spread of negative cells; \code{NA} when not known.
+#' @param tail.fraction As in \code{\link{threshold.robust.tail}}.
+#'
+#' @return List with \code{shape} ("positive", "two", "dip", "unclear" or
+#'   "negative"); \code{threshold}, for a dip and for a positive population
+#'   whose threshold is set from zero, otherwise \code{NA}; and the measures
+#'   \code{shift}, \code{height}, \code{mirrored} and \code{mirrored.edge},
+#'   the mirrored share of the cells more than 2 spreads above the peak.
+#'
+#' @examples
+#' set.seed( 1 )
+#' negative <- rnorm( 2000, 0.2, 0.04 )
+#' population.shape( negative, negative )$shape
+#' population.shape( c( negative, rnorm( 1000, 0.6, 0.05 ) ), negative )$shape
+#' population.shape( rnorm( 2000, 0.6, 0.05 ), negative )$shape
+#'
+#' @export
+population.shape <- function( x, anchor, zero = NA_real_, usual.spread = NA_real_,
+                              tail.fraction = ag.defaults$tail.fraction ) {
+    peak <- negative.peak( x )
+    anchor.peak <- negative.peak( anchor )
+    shift <- ( peak - anchor.peak ) / negative.spread( anchor, anchor.peak )
+    height <- ( peak - zero ) / usual.spread
+    fitted <- if ( length( x ) > ag.shape$fit.events )
+        x[ seeded.call( 0L, function() sample.int( length( x ), ag.shape$fit.events ) ) ] else x
+    out <- list( shape = "negative", threshold = NA_real_, shift = shift, height = height,
+                 mirrored = mirrored.share( x, peak, mixture.crossing( fit.mixture( fitted, 2L ) ) ),
+                 mirrored.edge = mirrored.share( x, peak, peak + 2 * negative.spread( x, peak ) ) )
+    if ( isTRUE( shift >= ag.shape$shift ) ) out$shape <- "positive"
+    else if ( out$mirrored <= ag.shape$mirrored ) out$shape <- "two"
+    else if ( isTRUE( height >= ag.shape$height ) ) out$shape <- "positive"
+    else {
+        dip <- dip.above.peak( x, peak )
+        if ( isTRUE( dip < threshold.robust.tail( x, tail.fraction ) ) ) {
+            out$shape <- "dip"
+            out$threshold <- dip
+        } else if ( isTRUE( height >= ag.shape$unclear ) ) out$shape <- "unclear"
+    }
+    if ( out$shape == "positive" && isTRUE( mean( x > dip.above.peak( x, peak ) ) <= ag.shape$bright ) )
+        out$shape <- "unclear"
+    if ( out$shape == "positive" ) {
+        edge <- zero + stats::qnorm( 1 - tail.fraction ) * usual.spread
+        if ( isTRUE( edge < threshold.robust.tail( anchor, tail.fraction ) ) ) out$threshold <- edge
+    }
+    out
+}
+
+
+#' Usual spread of the negative cells
+#'
+#' @title Usual Spread
+#'
+#' @description
+#' Median, over the fluorescence channels that the gates use, of the spread of the
+#' anchor's negative cells.  Calculated once per anchor and kept in \code{ctx}.
+#'
+#' @param ctx Calculation context, with the transforms.
+#' @param data Event matrix the hierarchy is run on.
+#' @param events Rows of the anchor.
+#' @param key Population key of the anchor.
+#' @param by.name Named list of gate definitions.
+#'
+#' @return Numeric, \code{NA} without a transformed channel.
+#'
+#' @keywords internal
+usual.spread <- function( ctx, data, events, key, by.name ) {
+    if ( !is.null( ctx$spread[[ key ]] ) ) return( ctx$spread[[ key ]] )
+    channels <- unique( unlist( lapply( Filter( function( g ) gate.type.of( g ) %in% ag.threshold.types, by.name ),
+        function( g ) vapply( threshold.axes( g ), function( a ) axis.channel( g, a ), "" ) ) ) )
+    channels <- Filter( function( ch ) isTRUE( ctx$transforms[[ ch ]]$id == 1 ), intersect( channels, colnames( data ) ) )
+    spreads <- vapply( channels, function( ch ) {
+        v <- shape.values( data[ events, ch ] )
+        if ( length( v ) < ag.shape$min.events ) NA_real_ else negative.spread( v, negative.peak( v ) )
+    }, numeric( 1 ) )
+    spread <- if ( any( is.finite( spreads ) ) ) stats::median( spreads[ is.finite( spreads ) ] ) else NA_real_
+    ctx$spread[[ key ]] <- spread
+    spread
+}
+
+
+#' Values a shape is read from
+#'
+#' @title Shape Values
+#'
+#' @param x Values of a population.
+#'
+#' @return \code{x} without its extreme events and those off the scale.
+#'
+#' @keywords internal
+shape.values <- function( x ) crop.to.region( trim.events( x, ag.defaults$quantile.trim ), 0, ag.defaults$axis.hi )
+
+
+#' Fit the threshold algorithms of a gate to the shape of its parent
+#'
+#' @title Thresholds By Shape
+#'
+#' @description
+#' Applies to each threshold that was chosen from the expected expression and is
+#' calculated on the gate's parent (see the header of \code{population_shape.R}).
+#'
+#' @param gate.def Effective gate definition.
+#' @param data Event matrix the hierarchy is run on.
+#' @param result Gating result so far.
+#' @param by.name Named list of gate definitions.
+#' @param ctx Calculation context.
+#'
+#' @return List with \code{gate.def}, the definition to calculate, and
+#'   \code{text}, a named character vector with what was found on each axis that
+#'   was changed.
+#'
+#' @keywords internal
+thresholds.by.shape <- function( gate.def, data, result, by.name, ctx ) {
+    out <- list( gate.def = gate.def, text = character( 0 ) )
+    if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) || !has.value( gate.def$parent.gate ) )
+        return( out )
+    gp <- gate.def$gate.param
+    two <- identical( gate.def$gate.type, "2dsep" )
+    parent <- result$events[[ gate.def$parent.gate ]][[ gate.def$parent.popul %||% "" ]]
+    line <- anchor.line( gate.def, by.name )
+    anchor <- population.key( line[[ 1L ]][ 1L ], line[[ 1L ]][ 2L ] )
+    on.anchor <- result$events[[ line[[ 1L ]][ 1L ] ]][[ line[[ 1L ]][ 2L ] ]]
+    for ( axis in threshold.axes( gate.def ) ) {
+        channel <- axis.channel( gate.def, axis )
+        suffix <- if ( two ) paste0( ".", axis ) else ""
+        setting <- function( key, default ) gp[[ paste0( key, suffix ) ]] %||% gp[[ key ]] %||% default
+        algorithm <- axis.algorithm( gate.def, axis )
+        if ( !identical( gp[[ paste0( "expected.", axis ) ]], algorithm ) || !( channel %in% colnames( data ) ) ||
+             setting( "mixture.components", 2L ) > 2L || has.value( gp[[ paste0( "within.", axis ) ]] ) ||
+             has.value( gp[[ paste0( "fixed.threshold.", axis ) ]] ) || is.matrix( gp[[ paste0( "fixed.curve.", axis ) ]] ) )
+            next
+        x <- shape.values( data[ parent, channel ] )
+        above <- shape.values( data[ on.anchor, channel ] )
+        if ( min( length( x ), length( above ) ) < ag.shape$min.events ) next
+
+        scale <- ctx$transforms[[ channel ]]
+        spread <- usual.spread( ctx, data, on.anchor, anchor, by.name )
+        zero <- if ( isTRUE( scale$id == 1 ) ) make.transform( scale )$forward( 0 ) else NA_real_
+        if ( !isTRUE( zero > ag.shape$unclear * spread ) ) zero <- NA_real_
+        fraction <- setting( "tail.fraction", ag.defaults$tail.fraction )
+        found <- population.shape( x, above, zero, spread, fraction )
+        wanted <- switch( found$shape, negative = , positive = "robust_tail", algorithm )
+        # A tail that already lies below the blend leaves no more negatives above it.
+        if ( found$shape == "two" && algorithm != "mixture" )
+            wanted <- if ( algorithm == "robust_tail" && threshold.blend( x, fraction ) >= threshold.robust.tail( x, fraction ) ) algorithm else "blend"
+        sloped <- boundary.shape( gate.def, axis ) == "sloped"
+        moved <- found$shape == "positive" || is.finite( found$threshold )
+        dim <- found$shape == "negative" && algorithm == "mixture" && found$mirrored.edge <= ag.shape$mirrored
+        if ( dim || !moved && wanted == algorithm || found$shape == "positive" && sloped ) next
+        if ( is.finite( found$threshold ) ) {
+            out$gate.def$gate.param[[ paste0( "fixed.threshold.", axis ) ]] <- nudge.threshold( found$threshold,
+                threshold.factor( gp, suffix ), scale )$threshold
+            out$gate.def$gate.param[[ boundary.shape.key( gate.def, axis ) ]] <- "straight"
+        } else if ( two ) out$gate.def$gate.param[[ paste0( "algorithm.", axis ) ]] <- wanted
+        else out$gate.def$algorithm <- wanted
+        if ( found$shape == "positive" && is.na( found$threshold ) )
+            out$gate.def <- threshold.on.population( out$gate.def, axis, anchor )
+        out$text[[ axis ]] <- sprintf( "%s: %s", channel, switch( found$shape,
+            positive = if ( is.finite( found$threshold ) ) "most cells are positive; threshold at the edge of negative cells around zero"
+                else sprintf( "most cells are positive; tail threshold calculated on %s", anchor ),
+            two = "a positive and a negative part; blend threshold",
+            dip = "threshold at the dip above the negative cells",
+            negative = "nearly all cells are negative; tail threshold" ) )
+    }
+    if ( two && length( out$text ) )
+        out$gate.def$algorithm <- out$gate.def$gate.param$algorithm.x %||% out$gate.def$algorithm
+    out
+}
