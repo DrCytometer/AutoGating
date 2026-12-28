@@ -17,7 +17,8 @@
   whether the population is mostly positive, has two parts or is nearly negative for the
   marker, and changes a threshold method that does not fit: the anchor's tail, the blend or
   the robust tail. IL-4 on CD8 T cells is one case: the mixture had divided the negative
-  cells. `population.shape()` gives the answer for any population. Thresholds and
+  cells. In a gate that keeps one side of a second marker, the cells on that side are checked
+  as well. `population.shape()` gives the answer for any population. Thresholds and
   algorithms set by hand are not changed.
 * `marker.expression()` has percentages for 55 more human markers, among them BTLA, CD2,
   CD40 and TIM-3, from antibodies counted by sequencing (BD AbSeq and CITE-seq). They are

@@ -41,7 +41,11 @@
 #             kept while at least half of the cells more than 2 spreads above the
 #             peak are not mirrored below it: the positive cells are there, but too
 #             close to the negatives for the mixture to show them (CD45RA on CD4 T
-#             cells in a weak stain).
+#             cells in a weak stain).  Where the gate keeps only one side of its
+#             other axis, the cells on that side must be nearly negative as well:
+#             otherwise the expected choice is kept, since a small positive group
+#             among them (CD127 on HLA-DR- cells) is hidden by the cells that the
+#             other marker takes out.
 #
 # Only thresholds chosen from the expected expression are changed, and only while
 # they are calculated on the gate's own parent (gate.param$expected.x/y holds the
@@ -221,6 +225,37 @@ usual.spread <- function( ctx, data, events, key, by.name ) {
 shape.values <- function( x ) crop.to.region( trim.events( x, ag.defaults$quantile.trim ), 0, ag.defaults$axis.hi )
 
 
+#' Cells on the side of the other axis that a gate keeps
+#'
+#' @title Cells On Kept Side
+#'
+#' @description
+#' A gate such as CD127+HLA-DR- keeps cells on one side of HLA-DR only, and its
+#' CD127 threshold matters for those cells alone.  The sides are told apart with
+#' the blend threshold of the other marker.
+#'
+#' @param gate.def Gate definition.
+#' @param axis "x" or "y", the axis whose threshold is considered.
+#' @param data Event matrix the hierarchy is run on.
+#' @param events Rows of the gate's parent.
+#'
+#' @return The rows on the kept side; all of \code{events} for a gate with one
+#'   axis, or with populations on both sides.
+#'
+#' @keywords internal
+cells.on.kept.side <- function( gate.def, axis, data, events ) {
+    if ( !identical( gate.def$gate.type, "2dsep" ) ) return( events )
+    other <- setdiff( c( "x", "y" ), axis )
+    regions <- unlist( lapply( gate.def$populations, `[[`, "region" ) )
+    sides <- unique( unlist( regmatches( regions, gregexpr( paste0( other, "[+-]" ), regions ) ) ) )
+    channel <- axis.channel( gate.def, other )
+    if ( length( sides ) != 1L || !( channel %in% colnames( data ) ) ) return( events )
+    values <- data[ events, channel ]
+    beyond <- values >= threshold.blend( shape.values( values ), ag.defaults$tail.fraction )
+    events[ if ( endsWith( sides, "+" ) ) beyond else !beyond ]
+}
+
+
 #' Fit the threshold algorithms of a gate to the shape of its parent
 #'
 #' @title Thresholds By Shape
@@ -273,6 +308,13 @@ thresholds.by.shape <- function( gate.def, data, result, by.name, ctx ) {
         # A tail that already lies below the blend leaves no more negatives above it.
         if ( found$shape == "two" && algorithm != "mixture" )
             wanted <- if ( algorithm == "robust_tail" && threshold.blend( x, fraction ) >= threshold.robust.tail( x, fraction ) ) algorithm else "blend"
+        if ( found$shape == "negative" ) {
+            side <- shape.values( data[ cells.on.kept.side( gate.def, axis, data, parent ), channel ] )
+            if ( length( side ) >= ag.shape$min.events && length( side ) < length( x ) ) {
+                kept <- population.shape( side, above, zero, spread, fraction )
+                if ( kept$shape != "negative" || kept$mirrored.edge <= ag.shape$mirrored ) next
+            }
+        }
         sloped <- boundary.shape( gate.def, axis ) == "sloped"
         moved <- found$shape == "positive" || is.finite( found$threshold )
         dim <- found$shape == "negative" && algorithm == "mixture" && found$mirrored.edge <= ag.shape$mirrored

@@ -82,3 +82,32 @@ test_that( "methods that fit, and those set by hand, are kept", {
     fixed <- train( c( above, list( gate( "rare", "rare", "mixture", "t", list( expected.x = "mixture", fixed.threshold.x = 0.7 ) ) ) ), data )
     expect_equal( threshold.of( fixed, "rare" ), 0.7 )
 } )
+
+test_that( "a population hidden by cells that the gate leaves out is seen", {
+    set.seed( 4 )
+    n <- 20000L
+    # 70% of the cells are DR+ with a wide spread of the marker; 5% of the DR-
+    # cells are dimly positive for it.
+    dr <- stats::runif( n ) < 0.7
+    dim <- !dr & stats::runif( n ) < 0.05
+    data <- cbind( marker = stats::rnorm( n, zero + 0.14 * dim, ifelse( dr, 0.07, 0.04 ) ),
+                   DR = stats::rnorm( n, zero + 0.4 * dr, 0.045 ) )
+    pair <- function( ... ) list( gate.type = "2dsep", gate.marker.x = "marker", gate.marker.y = "DR",
+        populations = lapply( c( ... ), function( r ) list( region = r ) ) )
+    kept <- cells.on.kept.side( pair( "x+y-" ), "x", data, seq_len( n ) )
+    expect_gt( mean( !dr[ kept ] ), 0.99 )
+    expect_setequal( c( kept, cells.on.kept.side( pair( "x+y+|x-y+" ), "x", data, seq_len( n ) ) ), seq_len( n ) )
+    expect_length( cells.on.kept.side( pair( "x+y-", "x+y+" ), "x", data, seq_len( n ) ), n )
+    shape <- function( events ) population.shape( data[ events, "marker" ], data[ , "marker" ] )
+    expect_gt( shape( seq_len( n ) )$mirrored.edge, ag.shape$mirrored )
+    expect_lt( shape( kept )$mirrored.edge, ag.shape$mirrored )
+
+    two <- function( region ) list( gate.name = "pair", gate.type = "2dsep", gate.marker.x = "marker", gate.marker.y = "DR",
+        parent.gate = "all", parent.popul = "pos", populations = list( pos = list( region = region ) ), algorithm = "blend",
+        gate.param = list( algorithm.x = "blend", expected.x = "blend", algorithm.y = "mixture",
+                           boundary.shape.x = "straight", boundary.shape.y = "straight" ) )
+    data <- cbind( data, all = stats::rnorm( n, zero + 0.35, 0.045 ) )
+    first <- gate( "all", "all", "mixture", param = list( fixed.threshold.x = zero ) )
+    expect_null( train( list( first, two( "x+y-" ) ), data )$status$pair$shape )
+    expect_match( train( list( first, two( "x+y-|x+y+" ) ), data )$status$pair$message, "nearly all cells are negative" )
+} )
