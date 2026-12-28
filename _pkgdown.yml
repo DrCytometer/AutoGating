@@ -1,0 +1,139 @@
+url: https://drcytometer.github.io/AutoGating/
+
+template:
+  bootstrap: 5
+  math-rendering: katex
+
+navbar:
+  structure:
+    left: [articles, reference, news]
+    right: [search, github]
+
+articles:
+- title: Getting started
+  navbar: Getting started
+  contents:
+  - articles/01_AutoGating_App
+  - articles/02_Scripted_workflow
+  - articles/03_Inputs_and_scales
+- title: Gating
+  navbar: Gating
+  contents:
+  - articles/04_Making_gates
+  - articles/05_Gate_types
+  - articles/06_Threshold_algorithms
+  - articles/07_Training_and_batches
+  - articles/08_Checking_the_gates
+- title: Statistics
+  navbar: Statistics
+  contents:
+  - articles/09_Comparing_groups
+  - articles/10_Trends
+  - articles/11_Flow_set_enrichment
+  - articles/12_Coherence
+  - articles/13_Explore_and_report
+- title: How it works
+  navbar: How it works
+  contents:
+  - articles/14_How_the_maths_works
+  - articles/15_Acknowledgements_and_references
+- title: Further example
+  navbar: Further example
+  contents:
+  - autogating
+
+reference:
+- title: App
+  contents:
+  - autogating.app
+- title: Set up an experiment
+  contents:
+  - get.autogating.param
+  - create.panel.file
+  - create.experiment.file
+  - setup.autogating
+  - read.sample.events
+  - read.compensation.csv
+  - detect.species
+  - detect.tissue
+- title: Display scales
+  contents:
+  - auto.transform
+  - import.transform
+  - read.display.scales
+  - write.transformation.csv
+  - parks.moore.w
+- title: Make gates from population names
+  contents:
+  - gateable.populations
+  - plan.populations
+  - plan.hierarchy
+  - plan.flowjo.hierarchy
+  - build.gating.model
+  - marker.expression
+  - recommend.algorithm
+- title: Gates from FlowJo, drawings and lists
+  contents:
+  - read.flowjo.workspace
+  - import.flowjo.workspace
+  - convert.imported.gates
+  - convert.gate.definitions
+  - drawn.gates
+- title: Models
+  contents:
+  - new.agmodel
+  - read.agmodel
+  - write.agmodel
+  - remap.model
+- title: Train and check gates
+  contents:
+  - define.gates
+  - training.set
+  - train.boundaries
+  - backgate
+  - gate.stability
+  - gate.figure
+  - print.ag.gate.figure
+  - write.gate.figures
+- title: Gate samples
+  contents:
+  - run.autogating
+  - run.gating
+  - calculate.gate
+  - population.masks
+  - population.table
+  - population.medians
+  - qc.time
+  - sample.qc
+- title: Threshold algorithms
+  contents:
+  - compute.threshold
+  - starts_with( "threshold." )
+- title: Compare groups and trends
+  contents:
+  - differential.statistics
+  - write.differential.figures
+  - anchor.population
+  - trend.statistics
+  - write.trend.figures
+  - population.figure
+  - write.population.figure
+  - print.ag.population.figure
+- title: Immune states
+  contents:
+  - enrichment.library
+  - enrichment.cell.types
+  - population.cell.types
+  - match.immune.states
+  - immune.state.enrichment
+  - trend.enrichment
+  - write.enrichment.figures
+  - state.coherence
+  - write.coherence.figures
+- title: Explore and report
+  contents:
+  - sample.features
+  - sample.pca
+  - group.prediction
+  - immune.age.model
+  - write.result.report

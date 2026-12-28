@@ -2,6 +2,10 @@
 
 ## New
 
+* A documentation website, with a guide to the app, worked examples of each gate type,
+  advice on training samples and batches, the statistics, and a page on the maths.
+* `sample.features()` is exported: it makes the features that `group.prediction()` and
+  `immune.age.model()` take.
 * Thresholds are borrowed between T, B and NK cells. Where a threshold on one of them
   would have been calculated on a larger population above it, or no negative cells were
   expected at all, it is now taken from the one of the other two with the fewest cells
@@ -17,6 +21,8 @@
 
 * `write.population.figure()` and Save image in the app write pdf and svg files on a Mac
   without XQuartz too. Svg files are now made with the svglite package.
+* Two populations with the same label, such as PD1+ on two cell types, are no longer drawn
+  as one bar in the figures of the prediction and the age model.
 
 # AutoGating 0.5.0
 

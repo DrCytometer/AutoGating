@@ -1,0 +1,153 @@
+---
+title: "09 Comparing Groups"
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set( collapse = TRUE, comment = "#>", eval = FALSE )
+```
+
+After the run you have a table of percentages for every population in every sample. `differential.statistics()` asks which of them differ between groups: patients against controls, treated against untreated, or before against after.
+
+## The example data
+
+::: {.alert .alert-info}
+**This cohort is simulated.** We made 40 samples of 30,000 cells each by drawing cells at random from the three healthy OMIP-102 donors. Twenty are called patients. We chose what differs: patients have more CD8 T cells with PD-1, TIGIT and CD39, fewer with CD127, and fewer B cells. Several populations change with an invented age from 22 to 78 years. Half of the samples have altered staining, to imitate a second batch. The statistics can therefore be checked against what we put in. They say nothing about any disease.
+:::
+
+This cohort is used on this page and the next four.
+
+## Before you start: what is a replicate?
+
+The unit of replication is the **person or animal**, not the cell and not the tube. A million cells from three people are still three people. The tests here compare samples, and use the cells only to measure each sample.
+
+- You need at least 3 samples per group. That is the minimum for a calculation, not a recommendation.
+- If one person gave several samples, say so with `pairing.column`.
+- Decide on the comparison before looking at the results.
+
+## Running it
+
+The sample table has one row per sample, in the same names as the run:
+
+```
+sample,group,batch,age
+S01,control,batch1,25
+S02,control,batch1,66
+S21,patient,batch1,40
+```
+
+```{r}
+samples <- read.csv( "samples.csv" )
+
+stats <- differential.statistics(
+    gating, samples,
+    group.column = "group",
+    reference    = "control",
+    covariates   = c( "batch", "age" ),
+    output.dir   = "differential"
+)
+```
+
+Tables and figures are written to `differential`, and `stats` holds the same results in R. In the app, choose the group column, the reference and the columns to adjust for on the Results page, and press **Run the statistics**.
+
+| Argument | Use it for |
+|---|---|
+| `reference` | The group the others are compared with |
+| `contrast.mode = "pairwise"` | Compare every pair of groups |
+| `pairing.column` | Several samples of one person, such as before and after |
+| `covariates` | Columns to allow for, such as batch, age or sex |
+| `fc.threshold` | The smallest difference that matters to you (see below) |
+| `run.counts = TRUE` | Test numbers of cells as well as shares |
+| `run.markers = FALSE` | Leave out the marker medians |
+| `run.variance = TRUE` | Table of what explains the variation |
+
+## Reading the result
+
+![The significant populations. The colour is the difference in log2 odds, red where patients have more.](figures/Statistics/frequency_effects.png){width=60%}
+
+![The same populations in each sample. Look at this figure before believing a p-value.](figures/Statistics/frequency_groups.png){width=90%}
+
+```{r}
+found <- subset( stats$frequencies, significant )
+found[ order( found$P.Value ), c( "feature", "logFC", "SE", "P.Value", "adj.P.Val" ) ]
+```
+
+| Population | Difference (log2 odds) | Standard error | p | FDR |
+|---|---|---|---|---|
+| CD39+ of CD8 T cells | 1.67 | 0.21 | 0.0000009 | 0.0001 |
+| PD-1+ of CD8 T cells | 1.43 | 0.20 | 0.00002 | 0.001 |
+| CD39+ of CD8 effector memory | 1.29 | 0.20 | 0.0001 | 0.005 |
+| PD-1+ of CD8 effector memory | 1.05 | 0.15 | 0.0003 | 0.008 |
+| TIGIT+ of CD8 T cells | 1.24 | 0.20 | 0.0003 | 0.008 |
+| ICOS+ of CD8 T cells | 0.99 | 0.17 | 0.003 | 0.048 |
+| *CD127+ of CD8 T cells* | *-0.87* | *0.13* | *0.003* | *0.057* |
+
+- **The difference** (`logFC`) is in log2 odds within the parent population. The odds are the cells inside divided by the cells outside. A value of 1 means the odds doubled: from 10% to 18%, or from 50% to 67%.
+- **p** is the chance of a difference this large above the threshold if there is none.
+- **FDR** (`adj.P.Val`, false discovery rate) allows for having tested many populations. Among the results with FDR below 0.05, about 5% are expected to be false.
+
+The planted rises were found. Two planted changes were **missed**: CD127, just above the limit, and the B cells, whose change was smaller than the threshold. ICOS was not planted. It came along because the cells we chose for their PD-1 and CD39 also carry more ICOS, as happens in real data.
+
+A result that is not significant does not show that there is no difference.
+
+## Why there is a minimum difference
+
+With many samples, even a tiny and unimportant difference becomes significant. So the test does not ask "is there any difference?" but "**is the difference larger than 0.5 log2 odds?**" (from 10% to about 14%). This is the TREAT method (McCarthy and Smyth 2009).
+
+Change it with `fc.threshold`, or set `use.treat = FALSE` for the ordinary test. Choose this before you see the results.
+
+## Marker medians
+
+The function also compares how bright each marker is on each population (`stats$markers`). The difference is in display units, where the whole axis runs from 0 to 1, and the smallest difference that counts is 0.03.
+
+Use medians when the whole population shifts, and percentages when some cells switch from negative to positive. Medians are more easily changed by staining and by the instrument.
+
+There are thousands of pairs of marker and population. To limit false findings, the test first asks which populations have any marker that changes, and then which markers within these (Benjamini and Bogomolov 2014). Populations with fewer than 20 cells in a sample, or a median of less than 30, are left out. The notes say which.
+
+## Paired samples
+
+When the same people were sampled twice, tell the function who is who:
+
+```{r}
+stats <- differential.statistics( gating, samples, group.column = "visit",
+                                  reference = "before", pairing.column = "donor" )
+```
+
+Each person is then compared with themself, and the differences between people drop out. This is often worth more than doubling the number of samples.
+
+## Numbers of cells
+
+A share can change because its own cells change or because the others do. If T cells double, the percentage of B cells falls although no B cell was lost. With `run.counts = TRUE` the numbers of cells are tested against a reference population that you choose:
+
+```{r}
+stats <- differential.statistics( gating, samples, group.column = "group", reference = "control",
+                                  run.counts    = TRUE,
+                                  counts.anchor = anchor.population( model$gate.definitions, panel ) )
+```
+
+True concentrations (cells per microlitre) need counting beads or a known volume.
+
+## What explains the variation?
+
+`run.variance = TRUE` divides the variation between samples among the columns of the sample table. For three populations of the example:
+
+| Population | Group | Batch | Age | Unexplained |
+|---|---|---|---|---|
+| PD-1+ of CD8 T cells | 68% | 1% | 3% | 29% |
+| PD-1+ of regulatory T cells | 0% | 43% | 1% | 56% |
+| PD-1+ of conventional CD4 T cells | 0% | 83% | 1% | 16% |
+
+For CD4 T cells nearly all of the variation goes with the batch. **This is after training the gates again in each batch.** With dim markers such as PD-1, a small shift of the threshold moves many cells. This is why `batch` belongs in `covariates`, and why each group has to be in each batch.
+
+## Common mistakes
+
+- **Every patient in one batch.** Adding `batch` as a covariate cannot help then. The function stops, because group and batch are the same thing.
+- **Tubes counted as people.** Use `pairing.column`.
+- **Many covariates with few samples.** Each one costs information. Keep to those you know to matter.
+- **Trying gates until the result is significant.** Fix the gates before testing.
+
+## References
+
+- Benjamini Y, Bogomolov M (2014). Selective inference on multiple families of hypotheses. *J R Stat Soc B* 76:297-318. [doi:10.1111/rssb.12028](https://doi.org/10.1111/rssb.12028)
+- Benjamini Y, Hochberg Y (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. *J R Stat Soc B* 57:289-300. [doi:10.1111/j.2517-6161.1995.tb02031.x](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x)
+- McCarthy DJ, Smyth GK (2009). Testing significance relative to a fold-change threshold is a TREAT. *Bioinformatics* 25:765-771. [doi:10.1093/bioinformatics/btp053](https://doi.org/10.1093/bioinformatics/btp053)
+- Ritchie ME, Phipson B, Wu D, Hu Y, Law CW, Shi W, Smyth GK (2015). limma powers differential expression analyses for RNA-sequencing and microarray studies. *Nucleic Acids Res* 43:e47. [doi:10.1093/nar/gkv007](https://doi.org/10.1093/nar/gkv007)

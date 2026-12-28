@@ -38,7 +38,7 @@ sample.analysis.defaults <- list(
 #' @return Matrix samples x features with an attribute meta (feature, label,
 #'   key, source), without features that are missing or constant.
 #'
-#' @keywords internal
+#' @export
 sample.features <- function( statistics, labels, sources = "frequencies", log.frequencies = FALSE ) {
     from <- list( frequencies = "frequency.values", counts = "count.values", markers = "marker.values" )
     word <- c( frequencies = "%", counts = "count", markers = "" )
@@ -50,6 +50,10 @@ sample.features <- function( statistics, labels, sources = "frequencies", log.fr
         if ( s == "frequencies" && log.frequencies ) x <- log2( x + 0.01 )
         key <- if ( s == "markers" ) sub( " \\| [^|]*$", "", colnames( x ) ) else colnames( x )
         text <- unname( ifelse( is.na( labels[ key ] ), key, labels[ key ] ) )
+        # Two populations with the same label are told apart by their key.
+        by.label <- tapply( key, text, function( k ) length( unique( k ) ) )
+        shared <- text %in% names( by.label )[ by.label > 1L ] & text != key
+        text[ shared ] <- sprintf( "%s (%s)", text[ shared ], key[ shared ] )
         what <- if ( s == "markers" ) sub( "^.* \\| ", "", colnames( x ) ) else word[[ s ]]
         meta[[ s ]] <- data.frame( feature = paste( s, colnames( x ), sep = ":" ), label = paste( text, what ), key = key, source = s, stringsAsFactors = FALSE )
         colnames( x ) <- meta[[ s ]]$feature

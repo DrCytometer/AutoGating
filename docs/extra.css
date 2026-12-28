@@ -1,0 +1,3 @@
+/* Figure captions, set apart from the text that follows */
+.figure, .float, figure { margin: 1.25rem 0 1.75rem; }
+.figcaption, p.caption, figcaption { font-size: 0.9rem; color: #595959; margin-top: 0.4rem; margin-bottom: 0; }

@@ -1,147 +1,129 @@
 # AutoGating
 
-Automated, reproducible gating of flow cytometry data in R, compatible with the
-Automated Gating plugins of Honeychrome.
+AutoGating gates flow cytometry data automatically and repeatably in R. You name the populations you want, or give it a gating strategy, and it calculates where each gate belongs from the cells. It then applies the gates to every sample and compares your groups.
 
-A gate hierarchy (singlets, cells, thresholds on one or two channels, polygons,
-gates copied from other gates) is trained on pooled events from a set of training
-samples and applied to every sample. Thresholds are calculated from the data: a
-Gaussian mixture crossover, a symmetric tail, a density valley or Otsu's method,
-or copied from another gate or a reference population. Models are read and
-written as Honeychrome `.agmodel` files, so a model built in R opens in
-Honeychrome and the other way round. FlowJo workspaces can be imported and their
-drawn gates converted to calculated ones.
+**[Read the documentation](https://drcytometer.github.io/AutoGating/)**
+
+![The Hierarchy page of the AutoGating app.](man/figures/README-app.png)
+
+## What it does
+
+- **Makes gates in four ways:** from the names of the populations, from a FlowJo workspace, by drawing, or from a saved model.
+- **Calculates every threshold from the data**, with a method that fits the marker: a mixture of two populations, a tail beyond the negative cells, or something between.
+- **Uses the same gates on every sample**, so that a difference between samples is not a difference in gating.
+- **Tests your question:** differences between groups, trends with age, dose or time, enrichment of known immune states, and whether the features of a state move together.
+- **Works with or without code.** An app covers every step, and writes an R script of what it did.
+
+Models are saved as `.agmodel` files, which also open in [Honeychrome](https://github.com/salmansamson/honeychrome).
+
+## The central ideas
+
+**A gate is a rule, not a position.** "The point where the CD4-negative and CD4-positive cells cross" can be calculated again on any data. A line drawn at 10,000 cannot.
+
+**Gates are calculated on good training samples and then kept.** The training samples are pooled, so the thresholds rest on many cells. Donors who really differ still come out different:
+
+![One threshold for KLRG1 on T cells, calculated on three donors pooled and applied to each. Last panel: a control without the KLRG1 antibody, used only as a check.](man/figures/README-threshold.png)
+
+**Look before you believe.** Every gate is drawn on the training cells. A calculated gate is repeatable, but it can be wrong, and the figure shows it.
 
 ## Installation
 
 ```r
-install.packages("pak")
-pak::pak("DrCytometer/AutoGating")
+install.packages( "pak" )
+pak::pak( "DrCytometer/AutoGating" )
 
 # for the app
-pak::pak(c("shiny", "DT", "shinyFiles", "shinyjs", "callr", "ps"))
+pak::pak( c( "shiny", "DT", "shinyFiles", "shinyjs", "callr", "ps" ) )
 
 # for counts tested with edgeR, and for predicting groups and age
-pak::pak(c("edgeR", "glmnet", "ranger"))
+pak::pak( c( "edgeR", "glmnet", "ranger" ) )
 ```
 
-## Pipeline
+AutoGating needs R 4.1 or later. The FCS files have to be unmixed or compensated. For spectral data, use [AutoSpectral](https://drcytometer.github.io/AutoSpectral/), Honeychrome or the software of the instrument first.
 
-The FCS files are compensated or unmixed data: unmix spectral data first
-(AutoSpectral, Honeychrome or the instrument software). Compensation of
-conventional data can be done here with `compensation.filename`.
+## Quick start
+
+In the app:
 
 ```r
-library(AutoGating)
+library( AutoGating )
+autogating.app( dir = "~/my_experiment" )
+```
+
+In a script:
+
+```r
+library( AutoGating )
 
 ap <- get.autogating.param(
     cytometer           = "aurora",            # or "symphony", "fortessa", "id7000"
     data.dir            = "fcs",
     panel.filename      = "panel.csv",         # dye, antigen, type
     experiment.filename = "experiment.csv",    # filename, sample, gate.calculation, donor
-    model.filename      = "model.agmodel",     # or population.gates.filename for R gate lists
     statistics.dir      = "statistics",
     figure.dir          = "figures"
 )
 
-fcs.setup <- setup.autogating(ap)           # read, compensate, transform
-model     <- define.gates(fcs.setup, ap)    # train gates without a stored boundary
-write.agmodel(model, "model.agmodel", fcs.setup$fcs.panel)
-gating    <- run.autogating(fcs.setup, model, ap)   # counts, medians, gate status
+# read the training samples and set the display scales
+fcs.setup <- setup.autogating( ap )
+fcs.setup <- auto.transform( fcs.setup )
+ap        <- fcs.setup$ap
 
-stats <- differential.statistics(gating, "samples.csv", group.column = "group",
-                                 output.dir = "differential")
-```
-
-`create.panel.file()` and `create.experiment.file()` draft the panel and
-experiment files from the FCS files; check the draft panel and remove the
-channels that are not gated (for example an event ID or autofluorescence
-channel). Figures of every gate on the training events are written by
-`define.gates()` (`figure.training = FALSE` skips them); `figure.samples = TRUE`
-draws every gate on every sample as well.
-
-## From a FlowJo workspace
-
-```r
-fcs.setup <- import.transform(fcs.setup, "template.wspt")   # the workspace's display scales
-imported  <- import.flowjo.workspace("template.wspt", fcs.setup, ap)
-imported$mapping                                    # FlowJo parameter -> panel channel
-converted <- convert.imported.gates(imported$gate.definitions,
-                                    training.set(fcs.setup, ap)$data,   # the events define.gates trains on
-                                    transforms = fcs.setup$ap$transform.params,
-                                    panel      = fcs.setup$fcs.panel)
-converted$proposals                                 # algorithm chosen for each gate, with its agreement
-model <- define.gates(fcs.setup, ap, model = new.agmodel(converted$gate.definitions))
-```
-
-Drawn gates are first applied as drawn; `convert.imported.gates()` replaces each
-with the calculated gate (type and threshold algorithm) that best reproduces it
-on the data. Gates with a low `agreement` are worth checking in the figures or
-the app.
-
-## From population names
-
-```r
+# make gates from the names of the populations, and train them
 markers <- fcs.setup$fcs.marker
 panel   <- fcs.setup$fcs.panel
-gateable.populations(markers, panel)                # what this panel can gate
-plan  <- plan.populations(c("CD4 Treg", "CD8 Tconv EM", "Plasmablast"), markers, panel)
-# or the names in a hierarchy, as given or read from a FlowJo workspace:
-plan  <- plan.hierarchy(c("Cells", "Cells > CD3+", "Cells > CD3+ > CD8+"), markers, panel)
-plan  <- plan.flowjo.hierarchy("template.wspt", markers, panel)
-model <- build.gating.model(plan, markers, panel)
-model <- define.gates(fcs.setup, ap, model)
+plan    <- plan.populations( c( "CD4 Treg", "CD8 Tconv EM", "Plasmablast" ),
+                             markers, panel )
+model   <- define.gates( fcs.setup, ap, build.gating.model( plan, markers, panel ) )
+write.agmodel( model, "model.agmodel", panel )
+
+# gate every sample, and compare the groups
+gating  <- run.autogating( fcs.setup, model, ap )
+stats   <- differential.statistics( gating, "samples.csv", group.column = "group",
+                                    output.dir = "differential" )
 ```
 
-The plan is a data frame with one row per population and can be edited before
-the model is built: `gate_markers` says what defines the population within its
-parent (`"CD45RA-;CCR7+"`), and `note` why a population could not be gated.
-Definitions come from the cell type database that Honeychrome also uses.
+`create.panel.file()` and `create.experiment.file()` draft the two CSV files from your FCS files.
 
-## App
+## Documentation
 
-```r
-result <- autogating.app()                          # load an experiment in the app
-result <- autogating.app(fcs.setup, ap, model)      # or edit one read in R
-model  <- result$model
-```
+| Start here | |
+|---|---|
+| [The AutoGating App](https://drcytometer.github.io/AutoGating/articles/01_AutoGating_App.html) | The whole workflow without code |
+| [Scripted Workflow](https://drcytometer.github.io/AutoGating/articles/02_Scripted_workflow.html) | The same in R |
+| [Input Files and Scales](https://drcytometer.github.io/AutoGating/articles/03_Inputs_and_scales.html) | Panel, experiment file and display scales |
 
-- **Data**: choose a folder of FCS files; the samples and the panel are filled in
-  from the files and can be corrected, or are read from CSV files.
-- **Transforms**: take the display scales of a FlowJo workspace or a SpectroFlo
-  experiment, or change the logicle, log or linear transform of each channel,
-  previewed on any population.
-- **Setup**: make the gates in one of four ways.
-  - *Auto*: choose the species, the tissues (and whole blood), gate every population the panel allows, from the
-    cell type database, and add your own.
-  - *Draw*: draw polygons, rectangles and quadrants on the events.
-  - *Convert*: load a FlowJo workspace.
-  - *Load*: open an `.agmodel` file.
+| Gating | |
+|---|---|
+| [Making Gates](https://drcytometer.github.io/AutoGating/articles/04_Making_gates.html) | From names, FlowJo, drawings or a model |
+| [Gate Types](https://drcytometer.github.io/AutoGating/articles/05_Gate_types.html) | Each type with a picture and when to use it |
+| [Threshold Algorithms](https://drcytometer.github.io/AutoGating/articles/06_Threshold_algorithms.html) | Which method for which marker |
+| [Training Samples and Batches](https://drcytometer.github.io/AutoGating/articles/07_Training_and_batches.html) | Which samples to train on, and how to handle batches |
+| [Checking the Gates](https://drcytometer.github.io/AutoGating/articles/08_Checking_the_gates.html) | Figures, stability, FMO controls and sample quality |
 
-  Drawn and imported gates get a proposed calculated gate, shown beside the
-  original with a score of their agreement; convert it or keep the gate as drawn.
-- **Hierarchy**: every gate with its figure and an editor for its parent, channels,
-  populations, algorithm and settings. Click the figure to set a threshold by hand.
-- **Train**: calculate every gate, test how far each depends on the donors, and
-  see all figures together.
-- **Run**: gate every sample in a separate R process, which goes on when the app is
-  closed. Each run folder has a script that repeats the run without the app.
-- **Results**: population shares, flagged gates, sample QC, figures per sample, and
-  tests of frequencies, counts and marker medians between groups or along a number
-  such as age. Click a row or a point to open the population.
-- **Populations**: where a population is gated in each group, its frequency in every
-  sample as violin plots or along the number, and its markers.
-- **Explore**: a map of the samples, how well the populations predict the group, and
-  an age predicted from the populations.
-- **Enrichment**: which immune states, such as CD8 T-cell exhaustion, differ between
-  the groups or follow a number, from a library for human or mouse, and whether the
-  features of a state rise and fall together.
-- **Export**: save the model, the transforms, the figures and a report of the
-  results, and return to R.
+| Statistics | |
+|---|---|
+| [Comparing Groups](https://drcytometer.github.io/AutoGating/articles/09_Comparing_groups.html) | Patients and controls, before and after |
+| [Trends](https://drcytometer.github.io/AutoGating/articles/10_Trends.html) | Age, dose and time |
+| [Flow Set Enrichment](https://drcytometer.github.io/AutoGating/articles/11_Flow_set_enrichment.html) | Known immune states |
+| [Coherence](https://drcytometer.github.io/AutoGating/articles/12_Coherence.html) | Do the features of a state move together? |
+| [Exploring and Reporting](https://drcytometer.github.io/AutoGating/articles/13_Explore_and_report.html) | Maps of samples, prediction, reports |
 
-Changes to the gates can be undone, and the app takes up where you left it when it
-is opened in the same folder. It needs the packages shiny, DT, shinyFiles, shinyjs,
-callr and ps; some tests on the Results and Explore pages need edgeR, glmnet and ranger.
+| How it works | |
+|---|---|
+| [How the Maths Works](https://drcytometer.github.io/AutoGating/articles/14_How_the_maths_works.html) | The formulas |
+| [Acknowledgements and References](https://drcytometer.github.io/AutoGating/articles/15_Acknowledgements_and_references.html) | Sources and funding |
+
+## Problems and questions
+
+Please open an [issue](https://github.com/DrCytometer/AutoGating/issues) with the version of the package, the message you got and, if you can, the figure of the gate.
+
+## References
+
+- Konecny AJ, Mage PL, Tyznik AJ, Prlic M, Mair F (2024). OMIP-102: 50-color phenotyping of the human immune system with in-depth assessment of T cells and dendritic cells. *Cytometry A* 105:430-436. [doi:10.1002/cyto.a.24841](https://doi.org/10.1002/cyto.a.24841)
+- Park LM, Lannigan J, Jaimes MC (2020). OMIP-069: forty-color full spectrum flow cytometry panel for deep immunophenotyping of major cell subsets in human peripheral blood. *Cytometry A* 97:1044-1051. [doi:10.1002/cyto.a.24213](https://doi.org/10.1002/cyto.a.24213)
+
+The figures show the data of OMIP-102. The full list of references is in the [documentation](https://drcytometer.github.io/AutoGating/articles/15_Acknowledgements_and_references.html).
 
 ## Funding
 

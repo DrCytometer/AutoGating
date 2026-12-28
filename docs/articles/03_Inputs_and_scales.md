@@ -1,0 +1,187 @@
+# 03 Input Files and Scales
+
+AutoGating needs three things: the FCS files, a list of the channels
+(the panel) and a list of the samples (the experiment file). Two more
+are optional: a compensation matrix and a file with display scales. In
+the app you fill in the same tables on the Data page.
+
+## FCS files
+
+The files must be **compensated or unmixed**.
+
+- **Spectral data**: unmix first, in
+  [AutoSpectral](https://drcytometer.github.io/AutoSpectral/),
+  Honeychrome or the instrument software. Export unmixed FCS files.
+- **Conventional data**: either export compensated files, or give the
+  spillover matrix as `compensation.filename`. The CSV has one row per
+  fluorochrome and one column per detector, with 1 on the diagonal, as
+  FlowJo and FACSDiva export it.
+  [AutoSpill](https://doi.org/10.1038/s41467-021-23126-8) (Roca et
+  al. 2021) is a good way to calculate one.
+
+No gating method can repair poor unmixing. If a population leans or fans
+out against a marker it should not express, look at the single-colour
+controls first.
+
+## The panel
+
+[`create.panel.file()`](https://drcytometer.github.io/AutoGating/reference/create.panel.file.md)
+drafts the panel from one FCS file:
+
+\
+[`create.panel.file`](https://drcytometer.github.io/AutoGating/reference/create.panel.file.md)`(`` ``"fcs/S01.fcs"``, filename ``=`` ``"panel"`` ``)`
+
+It is a CSV with three columns:
+
+| Column    | Contents                                        | Example    |
+|-----------|-------------------------------------------------|------------|
+| `dye`     | The channel name in the FCS file                | `BUV496-A` |
+| `antigen` | The marker, used for gating and in every result | `CD3`      |
+| `type`    | `scatter`, `time`, `lineage` or `activation`    | `lineage`  |
+
+Check the draft before you use it:
+
+- **Give each marker a name that is recognised.** Making gates from
+  population names depends on it. Common spellings work (`HLADR`,
+  `HLA-DR`), but a channel without a marker name does not.
+- **Name the viability dye** with a word such as `Live_Dead` or
+  `Viability`, or leave the name of the dye.
+- **Remove channels you do not gate**, such as an event number or
+  autofluorescence.
+- **Keep FSC-A, FSC-H and SSC-A.** The singlet gate uses the area and
+  height of the forward scatter.
+
+`lineage` and `activation` are treated the same way in gating. Both are
+shown on a logicle axis and reported as medians. Scatter channels get a
+linear axis.
+
+## The experiment file
+
+\
+[`create.experiment.file`](https://drcytometer.github.io/AutoGating/reference/create.experiment.file.md)`(`` ``metadata``, fcs.dir ``=`` ``"fcs"``, filename ``=`` ``"experiment.csv"``,`\
+`                        sample.col ``=`` ``"Sample"``, donor.col ``=`` ``"Donor"``, batch.col ``=`` ``"Batch"`` ``)`
+
+| Column | Needed | Contents |
+|----|----|----|
+| `filename` | yes | File name, relative to `data.dir` |
+| `sample` | yes | Unique sample name |
+| `gate.calculation` | yes | `TRUE` for samples used to train the gates. If none is marked, all are used. |
+| `donor` | recommended | The person or animal the sample came from |
+| `batch` | recommended | Staining or acquisition batch, for your own use when selecting samples |
+
+Fill in `donor` whenever a donor gave more than one sample. The
+stability test divides the training samples by donor. If it does not
+know that two samples are from the same person, the gates look more
+stable than they are.
+
+## Display scales
+
+Thresholds are calculated on the scale you see in the plots, not on the
+raw numbers. The scale is the logicle, which is close to linear around
+zero and logarithmic for bright cells (Parks et al. 2006). Its most
+important setting is the width of the linear part. If it is too narrow,
+the negative cells split into two false peaks. If it is too wide, dim
+positive cells disappear into the negative ones. Both mislead the
+threshold calculation.
+
+There are three ways to set the scales. We recommend them in this order:
+
+1.  **Take them from a file that someone has looked at**: a FlowJo
+    workspace, or a SpectroFlo experiment or worksheet.
+2.  **Fit them to the data** with
+    [`auto.transform()`](https://drcytometer.github.io/AutoGating/reference/auto.transform.md).
+3.  **Set them by hand** on the Transforms page of the app, where you
+    see the effect on any population.
+
+\
+`fcs.setup`` ``<-`` `[`import.transform`](https://drcytometer.github.io/AutoGating/reference/import.transform.md)`(`` ``fcs.setup``, ``"template.wsp"`` ``)`\
+`fcs.setup`` ``<-`` `[`auto.transform`](https://drcytometer.github.io/AutoGating/reference/auto.transform.md)`(`` ``fcs.setup``, channels ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(`` ``"CD25"``, ``"CD127"`` ``)`` ``)`
+
+![The Transforms page of the app shows each channel on its current
+scale, here with the scales read from the FlowJo workspace that comes
+with OMIP-102.](figures/App/transforms.png)
+
+The Transforms page of the app shows each channel on its current scale,
+here with the scales read from the FlowJo workspace that comes with
+OMIP-102.
+
+A channel has the wrong scale when:
+
+- the negative cells form two peaks on either side of zero (the linear
+  part is too narrow);
+- many cells pile up on the left edge of the plot;
+- a population you know is there looks like a shoulder of the negative
+  cells.
+
+If you change a scale after training, the thresholds are converted so
+that they stay at the same raw intensity. Train again to calculate them
+on the new scale.
+
+### Instruments with other ranges
+
+Some instruments write numbers far above the usual top of 262,144. If a
+scatter plot looks empty, all cells sit on one edge, or training stops
+at the first gates with “too few events to calculate”, set the top of
+the scale and of the figures:
+
+\
+`ap``$``transform.defaults``$``scatter``$``scale.t``      ``<-`` ``2e7`\
+`ap``$``transform.defaults``$``fluorescence``$``scale.t`` ``<-`` ``1e6`\
+`ap``$``figure.limits`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(`` scatter.min ``=`` ``0``, scatter.max ``=`` ``2e7``, expr.min ``=`` ``-``2000``, expr.max ``=`` ``1e6`` ``)`
+
+Do this before
+[`setup.autogating()`](https://drcytometer.github.io/AutoGating/reference/setup.autogating.md).
+
+Sometimes the channels differ among themselves. In the OMIP-102 files,
+recorded on a BD FACSDiscover S8, the forward scatter area goes up to 20
+million and its height only to 20,000. One value cannot fit both, and
+the singlet gate then fails. List such channels in a small file,
+`transformation.csv`:
+
+    dye,scale.t
+    FSC-A,2e7
+    FSC-H,20000
+    FSC-W,4096
+    SSC (Violet)-H,65536
+    SSC (Violet)-W,4096
+
+and name it in the parameters. Channels that are not listed keep the
+values set above:
+
+\
+`ap`` ``<-`` `[`get.autogating.param`](https://drcytometer.github.io/AutoGating/reference/get.autogating.param.md)`(`\
+`    cytometer               ``=`` ``"symphony"``,`\
+`    data.dir                ``=`` ``"fcs"``,`\
+`    panel.filename          ``=`` ``"panel.csv"``,`\
+`    experiment.filename     ``=`` ``"experiment.csv"``,`\
+`    transformation.filename ``=`` ``"transformation.csv"`\
+`)`
+
+To find the right values, look at the largest value of each scatter
+channel in FlowJo.
+
+## Removing disturbed events
+
+With `time.qc = TRUE`, events recorded during a clog, a bubble or a jump
+in signal are removed from each sample before gating. The method follows
+the ideas of PeacoQC (Emmaneel et al. 2022) and flowAI (Monaco et
+al. 2016) in a simplified form. A slow, lasting change in the flow rate
+is accepted. Leave it off if you have already cleaned the files.
+
+## References
+
+- Emmaneel A, et al. (2022). PeacoQC: Peak-based selection of high
+  quality cytometry data. *Cytometry A* 101:325-338.
+  [doi:10.1002/cyto.a.24501](https://doi.org/10.1002/cyto.a.24501)
+- Monaco G, et al. (2016). flowAI: automatic and interactive anomaly
+  discerning tools for flow cytometry data. *Bioinformatics*
+  32:2473-2480.
+  [doi:10.1093/bioinformatics/btw191](https://doi.org/10.1093/bioinformatics/btw191)
+- Parks DR, Roederer M, Moore WA (2006). A new “Logicle” display method
+  avoids deceptive effects of logarithmic scaling for low signals and
+  compensated data. *Cytometry A* 69:541-551.
+  [doi:10.1002/cyto.a.20258](https://doi.org/10.1002/cyto.a.20258)
+- Roca CP, et al. (2021). AutoSpill is a principled framework that
+  simplifies the analysis of multichromatic flow cytometry data. *Nature
+  Communications* 12:2890.
+  [doi:10.1038/s41467-021-23126-8](https://doi.org/10.1038/s41467-021-23126-8)

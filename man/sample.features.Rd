@@ -28,4 +28,3 @@ key, source), without features that are missing or constant.
 \description{
 Features of each sample
 }
-\keyword{internal}

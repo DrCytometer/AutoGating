@@ -1,0 +1,158 @@
+# 06 Threshold Algorithms
+
+Nearly every gate on a marker does one of two things. It separates two
+populations, or it cuts a tail of positive cells off a negative
+population. AutoGating has an algorithm for each, and one that moves
+between them.
+
+![The same three markers cut by each algorithm. Where two populations
+are clear (left) all of them land in the valley except the simple tail.
+Where almost all cells are positive (right), the mixture and Otsu cut
+through the middle of the positive cells, the lower tails leave nobody
+positive, and only the positive tail finds the lower
+edge.](figures/Algorithms/compare.png)
+
+The same three markers cut by each algorithm. Where two populations are
+clear (left) all of them land in the valley except the simple tail.
+Where almost all cells are positive (right), the mixture and Otsu cut
+through the middle of the positive cells, the lower tails leave nobody
+positive, and only the positive tail finds the lower edge.
+
+## Which one to use
+
+| The marker looks like | Use | Example |
+|----|----|----|
+| Two clear peaks | `mixture` | CD3, CD4, CD8, CD19, CD161 |
+| Negative peak with a tail, few positive cells | `robust_tail` | CD25, ICOS, PD-1 on T cells |
+| Something between, or you are not sure | `blend` | The starting choice for a new gate |
+| Almost all cells positive | `positive_tail`, or copy the threshold from another population | CD45, CD127 on T cells |
+| Bright cells beyond an already positive population | `mixture` with 3 components, cut `upper` | CD38 on plasmablasts, TCRgd |
+| You want to match an older analysis | `tail`, `kde_min`, `otsu` |  |
+
+[`recommend.algorithm()`](https://drcytometer.github.io/AutoGating/reference/recommend.algorithm.md),
+or the Recommend button in the app, makes this choice from the share of
+positive cells that is known for the marker and the cell type, and gives
+its reason:
+
+\
+`chosen`` ``<-`` `[`recommend.algorithm`](https://drcytometer.github.io/AutoGating/reference/recommend.algorithm.md)`(`` ``gate``, ``model``$``gate.definitions``, ``model``$``channel.map`` ``)`\
+`chosen``$``reason`\
+`#> "PD1 expected 6.7% positive on CD8"`
+
+It relies on a table of expected values. Markers that behave differently
+in your samples, for example in a disease or a tissue, may need another
+choice.
+
+## Mixture
+
+![Mixture thresholds. Dashed lines: the two fitted populations. Blue:
+the threshold, where they cross. From well separated (left) to strongly
+overlapping (right).](figures/Algorithms/mixture.png)
+
+Mixture thresholds. Dashed lines: the two fitted populations. Blue: the
+threshold, where they cross. From well separated (left) to strongly
+overlapping (right).
+
+Two bell curves are fitted to the cells, and the threshold is placed
+where they cross. At that point a cell is as likely to belong to one as
+to the other, so the number of misplaced cells is as small as it can be
+under the model.
+
+**Works well** even when there is no visible dip between the populations
+(CXCR3 in the figure).
+
+**Goes wrong** when there is really one population. Two curves are then
+fitted to one peak, and the threshold ends up in the middle of it. Use a
+tail there.
+
+## Tail and robust tail
+
+![Tail thresholds on T cells of one donor. Red: the negative population,
+mirrored about its peak. Grey: the FMO control, used only as a check.
+Lines: thresholds that let through 5%, 1% and 0.1% of the mirrored
+negatives. The middle column shows how many control cells really lie
+above each threshold.](figures/Algorithms/tail.png)
+
+Tail thresholds on T cells of one donor. Red: the negative population,
+mirrored about its peak. Grey: the FMO control, used only as a check.
+Lines: thresholds that let through 5%, 1% and 0.1% of the mirrored
+negatives. The middle column shows how many control cells really lie
+above each threshold.
+
+The positive cells hide the upper side of the negative population but
+not its lower side. Negative cells are about symmetric on the logicle
+scale, so the lower side shows what the upper side must be. The
+threshold goes where only a small fraction of the negatives would be
+expected above it.
+
+- `tail` mirrors the cells themselves. At the default fraction of 0.0001
+  it depends on the few lowest events, so it is sensitive to outliers.
+- `robust_tail` uses the whole lower side to measure the width. It is
+  steadier, and is the one to use for a new gate.
+
+`tail.fraction` sets the strictness. Try 0.01 if dim positive cells are
+being lost, or 0.0001 if negatives are getting in.
+
+**Goes wrong** when the negative peak is not the negative peak. If
+almost all cells are positive, the “tail” is drawn from the positive
+cells. AutoGating checks for this with the expected values and takes the
+threshold from a population that has negative cells.
+
+## Positive tail
+
+The robust tail turned around: the lower edge of a positive population.
+Use it for a marker that nearly all cells carry, such as CD45 on blood
+cells.
+
+## Blend
+
+The blend is a weighted average of the robust tail and the mixture. When
+the two populations are far apart it is the mixture. When they are not,
+it is the tail. The change is gradual, so a small difference between
+batches does not make the threshold jump from one method to the other.
+
+## Density minimum and Otsu
+
+`kde_min` takes the lowest point between the two highest peaks. It
+matches what the eye does, but moves with small bumps in the density. If
+there is one peak it uses a 1% tail. `otsu` divides the cells into the
+two groups with the least variation inside each. It is pulled towards
+the larger group, so it is a poor choice for rare populations.
+
+## How well do they agree with controls?
+
+![Left: percentage positive by the calculated gate against the
+percentage above the 99.5th percentile of the FMO control, for 43 pairs
+of marker and population. Right: how many control cells lie above each
+gate.](figures/Algorithms/fmo_check.png)
+
+Left: percentage positive by the calculated gate against the percentage
+above the 99.5th percentile of the FMO control, for 43 pairs of marker
+and population. Right: how many control cells lie above each gate.
+
+We checked 43 gates of the OMIP-102 model against its FMO controls. The
+controls set no threshold. **32 of the 43 gates let through at most 0.5%
+of the control cells, and 37 at most 1%.** The gates were usually a
+little stricter than the control would suggest, with a median difference
+of 2.3 percentage points.
+
+Some were wrong, and it is useful to know which:
+
+- **KLRG1 on NK cells** (58% positive, 39% by the control) and **CD86 on
+  dendritic cells** (40%, 26%) were too low.
+- **ICOS on T cells** was too strict. The whole stained population lay
+  slightly above the control, so the tail could not see the dim cells.
+
+This is a check and not an independent validation: the controls came
+from a donor who was also used for training, and they were looked at
+while the rules were being developed. **If you have FMO controls for the
+markers that matter to your question, use them to check the gates.**
+Calculate the threshold on the full stains and look at how many control
+cells pass it.
+
+## Next
+
+- The formulas are in [How the Maths
+  Works](https://drcytometer.github.io/AutoGating/articles/14_How_the_maths_works.md).
+- To see how much a threshold depends on the donors, see [Checking the
+  Gates](https://drcytometer.github.io/AutoGating/articles/08_Checking_the_gates.md).
