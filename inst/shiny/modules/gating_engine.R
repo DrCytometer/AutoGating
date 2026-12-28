@@ -71,7 +71,7 @@ gating.engine <- function( note, saved = list() ) {
             } else train.boundaries( model$gate.definitions, rv$ts$data, done = model$trained.boundaries,
                                      transforms = model$transforms, borrow.below = rv$ap$borrow.below %||% 0L, tissue = rv$ts$tissue )
         } )
-        model <- suppressMessages( flag.dependents( record.training( model, result, rv$ts ) ) )
+        model <- suppressMessages( flag.dependents( flag.one.sided( record.training( model, result, rv$ts ), result, rv$ts$data ) ) )
         if ( history && !is.null( rv$model ) )
             rv$history <- c( utils::tail( rv$history, 19L ), list( rv$model ) )
         rv$model <- model

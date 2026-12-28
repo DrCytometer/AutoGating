@@ -253,6 +253,56 @@ record.stability <- function( model, ts, gates, n.splits ) {
 }
 
 
+#' Flag the gates with nearly all cells on one side of a threshold
+#'
+#' @title Flag One-Sided Gates
+#'
+#' @description
+#' A threshold that misses its population can come to lie beyond all the
+#' cells.  The calculation succeeds, and so does the stability test, because
+#' every half of the donors gives the same mistake.  A calculated threshold
+#' with less than \code{min.share} of the parent on one of its sides is
+#' reported, and its gate flagged "one-sided" unless it has a flag already.
+#' No threshold is changed.  The flag asks for a look at the figure: a marker
+#' that is truly absent from the parent, or on all of it, gives it too.
+#'
+#' @param model Gating model after \code{\link{record.training}}.
+#' @param result Gating result on the training events
+#'   (\code{\link{train.boundaries}}).
+#' @param data Event matrix of the training set.
+#' @param gates Names of the gates to report.
+#' @param min.share Smallest share of the parent expected on either side.
+#' @param min.parent Fewest cells in the parent; smaller ones are not judged.
+#'
+#' @return The model.
+#'
+#' @keywords internal
+flag.one.sided <- function( model, result, data, gates = names( result$boundaries ),
+                            min.share = 0.001, min.parent = 1000L ) {
+    by.name <- gates.by.name( model$gate.definitions )
+    for ( name in intersect( gates, names( result$boundaries ) ) ) {
+        parent <- result$parent.events[[ name ]]
+        st <- model$training.summary$gate_status[[ name ]]
+        if ( is.null( st ) || length( parent ) < min.parent ) next
+        eff <- effective.gate.def( by.name[[ name ]], by.name )
+        text <- unlist( lapply( setdiff( names( calculated.parts( eff ) ), "shape" ), function( axis ) {
+            above <- sum( above.threshold( eff, result$boundaries[[ name ]], axis, data[ parent, , drop = FALSE ] ) )
+            fewest <- min( above, length( parent ) - above )
+            if ( fewest >= min.share * length( parent ) ) return( NULL )
+            sprintf( "only %d of %d cells lie %s the %s threshold", fewest, length( parent ),
+                     if ( above == fewest ) "above" else "below", axis.channel( eff, axis ) )
+        } ) )
+        if ( length( text ) == 0L ) next
+        text <- paste( text, collapse = "; " )
+        message( sprintf( "Gate '%s': %s. Check its figure.", name, text ) )
+        st$message <- paste( c( if ( nzchar( st$message ) ) st$message, text ), collapse = "; " )
+        if ( is.na( st$flag ) ) st$flag <- "one-sided"
+        model$training.summary$gate_status[[ name ]] <- st
+    }
+    model
+}
+
+
 #' Flag the gates that depend on a flagged gate
 #'
 #' @title Flag Dependent Gates
@@ -410,6 +460,7 @@ define.gates <- function( fcs.setup, ap, model = NULL, retrain = FALSE ) {
         message( sprintf( "Few events and no larger population to borrow from: %s", paste( names( few )[ few ], collapse = ", " ) ) )
     model <- record.training( model, result, ts )
     model <- record.stability( model, ts, to.train, ap$stability.splits %||% 0L )
+    model <- flag.one.sided( model, result, ts$data, to.train )
     model <- flag.dependents( model )
 
     if ( isTRUE( ap$figure.training ) ) {

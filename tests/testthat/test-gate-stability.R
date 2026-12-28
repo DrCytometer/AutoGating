@@ -125,3 +125,19 @@ test_that( "donor and batch are written to the experiment file", {
     expect_named( suppressMessages( create.experiment.file( meta, dir, file.path( dir, "ex.csv" ) ) ),
                   c( "filename", "sample", "gate.calculation" ) )
 } )
+
+test_that( "a threshold beyond all the cells is flagged and not changed", {
+    ts <- make.training()
+    beyond <- gate( "beyond", "A" )
+    model <- trained.model( list( gate( "a", "A" ), beyond ), ts )
+    result <- list( boundaries = model$trained.boundaries,
+                    parent.events = list( a = seq_len( nrow( ts$data ) ), beyond = seq_len( nrow( ts$data ) ) ) )
+    result$boundaries$beyond <- lapply( result$boundaries$beyond, function( b ) { b$threshold.x <- 0.99; b } )
+    model$trained.boundaries <- result$boundaries
+    expect_message( flagged <- flag.one.sided( model, result, ts$data ), "Gate 'beyond': only 0 of 12000 cells lie above the A threshold" )
+    expect_equal( flagged$training.summary$gate_status$beyond$flag, "one-sided" )
+    expect_true( is.na( flagged$training.summary$gate_status$a$flag ) )
+    expect_equal( flagged$trained.boundaries, model$trained.boundaries )
+    # Few cells say little about where a threshold belongs.
+    expect_silent( flag.one.sided( model, result, ts$data, min.parent = 20000L ) )
+} )

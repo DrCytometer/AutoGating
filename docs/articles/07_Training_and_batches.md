@@ -206,10 +206,11 @@ The regulatory T-cell gate trained in each batch. Left: the CD127
 threshold has landed beyond all cells, so every CD25+ cell counts as a
 regulatory T cell (10%). Right: the gate is where it should be (5%).
 
-Nothing was flagged here. The calculation ran, but the answer is wrong,
-and only the figure shows it. A second case was the CD127+ HLA-DR-
-cells, from which the innate lymphoid cells are gated: 1% of their
-parent in batch 1 and 19% in batch 2.
+The calculation ran and the stability test passed, but the answer is
+wrong. The gate is flagged `one-sided`, because only 6 of 25,470 cells
+lie above the threshold. A second case was the CD127+ HLA-DR- cells,
+from which the innate lymphoid cells are gated: 1% of their parent in
+batch 1 and 19% in batch 2.
 
 When one gate fails in one batch, set its threshold to the value from
 the model you checked, and train that batch once more. The gates below

@@ -7,6 +7,11 @@
 - A documentation website, with a guide to the app, worked examples of
   each gate type, advice on training samples and batches, the
   statistics, and a page on the maths.
+- [`define.gates()`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)
+  and the app flag a gate as “one-sided” when less than 0.1% of its
+  parent’s cells lie on one side of a calculated threshold, which can
+  mean that the threshold missed its population. The gate itself is not
+  changed.
 - [`sample.features()`](https://drcytometer.github.io/AutoGating/reference/sample.features.md)
   is exported: it makes the features that
   [`group.prediction()`](https://drcytometer.github.io/AutoGating/reference/group.prediction.md)

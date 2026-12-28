@@ -4,6 +4,9 @@
 
 * A documentation website, with a guide to the app, worked examples of each gate type,
   advice on training samples and batches, the statistics, and a page on the maths.
+* `define.gates()` and the app flag a gate as "one-sided" when less than 0.1% of its parent's
+  cells lie on one side of a calculated threshold, which can mean that the threshold missed
+  its population. The gate itself is not changed.
 * `sample.features()` is exported: it makes the features that `group.prediction()` and
   `immune.age.model()` take.
 * Thresholds are borrowed between T, B and NK cells. Where a threshold on one of them

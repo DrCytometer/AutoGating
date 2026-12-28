@@ -83,6 +83,16 @@ Batches](https://drcytometer.github.io/AutoGating/articles/07_Training_and_batch
 passed this test, because both halves made the same mistake. Stability
 also says nothing about batches that were not in the training.
 
+[`define.gates()`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)
+therefore also reports a calculated threshold with less than 0.1% of the
+parent on one side, and flags the gate `one-sided`:
+
+    Gate 'CD4 Tconv & CD4 Treg': only 6 of 25470 cells lie above the CD127 threshold. Check its figure.
+
+This is a reason to look and not proof of a mistake. A marker that is
+truly absent from the parent gives the same message. Nothing is changed
+in the gate, and parents with fewer than 1,000 cells are not judged.
+
 ## 3. Compare with FMO controls
 
 An FMO (fluorescence minus one) control has every dye except one, and so

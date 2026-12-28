@@ -67,6 +67,8 @@
 <h3 id="new-0-5-1">New<a class="anchor" aria-label="anchor" href="#new-0-5-1"></a></h3>
 <ul><li>A documentation website, with a guide to the app, worked examples of each gate type, advice on training samples and batches, the statistics, and a page on the maths.</li>
 <li>
+<code><a href="../reference/define.gates.html">define.gates()</a></code> and the app flag a gate as “one-sided” when less than 0.1% of its parent’s cells lie on one side of a calculated threshold, which can mean that the threshold missed its population. The gate itself is not changed.</li>
+<li>
 <code><a href="../reference/sample.features.html">sample.features()</a></code> is exported: it makes the features that <code><a href="../reference/group.prediction.html">group.prediction()</a></code> and <code><a href="../reference/immune.age.model.html">immune.age.model()</a></code> take.</li>
 <li>Thresholds are borrowed between T, B and NK cells. Where a threshold on one of them would have been calculated on a larger population above it, or no negative cells were expected at all, it is now taken from the one of the other two with the fewest cells expected to be positive. BTLA on T and B cells is one case: it is cut on NK cells.</li>
 <li>
