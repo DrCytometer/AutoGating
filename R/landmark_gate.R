@@ -275,7 +275,7 @@ landmark.debris.cut <- function( forward, side, cells, mouse = FALSE ) {
 #'   largest are left out.
 #'
 #' @keywords internal
-density.outline <- function( xy, limits, keep = ag.landmark$keep ) {
+outline.densest.part <- function( xy, limits, keep = ag.landmark$keep ) {
     if ( nrow( xy ) > ag.landmark$max.events )
         xy <- xy[ round( seq( 1, nrow( xy ), length.out = ag.landmark$max.events ) ), , drop = FALSE ]
     width <- apply( xy, 2L, function( v ) {
@@ -299,7 +299,7 @@ density.outline <- function( xy, limits, keep = ag.landmark$keep ) {
 #' @title Landmark Cells Gate Boundary
 #'
 #' @description
-#' The convex hull of the density outlines (\code{\link{density.outline}}) of all
+#' The convex hull of the density outlines (\code{\link{outline.densest.part}}) of all
 #' landmark populations (\code{\link{landmark.cells}}) on forward against side
 #' scatter.  T cells are the smallest cells wanted, so landmark cells smaller
 #' than nearly all T cells are left out; the T cells themselves lose the small
@@ -353,7 +353,7 @@ calc.landmark.cells <- function( data, gate.def, ctx, pops ) {
         use <- lapply( cells$landmarks[ enough() ], function( p ) data[ p, scatter, drop = FALSE ] )
         span <- apply( do.call( rbind, use ), 2L, range )
         span <- span + rep( apply( span, 2L, diff ), each = 2L ) * c( -0.05, 0.05 )
-        points <- do.call( rbind, lapply( use, density.outline, limits = as.numeric( span ) ) )
+        points <- do.call( rbind, lapply( use, outline.densest.part, limits = as.numeric( span ) ) )
         hull <- points[ grDevices::chull( points ), , drop = FALSE ]
         rbind( hull, hull[ 1L, ] )
     }

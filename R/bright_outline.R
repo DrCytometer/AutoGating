@@ -202,7 +202,7 @@ add.bright.outline <- function( gate.def, boundary, data, reference = NULL ) {
 #'   ellipse, with the threshold fixed at the lower end of the ellipse.
 #'
 #' @keywords internal
-within.outline <- function( gate.def, parent, parent.def ) {
+limit.to.outline <- function( gate.def, parent, parent.def ) {
     every <- Filter( function( o ) identical( o$tissue, ag.every.tissue ), parent$outlines )
     if ( length( every ) == 0L || !identical( gate.def$gate.type, "1dsep" ) ) return( gate.def )
     side <- match( gate.def$gate.marker.x, gate.channels( parent.def ) )

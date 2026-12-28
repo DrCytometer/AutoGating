@@ -668,7 +668,7 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
                     own <- if ( length( here ) == nrow( parent.data ) && sum( here ) >= ag.defaults$min.events )
                         parent.data[ here, , drop = FALSE ] else parent.data
                     if ( has.value( gate.def$parent.gate ) )
-                        res$gate.def <- within.outline( res$gate.def, result$boundaries[[ gate.def$parent.gate ]][[ gate.def$parent.popul ]],
+                        res$gate.def <- limit.to.outline( res$gate.def, result$boundaries[[ gate.def$parent.gate ]][[ gate.def$parent.popul ]],
                                                         by.name[[ gate.def$parent.gate ]] )
                     b <- calculate.gate( own, res$gate.def, ctx, trained = result$boundaries )
                     b <- add.tissue.outlines( eff, b, parent.data, tissue[ parent.idx ], ref )

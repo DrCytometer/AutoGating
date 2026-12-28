@@ -21,7 +21,7 @@ gates, see \code{\link{effective.gate.def}}).}
 Named list of boundary entries (\code{\link{free.entries}}).
 }
 \description{
-The convex hull of the density outlines (\code{\link{density.outline}}) of all
+The convex hull of the density outlines (\code{\link{outline.densest.part}}) of all
 landmark populations (\code{\link{landmark.cells}}) on forward against side
 scatter.  T cells are the smallest cells wanted, so landmark cells smaller
 than nearly all T cells are left out; the T cells themselves lose the small
