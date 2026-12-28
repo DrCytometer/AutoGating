@@ -105,6 +105,8 @@ of the difference times -log10 of its p-value) or "moderated.t".}
 
 \item{min.set.size}{Fewest features of a state that is tested.}
 
+\item{min.samples}{Fewest samples with a value of the variable.}
+
 \item{use.stats.parent}{Use statistics parents as denominators.}
 
 \item{min.parent.events}{Smallest parent measured.}

@@ -111,6 +111,7 @@ pattern.states <- function( patterns, matching, min.overlap = 2L ) {
 #' @param patterns Shape pattern of each population (named by key), e.g. from
 #'   the frequencies of \code{\link{trend.statistics}}, to look for immune
 #'   states over-represented in a pattern.
+#' @param min.samples Fewest samples with a value of the variable.
 #' @inheritParams trend.statistics
 #' @inheritParams immune.state.enrichment
 #'

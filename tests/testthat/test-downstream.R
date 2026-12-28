@@ -171,11 +171,13 @@ test_that( "a population is drawn with the values of every sample", {
     expect_equal( f$values$data$value, unname( 100 * with( gating$population.table, n.events / n.parent )[ gating$population.table$key == pd1 ] ) )
     trend <- suppressMessages( trend.statistics( aged, samples, "age", run.markers = FALSE ) )
     expect_match( population.figure( aged, pd1, trend$groups, "all", trend )$values$labels$subtitle, "curve FDR" )
+    n.open <- length( grDevices::dev.list() )
     for ( type in c( "png", "pdf", "svg" ) ) {
         file <- tempfile( fileext = paste0( ".", type ) )
         write.population.figure( f, file )
         expect_gt( file.size( file ), 1000 )
     }
+    expect_equal( length( grDevices::dev.list() ), n.open )
     expect_error( population.figure( gating, "x/y", s$groups ), "no population" )
 } )
 

@@ -53,6 +53,7 @@ Imports:
     ragg,
     scales,
     stats,
+    svglite,
     tools,
     utils,
     xml2

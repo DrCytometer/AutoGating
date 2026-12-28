@@ -278,6 +278,36 @@ print.ag.population.figure <- function( x, ... ) {
 }
 
 
+#' Open a pdf file to draw in
+#'
+#' @title PDF Device
+#'
+#' @description
+#' Opens the first device that works on this computer: that of macOS, that of
+#' the cairo library, or else the one built into R, which has no letters
+#' outside the encoding of the session's language. The first two are missing
+#' on some systems; cairo needs XQuartz on macOS.
+#'
+#' @param file File to write.
+#' @param width,height Inches.
+#'
+#' @return Called for its side effect.
+#'
+#' @keywords internal
+pdf.device <- function( file, width, height ) {
+    devices <- list(
+        function() getExportedValue( "grDevices", "quartz" )( type = "pdf", file = file, width = width, height = height, bg = "white" ),
+        function() grDevices::cairo_pdf( file, width, height ) )
+    n.open <- length( grDevices::dev.list() )
+    for ( open in devices ) {
+        try( suppressWarnings( open() ), silent = TRUE )
+        if ( length( grDevices::dev.list() ) > n.open ) return( invisible() )
+    }
+    grDevices::pdf( file, width, height )
+    invisible()
+}
+
+
 #' Save a population figure
 #'
 #' @title Write Population Figure
@@ -297,8 +327,8 @@ write.population.figure <- function( figure, file, width = 4.2 * ( length( figur
                                      resolution = 150 ) {
     switch( tolower( tools::file_ext( file ) ),
             png = ragg::agg_png( file, width, height, units = "in", res = resolution ),
-            pdf = grDevices::cairo_pdf( file, width, height ),
-            svg = grDevices::svg( file, width, height ),
+            pdf = pdf.device( file, width, height ),
+            svg = svglite::svglite( file, width, height ),
             stop( "Choose a file name ending in .png, .pdf or .svg.", call. = FALSE ) )
     on.exit( grDevices::dev.off() )
     print( figure )

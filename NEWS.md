@@ -13,6 +13,11 @@
   CITE-seq and AbSeq data. The flow cytometry panels behind the table had shown them on few
   cells, so the CD39 threshold on monocytes could end above all of them.
 
+## Fixes
+
+* `write.population.figure()` and Save image in the app write pdf and svg files on a Mac
+  without XQuartz too. Svg files are now made with the svglite package.
+
 # AutoGating 0.5.0
 
 ## New
