@@ -32,11 +32,11 @@ What to look for:
 [`define.gates()`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)
 also prints what it changed:
 
-    9 threshold(s) moved because they cut into a population below:
+    8 threshold(s) moved because they cut into a population below:
       Viable cells, Live_Dead by +0.15 (CD14+CD16+ Monocyte: 33% lost before, 0% after)
       Leukocyte, CD45 by -0.11 (DC: 20% lost before, 0% after)
       ...
-    17 gate(s) had a threshold method changed to fit the cells rather than the expected expression (see the gate status).
+    15 gate(s) had a threshold method changed to fit the cells rather than the expected expression (see the gate status).
     1 gate(s) took their tail threshold from a larger population above (see the gate status).
 
 The first line says that monocytes take up more of the viability dye
@@ -66,20 +66,21 @@ samples, 3 divisions):
 
 | Gate | Channel | Events | Overlap (median) | Overlap (worst) | Flag |
 |----|----|----|----|----|----|
-| MAIT PD1 | PD-1 | 659 | 0.04 | 0.00 | unstable |
 | Plasmablast | CD20 | 230 | 0.83 | 0.29 | unstable |
 | CD127+HLA-DR- | CD127 | 13,027 | 0.69 | 0.53 |  |
 | iNKT | TCR Va24-Ja18 | 49,776 | 0.60 | 0.56 |  |
 | CD4 Treg CD45RA | CD45RA | 2,535 | 0.65 | 0.64 |  |
 | MAIT | CD161 | 49,776 | 0.94 | 0.66 |  |
-| *(104 more)* |  |  |  | 0.73 or higher |  |
+| *(102 more)* |  |  |  | 0.73 or higher |  |
 
 A gate is flagged as unstable if the worst overlap is below 0.5. Here it
-is PD-1 on MAIT cells, where the two halves put the threshold in quite
-different places, and the plasmablasts. Both have few cells to calculate
-on, 659 and 230. More training samples or more events per sample help,
-if they contain more of these cells. The two thresholds of the innate
-lymphoid cells had too few cells to be tested.
+is the plasmablasts, which have only 230 cells to calculate on. More
+training samples or more events per sample help, if they contain more of
+these cells. So does a threshold copied from a larger population. The
+activation gates on MAIT cells, of which there are only 659, are copied
+from conventional CD4 T cells by default and are not in the table. The
+two thresholds of the innate lymphoid cells had too few cells to be
+tested.
 
 **A stable gate can still be wrong.** The regulatory T-cell gate that
 failed in batch 1 (see [Training Samples and

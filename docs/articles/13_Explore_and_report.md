@@ -39,7 +39,7 @@ Principal component analysis (PCA) finds the two directions in which the
 samples differ most.
 
 **Make this figure first, and colour it by batch.** Here the largest
-difference between samples (PC1, 30% of the variation) is the batch,
+difference between samples (PC1, 29% of the variation) is the batch,
 although the gates were trained in each batch separately. The groups
 separate only partly, along PC2. In a study with all patients in one
 batch, the right-hand picture would look like a clear effect of the
@@ -64,8 +64,8 @@ and the split is repeated five times.
 
 | Model         | AUC  | Balanced accuracy |
 |---------------|------|-------------------|
-| Lasso         | 0.89 | 0.81              |
-| Random forest | 0.87 | 0.79              |
+| Lasso         | 0.88 | 0.82              |
+| Random forest | 0.87 | 0.78              |
 
 The **AUC** is the chance that a random patient gets a higher score than
 a random control: 0.5 is guessing and 1 is perfect.

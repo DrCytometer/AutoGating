@@ -43,6 +43,13 @@ It relies on a table of expected values. Markers that behave differently
 in your samples, for example in a disease or a tissue, may need another
 choice.
 
+**MAIT cells** are an exception. They vary a lot between donors, so a
+threshold calculated on them would move with the donors in the training.
+Activation gates on MAIT cells therefore copy the threshold of the same
+marker on conventional CD4 T cells (CD4 Tconv). If there is no such
+gate, the threshold is calculated on the CD4 Tconv cells, or on the
+population above when the model does not have them.
+
 ## Mixture
 
 ![Mixture thresholds. Dashed lines: the two fitted populations. Blue:

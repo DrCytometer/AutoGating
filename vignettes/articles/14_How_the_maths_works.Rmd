@@ -98,6 +98,8 @@ A tail threshold on few cells is unreliable. Below 1,000 events it is calculated
 
 A second case is a marker that nearly all cells of the parent carry, such as CD127 on CD4 T cells. If less than 25% of the cells lie below the threshold, a sloped threshold is fitted on all leukocytes and followed down the hierarchy. At each level it is pulled towards the edge of the negatives there, by the share of the negatives that this level adds. It replaces the gate's own threshold only if no more cells lie on it, and if no separate population lies between the two.
 
+A third case is a population that varies much between donors. A gate with one marker on MAIT cells takes its threshold from the conventional CD4 T cells, whatever the number of MAIT cells: a copy of the gate for the same marker, or a threshold calculated on those cells. Without them in the model, the population above the MAIT cells is used. Thresholds that already come from a larger population stay as they are.
+
 ## 9. Positive, bimodal or nearly negative
 
 A method chosen from the expected expression is checked against the cells. Let $m$ and $s$ be the peak and the spread of the population's lower side (sections 2 and 3), $m_0$ and $s_0$ those of the anchor, $z$ zero on the display scale, $\tilde s$ the median of $s_0$ over all markers of the model, and $T$ the threshold of a mixture with two components.

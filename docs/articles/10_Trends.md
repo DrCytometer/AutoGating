@@ -45,11 +45,11 @@ sample.](figures/Trends/plot_cd57.png)
 CD57+ NK cells rise steadily with age. Each point is a sample.
 
 ![MAIT cells rise until about 47 years and then fall. The slope alone
-would miss it (FDR 0.14), and the curve finds it (FDR
-0.00002).](figures/Trends/plot_mait.png)
+would miss it (FDR 0.10), and the curve finds it (FDR
+0.00001).](figures/Trends/plot_mait.png)
 
 MAIT cells rise until about 47 years and then fall. The slope alone
-would miss it (FDR 0.14), and the curve finds it (FDR 0.00002).
+would miss it (FDR 0.10), and the curve finds it (FDR 0.00001).
 
 A result is called when the slope or the curve is significant and it
 explains at least 10% of what the covariates leave over (partial

@@ -1,8 +1,8 @@
 # Thresholds By Shape
 
 Applies to each threshold that was chosen from the expected expression
-and is calculated on the gate's parent (see the header of
-`population_shape.R`).
+and is calculated on the gate's parent, or on the population that stands
+in for it (see the header of `population_shape.R`).
 
 ## Usage
 

@@ -116,8 +116,6 @@ We planted one state, but six were significant:
 | Acute CD8 T-cell activation             | 1.6  | 7        | 0.005 |
 | CD8 T-cell terminal differentiation     | 1.6  | 10       | 0.016 |
 
-A seventh, MAIT-cell activation, was just above the limit (0.051).
-
 This is not a fault of the test. **States share features.** PD-1 on CD8
 T cells rises in exhaustion and in acute activation, and CD127 falls in
 both and in the loss of stem-like cells. The cells that we chose for

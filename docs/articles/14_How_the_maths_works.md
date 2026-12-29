@@ -148,6 +148,13 @@ of the negatives there, by the share of the negatives that this level
 adds. It replaces the gate’s own threshold only if no more cells lie on
 it, and if no separate population lies between the two.
 
+A third case is a population that varies much between donors. A gate
+with one marker on MAIT cells takes its threshold from the conventional
+CD4 T cells, whatever the number of MAIT cells: a copy of the gate for
+the same marker, or a threshold calculated on those cells. Without them
+in the model, the population above the MAIT cells is used. Thresholds
+that already come from a larger population stay as they are.
+
 ## 9. Positive, bimodal or nearly negative
 
 A method chosen from the expected expression is checked against the

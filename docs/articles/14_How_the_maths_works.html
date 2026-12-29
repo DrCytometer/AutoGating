@@ -271,6 +271,12 @@ followed down the hierarchy. At each level it is pulled towards the edge
 of the negatives there, by the share of the negatives that this level
 adds. It replaces the gate’s own threshold only if no more cells lie on
 it, and if no separate population lies between the two.</p>
+<p>A third case is a population that varies much between donors. A gate
+with one marker on MAIT cells takes its threshold from the conventional
+CD4 T cells, whatever the number of MAIT cells: a copy of the gate for
+the same marker, or a threshold calculated on those cells. Without them
+in the model, the population above the MAIT cells is used. Thresholds
+that already come from a larger population stay as they are.</p>
 </div>
 <div class="section level2">
 <h2 id="positive-bimodal-or-nearly-negative">9. Positive, bimodal or nearly negative<a class="anchor" aria-label="anchor" href="#positive-bimodal-or-nearly-negative"></a>

@@ -189,10 +189,10 @@ Mean of each population in batch 1 against batch 2. Left: gates trained
 in batch 1 and used on both. Right: the same model trained again in
 batch 2. Points on the line agree.
 
-With the gates of batch 1, 21 of 112 populations differed by more than a
+With the gates of batch 1, 20 of 112 populations differed by more than a
 factor of two (in odds) between the batches. After training again in
-batch 2 it was 16, and the typical (median) difference fell from 0.45 to
-0.28 log2 odds. For example, CCR4+ among regulatory T cells went from
+batch 2 it was 15, and the typical (median) difference fell from 0.46 to
+0.27 log2 odds. For example, CCR4+ among regulatory T cells went from
 34% against 14% to 34% against 29%. Training again helps most
 populations but not all: some gates came out differently in the two
 batches.

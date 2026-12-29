@@ -150,11 +150,11 @@ The gate above it was too strict.</li>
 events a threshold is mostly chance.</li>
 </ul>
 <p><code><a href="../reference/define.gates.html">define.gates()</a></code> also prints what it changed:</p>
-<pre><code>9 threshold(s) moved because they cut into a population below:
+<pre><code>8 threshold(s) moved because they cut into a population below:
   Viable cells, Live_Dead by +0.15 (CD14+CD16+ Monocyte: 33% lost before, 0% after)
   Leukocyte, CD45 by -0.11 (DC: 20% lost before, 0% after)
   ...
-17 gate(s) had a threshold method changed to fit the cells rather than the expected expression (see the gate status).
+15 gate(s) had a threshold method changed to fit the cells rather than the expected expression (see the gate status).
 1 gate(s) took their tail threshold from a larger population above (see the gate status).</code></pre>
 <p>The first line says that monocytes take up more of the viability dye
 than lymphocytes do, and that a third of one monocyte subset would have
@@ -188,14 +188,6 @@ training samples, 3 divisions):</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td>MAIT PD1</td>
-<td>PD-1</td>
-<td>659</td>
-<td>0.04</td>
-<td>0.00</td>
-<td>unstable</td>
-</tr>
-<tr class="even">
 <td>Plasmablast</td>
 <td>CD20</td>
 <td>230</td>
@@ -203,7 +195,7 @@ training samples, 3 divisions):</p>
 <td>0.29</td>
 <td>unstable</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>CD127+HLA-DR-</td>
 <td>CD127</td>
 <td>13,027</td>
@@ -211,7 +203,7 @@ training samples, 3 divisions):</p>
 <td>0.53</td>
 <td></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>iNKT</td>
 <td>TCR Va24-Ja18</td>
 <td>49,776</td>
@@ -219,7 +211,7 @@ training samples, 3 divisions):</p>
 <td>0.56</td>
 <td></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>CD4 Treg CD45RA</td>
 <td>CD45RA</td>
 <td>2,535</td>
@@ -227,7 +219,7 @@ training samples, 3 divisions):</p>
 <td>0.64</td>
 <td></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>MAIT</td>
 <td>CD161</td>
 <td>49,776</td>
@@ -235,8 +227,8 @@ training samples, 3 divisions):</p>
 <td>0.66</td>
 <td></td>
 </tr>
-<tr class="odd">
-<td><em>(104 more)</em></td>
+<tr class="even">
+<td><em>(102 more)</em></td>
 <td></td>
 <td></td>
 <td></td>
@@ -246,11 +238,13 @@ training samples, 3 divisions):</p>
 </tbody>
 </table>
 <p>A gate is flagged as unstable if the worst overlap is below 0.5. Here
-it is PD-1 on MAIT cells, where the two halves put the threshold in
-quite different places, and the plasmablasts. Both have few cells to
-calculate on, 659 and 230. More training samples or more events per
-sample help, if they contain more of these cells. The two thresholds of
-the innate lymphoid cells had too few cells to be tested.</p>
+it is the plasmablasts, which have only 230 cells to calculate on. More
+training samples or more events per sample help, if they contain more of
+these cells. So does a threshold copied from a larger population. The
+activation gates on MAIT cells, of which there are only 659, are copied
+from conventional CD4 T cells by default and are not in the table. The
+two thresholds of the innate lymphoid cells had too few cells to be
+tested.</p>
 <p><strong>A stable gate can still be wrong.</strong> The regulatory
 T-cell gate that failed in batch 1 (see <a href="07_Training_and_batches.html">Training Samples and Batches</a>)
 passed this test, because both halves made the same mistake. Stability

@@ -287,6 +287,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/immune.state.enrichment.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/import.flowjo.workspace.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/import.transform.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/independent.populations.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/index.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/individual.relabellings.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/insert.viable.html</loc></url>
@@ -509,6 +510,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/threshold.distance.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/threshold.factor.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/threshold.from.above.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/threshold.from.steadier.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/threshold.function.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/threshold.kde.min.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/threshold.mixture.html</loc></url>

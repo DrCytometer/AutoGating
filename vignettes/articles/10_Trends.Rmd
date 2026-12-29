@@ -39,7 +39,7 @@ Two questions are asked of every population:
 
 ![CD57+ NK cells rise steadily with age. Each point is a sample.](figures/Trends/plot_cd57.png){width=60%}
 
-![MAIT cells rise until about 47 years and then fall. The slope alone would miss it (FDR 0.14), and the curve finds it (FDR 0.00002).](figures/Trends/plot_mait.png){width=60%}
+![MAIT cells rise until about 47 years and then fall. The slope alone would miss it (FDR 0.10), and the curve finds it (FDR 0.00001).](figures/Trends/plot_mait.png){width=60%}
 
 A result is called when the slope or the curve is significant and it explains at least 10% of what the covariates leave over (partial R-squared). The column `called.by` says which of the two found it.
 
