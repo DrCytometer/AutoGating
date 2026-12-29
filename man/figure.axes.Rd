@@ -20,7 +20,8 @@ minor); \code{kind} is "scatter", "time" or "fluorescence".
 \description{
 Title, display limits and ticks of every channel, from the panel type
 and transform of each channel (see the file header of
-\code{gate_figures.R}).
+\code{gate_figures.R}).  A fluorescence axis starts below \code{expr.min}
+when more than 0.5\% of the events lie below it.
 }
 \details{
 Axes of the gate figures

@@ -46,6 +46,11 @@ test_that( "axis ranges follow the panel type of each channel", {
     expect_equal( axes$CD4$kind, "fluorescence" )
     expect_equal( axes$CD4$limits, lgc$forward( c( -5000, 4200000 ) ) )
     expect_equal( axes$Time$limits, c( 2, 90 ) )
+    # Events that spread below expr.min are kept inside the axis.
+    wide <- cbind( `SSC-A` = 0.3, CD4 = lgc$forward( c( rep( 100, 900 ), seq( -20000, -6000, length.out = 100 ) ) ), Time = 1:1000 )
+    low <- figure.axes( setup, ap, wide )$CD4$limits
+    expect_lt( low[ 1L ], lgc$forward( -5000 ) )
+    expect_equal( low[ 2L ], lgc$forward( 4200000 ) )
 } )
 
 test_that( "population labels sit in the outer corner of their region", {

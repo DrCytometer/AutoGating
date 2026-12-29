@@ -51,6 +51,8 @@
   (`auto.transform()`), unless a transformation CSV is given. Before, every channel had the same
   linear width, which was too wide for many of them. Transforms has a button that fits
   the scales again.
+* Figures show the whole negative population of channels with widely spread negative cells,
+  such as CD3 and CD16 in OMIP-069. The cells below the axis were piled up on its left edge.
 * `write.population.figure()` and Save image in the app write pdf and svg files on a Mac
   without XQuartz too. Svg files are now made with the svglite package.
 * Two populations with the same label, such as PD1+ on two cell types, are no longer drawn
