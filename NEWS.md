@@ -42,6 +42,8 @@
 * Converting a FlowJo workspace and training a model are two to four times faster than
   before, with identical results. The densities, mixtures and spreads that are asked for
   again on the same cells are stored instead of calculated again.
+* Making gates for a panel with no channel named as viability no longer takes many minutes.
+  The search for a viability dye among the channels is done once per name.
 
 ## Fixes
 

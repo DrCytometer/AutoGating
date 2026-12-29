@@ -767,19 +767,36 @@ viability.channels <- function( channels, panel = NULL ) {
     db.file <- system.file( "extdata", "fluorophore_database.csv", package = "AutoSpectral" )
     if ( db.file == "" )
         return( character( 0 ) )
-    db <- utils::read.csv( db.file, stringsAsFactors = FALSE )
-    viable <- db$fluorophore[ toupper( trimws( as.character( db$is.viability ) ) ) == "TRUE" ]
     lookup <- channels
     if ( !is.null( panel ) ) {
         dye <- panel$dye[ match( channels, panel$antigen ) ]
         lookup <- ifelse( is.na( dye ), channels, dye )
     }
-    hit <- vapply( seq_along( channels ), function( i ) {
-        m <- c( match.fluorophores( lookup[ i ], db, verbose = FALSE ),
-                match.fluorophores( channels[ i ], db, verbose = FALSE ) )
-        any( m %in% viable )
-    }, logical( 1 ) )
-    channels[ hit ]
+    channels[ vapply( lookup, is.viability.dye, logical( 1 ), db.file ) |
+              vapply( channels, is.viability.dye, logical( 1 ), db.file ) ]
+}
+
+
+#' Is a name a viability dye?
+#'
+#' @title Viability Dye
+#'
+#' @description
+#' Looking a name up in the fluorophore database is slow, and building a
+#' model asks for the same names again and again, so the answer is stored (\code{\link{remember}}).
+#'
+#' @param name Channel, dye or antigen name.
+#' @param db.file Path of the fluorophore database.
+#'
+#' @return Logical.
+#'
+#' @keywords internal
+is.viability.dye <- function( name, db.file ) {
+    remember( list( "is.viability.dye", as.character( name ), db.file ), {
+        db <- remember( list( "fluorophore.database", db.file ), utils::read.csv( db.file, stringsAsFactors = FALSE ) )
+        viable <- db$fluorophore[ toupper( trimws( as.character( db$is.viability ) ) ) == "TRUE" ]
+        any( match.fluorophores( name, db, verbose = FALSE ) %in% viable )
+    } )
 }
 
 
