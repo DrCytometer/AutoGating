@@ -6,9 +6,10 @@ between groups. The app does the same steps with buttons, and writes a
 script like this one for each run (see [The AutoGating
 App](https://drcytometer.github.io/AutoGating/articles/01_AutoGating_App.md)).
 
-The example is OMIP-102, a 50-colour panel for human blood cells
-(Konecny et al. 2024). The files are unmixed FCS files. AutoGating does
-not unmix: unmix spectral data first, for example with
+The example is version 2 of OMIP-069, a 40-colour panel for human blood
+cells recorded on a Cytek Aurora (Park et al. 2024). The files are
+unmixed FCS files. AutoGating does not unmix: unmix spectral data first,
+for example with
 [AutoSpectral](https://drcytometer.github.io/AutoSpectral/).
 
 ## The short version
@@ -18,7 +19,7 @@ not unmix: unmix spectral data first, for example with
 \
 `# 1. Say where everything is`\
 `ap`` ``<-`` `[`get.autogating.param`](https://drcytometer.github.io/AutoGating/reference/get.autogating.param.md)`(`\
-`    cytometer           ``=`` ``"id7000"``,`\
+`    cytometer           ``=`` ``"aurora"``,`\
 `    data.dir            ``=`` ``"fcs"``,`\
 `    panel.filename      ``=`` ``"panel.csv"``,`\
 `    experiment.filename ``=`` ``"experiment.csv"``,`\
@@ -184,7 +185,8 @@ Batches](https://drcytometer.github.io/AutoGating/articles/07_Training_and_batch
 
 ## References
 
-- Konecny AJ, Mage PL, Tyznik AJ, Prlic M, Mair F (2024). OMIP-102:
-  50-color phenotyping of the human immune system with in-depth
-  assessment of T cells and dendritic cells. *Cytometry A* 105:430-436.
-  [doi:10.1002/cyto.a.24841](https://doi.org/10.1002/cyto.a.24841)
+- Park LM, Lannigan J, Low Q, Jaimes MC, Bonilla DL (2024). OMIP-069
+  version 2: Update to the 40-color full spectrum flow cytometry panel
+  for deep immunophenotyping of major cell subsets in human peripheral
+  blood. *Cytometry A* 105:791-799.
+  [doi:10.1002/cyto.a.24898](https://doi.org/10.1002/cyto.a.24898)

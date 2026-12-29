@@ -80,6 +80,10 @@
 <li>CD39 is expected on most B cells and monocytes, and CCR6 on most B cells, as in public CITE-seq and AbSeq data. The flow cytometry panels behind the table had shown them on few cells, so the CD39 threshold on monocytes could end above all of them.</li>
 </ul></div>
 <div class="section level3">
+<h3 id="faster-0-5-1">Faster<a class="anchor" aria-label="anchor" href="#faster-0-5-1"></a></h3>
+<ul><li>Converting a FlowJo workspace and training a model are two to four times faster than before, with identical results. The densities, mixtures and spreads that are asked for again on the same cells are stored instead of calculated again.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="fixes-0-5-1">Fixes<a class="anchor" aria-label="anchor" href="#fixes-0-5-1"></a></h3>
 <ul><li>
 <code><a href="../reference/write.population.figure.html">write.population.figure()</a></code> and Save image in the app write pdf and svg files on a Mac without XQuartz too. Svg files are now made with the svglite package.</li>

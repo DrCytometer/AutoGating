@@ -6,17 +6,20 @@ population. AutoGating has an algorithm for each, and one that moves
 between them.
 
 ![The same three markers cut by each algorithm. Where two populations
-are clear (left) all of them land in the valley except the simple tail.
-Where almost all cells are positive (right), the mixture and Otsu cut
-through the middle of the positive cells, the lower tails leave nobody
-positive, and only the positive tail finds the lower
-edge.](figures/Algorithms/compare.png)
+are clear (left), all of them land between the peaks. Where the positive
+cells form a tail (middle), they lie close together. Where almost all
+cells are positive (right), the mixture and Otsu cut through the middle
+of the positive cells, the tails and the blend leave few or none
+positive, and only the positive tail and the density minimum find the
+lower edge.](figures/Algorithms/compare.png)
 
 The same three markers cut by each algorithm. Where two populations are
-clear (left) all of them land in the valley except the simple tail.
-Where almost all cells are positive (right), the mixture and Otsu cut
-through the middle of the positive cells, the lower tails leave nobody
-positive, and only the positive tail finds the lower edge.
+clear (left), all of them land between the peaks. Where the positive
+cells form a tail (middle), they lie close together. Where almost all
+cells are positive (right), the mixture and Otsu cut through the middle
+of the positive cells, the tails and the blend leave few or none
+positive, and only the positive tail and the density minimum find the
+lower edge.
 
 ## Which one to use
 
@@ -74,17 +77,17 @@ tail there.
 
 ## Tail and robust tail
 
-![Tail thresholds on T cells of one donor. Red: the negative population,
-mirrored about its peak. Grey: the FMO control, used only as a check.
-Lines: thresholds that let through 5%, 1% and 0.1% of the mirrored
-negatives. The middle column shows how many control cells really lie
-above each threshold.](figures/Algorithms/tail.png)
+![Tail thresholds on T cells of one OMIP-102 donor. Red: the negative
+population, mirrored about its peak. Grey: the FMO control, used only as
+a check. Lines: thresholds that let through 5%, 1% and 0.1% of the
+mirrored negatives. The middle column shows how many control cells
+really lie above each threshold.](figures/Algorithms/tail.png)
 
-Tail thresholds on T cells of one donor. Red: the negative population,
-mirrored about its peak. Grey: the FMO control, used only as a check.
-Lines: thresholds that let through 5%, 1% and 0.1% of the mirrored
-negatives. The middle column shows how many control cells really lie
-above each threshold.
+Tail thresholds on T cells of one OMIP-102 donor. Red: the negative
+population, mirrored about its peak. Grey: the FMO control, used only as
+a check. Lines: thresholds that let through 5%, 1% and 0.1% of the
+mirrored negatives. The middle column shows how many control cells
+really lie above each threshold.
 
 The positive cells hide the upper side of the negative population but
 not its lower side. Negative cells are about symmetric on the logicle

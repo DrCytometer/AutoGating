@@ -36,12 +36,12 @@ The choice of algorithm for each threshold comes from a second table
 with the expected share of positive cells for each marker and cell type
 ([`marker.expression()`](https://drcytometer.github.io/AutoGating/reference/marker.expression.md)).
 
-![First steps of an OMIP-102 model made from the panel alone, with no
-drawn gates. The figures are the ones that define.gates()
+![First steps of an OMIP-069 (version 2) model made from the panel
+alone, with no drawn gates. The figures are the ones that define.gates()
 writes.](figures/Gates/names_only_hierarchy.png)
 
-First steps of an OMIP-102 model made from the panel alone, with no
-drawn gates. The figures are the ones that
+First steps of an OMIP-069 (version 2) model made from the panel alone,
+with no drawn gates. The figures are the ones that
 [`define.gates()`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)
 writes.
 
@@ -60,8 +60,9 @@ writes.
   each population is looked up again without the marker of a gate above
   it. If the gate cuts through the population, its threshold is moved to
   the edge of that population. The moves are printed during training. In
-  OMIP-102, the first viability threshold lost 33% of the CD14+CD16+
-  monocytes and the corrected one lost none.
+  OMIP-069 version 2, the first CD45 threshold lost 61% of the
+  conventional dendritic cells, which carry less CD45 than lymphocytes,
+  and the corrected one lost 1%.
 
 ### How good are the results?
 
@@ -105,11 +106,14 @@ A workspace can also be used for its names only, ignoring where the
 gates were drawn:
 `plan.flowjo.hierarchy( "template.wsp", markers, panel )`.
 
-![The Convert page of the app shows the drawn gate beside the calculated
-one that is proposed for it.](figures/App/convert.png)
+![The Convert page of the app matches each channel of the workspace,
+here the one that comes with OMIP-102, to a channel of your files. The
+gates follow below it, each with the calculated gate proposed for
+it.](figures/App/convert.png)
 
-The Convert page of the app shows the drawn gate beside the calculated
-one that is proposed for it.
+The Convert page of the app matches each channel of the workspace, here
+the one that comes with OMIP-102, to a channel of your files. The gates
+follow below it, each with the calculated gate proposed for it.
 
 ## Drawing in the app
 

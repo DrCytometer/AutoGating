@@ -1,7 +1,7 @@
 # AutoGating
 
 AutoGating gates flow cytometry data automatically and repeatably in R.
-You name the populations you want, or give it a gating strategy, and it
+Name the populations you want, or give it a gating strategy, and it
 calculates where each gate belongs from the cells. It then applies the
 gates to every sample and compares your groups.
 
@@ -24,8 +24,9 @@ The Hierarchy page of the AutoGating app.
 - **Tests your question:** differences between groups, trends with age,
   dose or time, enrichment of known immune states, and whether the
   features of a state move together.
-- **Works with or without code.** An app covers every step, and writes
-  an R script of what it did.
+- **Works with or without code.** There is a shiny app interface you can
+  use, and it writes an R script of what it did so you can repeat it
+  later.
 
 Models are saved as `.agmodel` files, which also open in
 [Honeychrome](https://github.com/salmansamson/honeychrome).
@@ -40,17 +41,16 @@ line drawn at 10,000 cannot.
 training samples are pooled, so the thresholds rest on many cells.
 Donors who really differ still come out different:
 
-![One threshold for KLRG1 on T cells, calculated on three donors pooled
-and applied to each. Last panel: a control without the KLRG1 antibody,
-used only as a check.](reference/figures/README-threshold.png)
+![One threshold for CD57 on CD8 T cells, calculated on all samples
+pooled and applied to each: 19%, 21% and 36% are
+positive.](reference/figures/README-threshold.png)
 
-One threshold for KLRG1 on T cells, calculated on three donors pooled
-and applied to each. Last panel: a control without the KLRG1 antibody,
-used only as a check.
+One threshold for CD57 on CD8 T cells, calculated on all samples pooled
+and applied to each: 19%, 21% and 36% are positive.
 
-**Look before you believe.** Every gate is drawn on the training cells.
-A calculated gate is repeatable, but it can be wrong, and the figure
-shows it.
+**Human input is best.** Every gate is drawn on the training cells. A
+calculated gate is repeatable, but it can still be wrong, so you need to
+check that you’re setting it up right.
 
 ## Installation
 
@@ -155,13 +155,18 @@ the figure of the gate.
   50-color phenotyping of the human immune system with in-depth
   assessment of T cells and dendritic cells. *Cytometry A* 105:430-436.
   [doi:10.1002/cyto.a.24841](https://doi.org/10.1002/cyto.a.24841)
+- Park LM, Lannigan J, Low Q, Jaimes MC, Bonilla DL (2024). OMIP-069
+  version 2: Update to the 40-color full spectrum flow cytometry panel
+  for deep immunophenotyping of major cell subsets in human peripheral
+  blood. *Cytometry A* 105:791-799.
+  [doi:10.1002/cyto.a.24898](https://doi.org/10.1002/cyto.a.24898)
 - Park LM, Lannigan J, Jaimes MC (2020). OMIP-069: forty-color full
   spectrum flow cytometry panel for deep immunophenotyping of major cell
   subsets in human peripheral blood. *Cytometry A* 97:1044-1051.
   [doi:10.1002/cyto.a.24213](https://doi.org/10.1002/cyto.a.24213)
 
-The figures show the data of OMIP-102. The full list of references is in
-the
+The figures show the data of OMIP-069 version 2. The full list of
+references is in the
 [documentation](https://drcytometer.github.io/AutoGating/articles/15_Acknowledgements_and_references.html).
 
 ## Funding

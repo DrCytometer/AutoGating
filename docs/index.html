@@ -81,7 +81,7 @@
   <main id="main" class="col-md-9"><div class="section level1">
 <div class="page-header"><h1 id="autogating">AutoGating<a class="anchor" aria-label="anchor" href="#autogating"></a>
 </h1></div>
-<p>AutoGating gates flow cytometry data automatically and repeatably in R. You name the populations you want, or give it a gating strategy, and it calculates where each gate belongs from the cells. It then applies the gates to every sample and compares your groups.</p>
+<p>AutoGating gates flow cytometry data automatically and repeatably in R. Name the populations you want, or give it a gating strategy, and it calculates where each gate belongs from the cells. It then applies the gates to every sample and compares your groups.</p>
 <p><strong><a href="https://drcytometer.github.io/AutoGating/">Read the documentation</a></strong></p>
 <div class="float">
 <img src="reference/figures/README-app.png" alt="The Hierarchy page of the AutoGating app."><div class="figcaption">The Hierarchy page of the AutoGating app.</div>
@@ -99,7 +99,7 @@
 <li>
 <strong>Tests your question:</strong> differences between groups, trends with age, dose or time, enrichment of known immune states, and whether the features of a state move together.</li>
 <li>
-<strong>Works with or without code.</strong> An app covers every step, and writes an R script of what it did.</li>
+<strong>Works with or without code.</strong> There is a shiny app interface you can use, and it writes an R script of what it did so you can repeat it later.</li>
 </ul>
 <p>Models are saved as <code>.agmodel</code> files, which also open in <a href="https://github.com/salmansamson/honeychrome" class="external-link">Honeychrome</a>.</p>
 </div>
@@ -109,9 +109,9 @@
 <p><strong>A gate is a rule, not a position.</strong> “The point where the CD4-negative and CD4-positive cells cross” can be calculated again on any data. A line drawn at 10,000 cannot.</p>
 <p><strong>Gates are calculated on good training samples and then kept.</strong> The training samples are pooled, so the thresholds rest on many cells. Donors who really differ still come out different:</p>
 <div class="float">
-<img src="reference/figures/README-threshold.png" alt="One threshold for KLRG1 on T cells, calculated on three donors pooled and applied to each. Last panel: a control without the KLRG1 antibody, used only as a check."><div class="figcaption">One threshold for KLRG1 on T cells, calculated on three donors pooled and applied to each. Last panel: a control without the KLRG1 antibody, used only as a check.</div>
+<img src="reference/figures/README-threshold.png" alt="One threshold for CD57 on CD8 T cells, calculated on all samples pooled and applied to each: 19%, 21% and 36% are positive."><div class="figcaption">One threshold for CD57 on CD8 T cells, calculated on all samples pooled and applied to each: 19%, 21% and 36% are positive.</div>
 </div>
-<p><strong>Look before you believe.</strong> Every gate is drawn on the training cells. A calculated gate is repeatable, but it can be wrong, and the figure shows it.</p>
+<p><strong>Human input is best.</strong> Every gate is drawn on the training cells. A calculated gate is repeatable, but it can still be wrong, so you need to check that you’re setting it up right.</p>
 </div>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
@@ -289,10 +289,12 @@
 <ul>
 <li>Konecny AJ, Mage PL, Tyznik AJ, Prlic M, Mair F (2024). OMIP-102: 50-color phenotyping of the human immune system with in-depth assessment of T cells and dendritic cells. <em>Cytometry A</em> 105:430-436. <a href="https://doi.org/10.1002/cyto.a.24841" class="external-link">doi:10.1002/cyto.a.24841</a>
 </li>
+<li>Park LM, Lannigan J, Low Q, Jaimes MC, Bonilla DL (2024). OMIP-069 version 2: Update to the 40-color full spectrum flow cytometry panel for deep immunophenotyping of major cell subsets in human peripheral blood. <em>Cytometry A</em> 105:791-799. <a href="https://doi.org/10.1002/cyto.a.24898" class="external-link">doi:10.1002/cyto.a.24898</a>
+</li>
 <li>Park LM, Lannigan J, Jaimes MC (2020). OMIP-069: forty-color full spectrum flow cytometry panel for deep immunophenotyping of major cell subsets in human peripheral blood. <em>Cytometry A</em> 97:1044-1051. <a href="https://doi.org/10.1002/cyto.a.24213" class="external-link">doi:10.1002/cyto.a.24213</a>
 </li>
 </ul>
-<p>The figures show the data of OMIP-102. The full list of references is in the <a href="https://drcytometer.github.io/AutoGating/articles/15_Acknowledgements_and_references.html">documentation</a>.</p>
+<p>The figures show the data of OMIP-069 version 2. The full list of references is in the <a href="https://drcytometer.github.io/AutoGating/articles/15_Acknowledgements_and_references.html">documentation</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="funding">Funding<a class="anchor" aria-label="anchor" href="#funding"></a>

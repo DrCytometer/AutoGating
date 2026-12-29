@@ -151,15 +151,16 @@ events a threshold is mostly chance.</li>
 </ul>
 <p><code><a href="../reference/define.gates.html">define.gates()</a></code> also prints what it changed:</p>
 <pre><code>8 threshold(s) moved because they cut into a population below:
-  Viable cells, Live_Dead by +0.15 (CD14+CD16+ Monocyte: 33% lost before, 0% after)
-  Leukocyte, CD45 by -0.11 (DC: 20% lost before, 0% after)
+  Leukocyte, CD45 by -0.15 (cDC: 64% lost before, 3% after)
+  HLA-DR+CD14-, CD14 by +0.12 (cDC: 7% lost before, 0% after)
   ...
-15 gate(s) had a threshold method changed to fit the cells rather than the expected expression (see the gate status).
+19 gate(s) had a threshold method changed to fit the cells rather than the expected expression (see the gate status).
 1 gate(s) took their tail threshold from a larger population above (see the gate status).</code></pre>
-<p>The first line says that monocytes take up more of the viability dye
-than lymphocytes do, and that a third of one monocyte subset would have
-been lost as dead cells. This is called backgating and is done for
-models made from population names (see <a href="14_How_the_maths_works.html">How the Maths Works</a>).</p>
+<p>The first line says that conventional dendritic cells (cDC) carry
+less CD45 than lymphocytes do, and that two thirds of them would have
+been lost. This is called backgating and is done for models made from
+population names (see <a href="14_How_the_maths_works.html">How the
+Maths Works</a>).</p>
 </div>
 <div class="section level2">
 <h2 id="stability-between-donors">2. Stability between donors<a class="anchor" aria-label="anchor" href="#stability-between-donors"></a>
@@ -188,71 +189,72 @@ training samples, 3 divisions):</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td>Plasmablast</td>
-<td>CD20</td>
-<td>230</td>
-<td>0.83</td>
-<td>0.29</td>
+<td>CD4 Tconv CXCR5</td>
+<td>CXCR5</td>
+<td>8,192</td>
+<td>0.45</td>
+<td>0.44</td>
 <td>unstable</td>
 </tr>
 <tr class="even">
-<td>CD127+HLA-DR-</td>
-<td>CD127</td>
-<td>13,027</td>
-<td>0.69</td>
-<td>0.53</td>
-<td></td>
+<td>NK NKG2D</td>
+<td>NKG2D</td>
+<td>8,192</td>
+<td>0.97</td>
+<td>0.47</td>
+<td>unstable</td>
 </tr>
 <tr class="odd">
-<td>iNKT</td>
-<td>TCR Va24-Ja18</td>
-<td>49,776</td>
-<td>0.60</td>
+<td>CD56bright NK &amp; CD56dim NK</td>
+<td>CD56</td>
+<td>8,192</td>
+<td>0.90</td>
+<td>0.47</td>
+<td>unstable</td>
+</tr>
+<tr class="even">
+<td>Transitional B cell</td>
+<td>CD38</td>
+<td>5,052</td>
+<td>0.57</td>
 <td>0.56</td>
 <td></td>
 </tr>
-<tr class="even">
-<td>CD4 Treg CD45RA</td>
-<td>CD45RA</td>
-<td>2,535</td>
-<td>0.65</td>
-<td>0.64</td>
-<td></td>
-</tr>
 <tr class="odd">
-<td>MAIT</td>
-<td>CD161</td>
-<td>49,776</td>
-<td>0.94</td>
-<td>0.66</td>
+<td>CD27+CD38+ B cell</td>
+<td>CD38</td>
+<td>5,052</td>
+<td>0.58</td>
+<td>0.58</td>
 <td></td>
 </tr>
 <tr class="even">
-<td><em>(102 more)</em></td>
+<td><em>(93 more)</em></td>
 <td></td>
 <td></td>
 <td></td>
-<td>0.73 or higher</td>
+<td>0.66 or higher</td>
 <td></td>
 </tr>
 </tbody>
 </table>
-<p>A gate is flagged as unstable if the worst overlap is below 0.5. Here
-it is the plasmablasts, which have only 230 cells to calculate on. More
-training samples or more events per sample help, if they contain more of
-these cells. So does a threshold copied from a larger population. The
-activation gates on MAIT cells, of which there are only 659, are copied
-from conventional CD4 T cells by default and are not in the table. The
-two thresholds of the innate lymphoid cells had too few cells to be
-tested.</p>
-<p><strong>A stable gate can still be wrong.</strong> The regulatory
-T-cell gate that failed in batch 1 (see <a href="07_Training_and_batches.html">Training Samples and Batches</a>)
-passed this test, because both halves made the same mistake. Stability
-also says nothing about batches that were not in the training.</p>
+<p>A gate is flagged as unstable if the worst overlap is below 0.5. The
+first one, CXCR5 on conventional CD4 T cells, is unstable in most
+divisions: few cells are positive and they are dim, so a small shift of
+the threshold changes who is counted. The next two came out differently
+in one division of three, which the median shows. More training samples
+or more events per sample help. So does a threshold copied from a larger
+population. A threshold can also be fixed by hand after looking at the
+figure.</p>
+<p><strong>A stable gate can still be wrong.</strong> If both halves of
+the donors lead to the same mistake, the overlap is high. Stability also
+says nothing about batches that were not in the training.</p>
 <p><code><a href="../reference/define.gates.html">define.gates()</a></code> therefore also reports a calculated
 threshold with less than 0.1% of the parent on one side, and flags the
-gate <code>one-sided</code>:</p>
-<pre><code>Gate 'CD4 Tconv &amp; CD4 Treg': only 8 of 25440 cells lie above the CD127 threshold. Check its figure.</code></pre>
+gate <code>one-sided</code>. This is how it reported the regulatory
+T-cell gate that failed in batch 1 (see <a href="07_Training_and_batches.html">Training Samples and
+Batches</a>):</p>
+<pre><code>Gate 'CD4 Tconv &amp; CD4 Treg': only 27 of 42805 cells lie below the CD25 threshold. Check its figure.</code></pre>
 <p>This is a reason to look and not proof of a mistake. A marker that is
 truly absent from the parent gives the same message. Nothing is changed
 in the gate, and parents with fewer than 1,000 cells are not judged.</p>

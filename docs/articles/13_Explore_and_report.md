@@ -38,12 +38,14 @@ with more of that population.
 Principal component analysis (PCA) finds the two directions in which the
 samples differ most.
 
-**Make this figure first, and colour it by batch.** Here the largest
-difference between samples (PC1, 29% of the variation) is the batch,
-although the gates were trained in each batch separately. The groups
-separate only partly, along PC2. In a study with all patients in one
-batch, the right-hand picture would look like a clear effect of the
-disease.
+**Make this figure first, and colour it by batch.** Here the gates were
+trained in each batch, and neither colour separates cleanly. The batch
+still explains 17% of PC1 and 25% of PC2. When one model is used on both
+batches, the batch becomes the largest difference between the samples.
+That is what the picture of the Explore page in [The AutoGating
+App](https://drcytometer.github.io/AutoGating/articles/01_AutoGating_App.md)
+shows. In a study with all patients in one batch, it would look like a
+clear effect of the disease.
 
 If the batch dominates:
 
@@ -64,24 +66,25 @@ and the split is repeated five times.
 
 | Model         | AUC  | Balanced accuracy |
 |---------------|------|-------------------|
-| Lasso         | 0.88 | 0.82              |
-| Random forest | 0.87 | 0.78              |
+| Lasso         | 0.88 | 0.84              |
+| Random forest | 0.93 | 0.88              |
 
 The **AUC** is the chance that a random patient gets a higher score than
 a random control: 0.5 is guessing and 1 is perfect.
 
-![Features used by the two models. PD-1 on effector memory cells and
-CD39 on CD8 T cells come first, both of which we
+![Features used by the two models. Among the first are CD39 and PD-1 on
+CD8 effector memory cells, both of which we
 planted.](figures/Explore/prediction_importance.png)
 
-Features used by the two models. PD-1 on effector memory cells and CD39
-on CD8 T cells come first, both of which we planted.
+Features used by the two models. Among the first are CD39 and PD-1 on
+CD8 effector memory cells, both of which we planted.
 
-![How well the groups are told apart with 1, 2, 3 … features. Three
-features do better than fifty.](figures/Explore/prediction_panel.png)
+![How well the groups are told apart with 1, 2, 3 … features. Two
+features come within 5% of the best
+result.](figures/Explore/prediction_panel.png)
 
-How well the groups are told apart with 1, 2, 3 … features. Three
-features do better than fifty.
+How well the groups are told apart with 1, 2, 3 … features. Two features
+come within 5% of the best result.
 
 The last figure helps when you want a small panel for a later study.
 
@@ -118,7 +121,7 @@ groups.](figures/Explore/age_gap.png)
 
 Gap between predicted and actual age in both groups.
 
-The mean error is 7 years, against 15 when always guessing the mean age
+The mean error is 5 years, against 15 when always guessing the mean age
 (p = 0.01, from 100 shuffles of the ages). The patients show no clear
 gap, and none was planted.
 

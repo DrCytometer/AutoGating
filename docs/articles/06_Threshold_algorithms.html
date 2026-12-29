@@ -96,12 +96,13 @@ two populations, or it cuts a tail of positive cells off a negative
 population. AutoGating has an algorithm for each, and one that moves
 between them.</p>
 <div class="float">
-<img src="figures/Algorithms/compare.png" style="width:100.0%" alt="The same three markers cut by each algorithm. Where two populations are clear (left) all of them land in the valley except the simple tail. Where almost all cells are positive (right), the mixture and Otsu cut through the middle of the positive cells, the lower tails leave nobody positive, and only the positive tail finds the lower edge."><div class="figcaption">The same three markers cut by each algorithm.
-Where two populations are clear (left) all of them land in the valley
-except the simple tail. Where almost all cells are positive (right), the
-mixture and Otsu cut through the middle of the positive cells, the lower
-tails leave nobody positive, and only the positive tail finds the lower
-edge.</div>
+<img src="figures/Algorithms/compare.png" style="width:100.0%" alt="The same three markers cut by each algorithm. Where two populations are clear (left), all of them land between the peaks. Where the positive cells form a tail (middle), they lie close together. Where almost all cells are positive (right), the mixture and Otsu cut through the middle of the positive cells, the tails and the blend leave few or none positive, and only the positive tail and the density minimum find the lower edge."><div class="figcaption">The same three markers cut by each algorithm.
+Where two populations are clear (left), all of them land between the
+peaks. Where the positive cells form a tail (middle), they lie close
+together. Where almost all cells are positive (right), the mixture and
+Otsu cut through the middle of the positive cells, the tails and the
+blend leave few or none positive, and only the positive tail and the
+density minimum find the lower edge.</div>
 </div>
 <div class="section level2">
 <h2 id="which-one-to-use">Which one to use<a class="anchor" aria-label="anchor" href="#which-one-to-use"></a>
@@ -195,11 +196,11 @@ middle of it. Use a tail there.</p>
 <h2 id="tail-and-robust-tail">Tail and robust tail<a class="anchor" aria-label="anchor" href="#tail-and-robust-tail"></a>
 </h2>
 <div class="float">
-<img src="figures/Algorithms/tail.png" style="width:100.0%" alt="Tail thresholds on T cells of one donor. Red: the negative population, mirrored about its peak. Grey: the FMO control, used only as a check. Lines: thresholds that let through 5%, 1% and 0.1% of the mirrored negatives. The middle column shows how many control cells really lie above each threshold."><div class="figcaption">Tail thresholds on T cells of one donor. Red:
-the negative population, mirrored about its peak. Grey: the FMO control,
-used only as a check. Lines: thresholds that let through 5%, 1% and 0.1%
-of the mirrored negatives. The middle column shows how many control
-cells really lie above each threshold.</div>
+<img src="figures/Algorithms/tail.png" style="width:100.0%" alt="Tail thresholds on T cells of one OMIP-102 donor. Red: the negative population, mirrored about its peak. Grey: the FMO control, used only as a check. Lines: thresholds that let through 5%, 1% and 0.1% of the mirrored negatives. The middle column shows how many control cells really lie above each threshold."><div class="figcaption">Tail thresholds on T cells of one OMIP-102
+donor. Red: the negative population, mirrored about its peak. Grey: the
+FMO control, used only as a check. Lines: thresholds that let through
+5%, 1% and 0.1% of the mirrored negatives. The middle column shows how
+many control cells really lie above each threshold.</div>
 </div>
 <p>The positive cells hide the upper side of the negative population but
 not its lower side. Negative cells are about symmetric on the logicle

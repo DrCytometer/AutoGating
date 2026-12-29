@@ -120,9 +120,9 @@ Honeychrome. The choice of algorithm for each threshold comes from a
 second table with the expected share of positive cells for each marker
 and cell type (<code><a href="../reference/marker.expression.html">marker.expression()</a></code>).</p>
 <div class="float">
-<img src="figures/Gates/names_only_hierarchy.png" style="width:100.0%" alt="First steps of an OMIP-102 model made from the panel alone, with no drawn gates. The figures are the ones that define.gates() writes."><div class="figcaption">First steps of an OMIP-102 model made from the
-panel alone, with no drawn gates. The figures are the ones that
-<code><a href="../reference/define.gates.html">define.gates()</a></code> writes.</div>
+<img src="figures/Gates/names_only_hierarchy.png" style="width:100.0%" alt="First steps of an OMIP-069 (version 2) model made from the panel alone, with no drawn gates. The figures are the ones that define.gates() writes."><div class="figcaption">First steps of an OMIP-069 (version 2) model
+made from the panel alone, with no drawn gates. The figures are the ones
+that <code><a href="../reference/define.gates.html">define.gates()</a></code> writes.</div>
 </div>
 <div class="section level3">
 <h3 id="details-worth-knowing">Details worth knowing<a class="anchor" aria-label="anchor" href="#details-worth-knowing"></a>
@@ -146,8 +146,9 @@ tissue, such as microglia with <code>tissue = "Brain"</code>.</li>
 After the first, each population is looked up again without the marker
 of a gate above it. If the gate cuts through the population, its
 threshold is moved to the edge of that population. The moves are printed
-during training. In OMIP-102, the first viability threshold lost 33% of
-the CD14+CD16+ monocytes and the corrected one lost none.</li>
+during training. In OMIP-069 version 2, the first CD45 threshold lost
+61% of the conventional dendritic cells, which carry less CD45 than
+lymphocytes, and the corrected one lost 1%.</li>
 </ul>
 </div>
 <div class="section level3">
@@ -193,8 +194,10 @@ better.</li>
 gates were drawn:
 <code>plan.flowjo.hierarchy( "template.wsp", markers, panel )</code>.</p>
 <div class="float">
-<img src="figures/App/convert.png" style="width:100.0%" alt="The Convert page of the app shows the drawn gate beside the calculated one that is proposed for it."><div class="figcaption">The Convert page of the app shows the drawn gate
-beside the calculated one that is proposed for it.</div>
+<img src="figures/App/convert.png" style="width:100.0%" alt="The Convert page of the app matches each channel of the workspace, here the one that comes with OMIP-102, to a channel of your files. The gates follow below it, each with the calculated gate proposed for it."><div class="figcaption">The Convert page of the app matches each channel
+of the workspace, here the one that comes with OMIP-102, to a channel of
+your files. The gates follow below it, each with the calculated gate
+proposed for it.</div>
 </div>
 </div>
 <div class="section level2">

@@ -98,12 +98,12 @@ There are three ways to set the scales. We recommend them in this order:
 `fcs.setup`` ``<-`` `[`auto.transform`](https://drcytometer.github.io/AutoGating/reference/auto.transform.md)`(`` ``fcs.setup``, channels ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(`` ``"CD25"``, ``"CD127"`` ``)`` ``)`
 
 ![The Transforms page of the app shows each channel on its current
-scale, here with the scales read from the FlowJo workspace that comes
-with OMIP-102.](figures/App/transforms.png)
+scale, here with the scales read from the SpectroFlo experiment that
+comes with OMIP-069 version 2.](figures/App/transforms.png)
 
 The Transforms page of the app shows each channel on its current scale,
-here with the scales read from the FlowJo workspace that comes with
-OMIP-102.
+here with the scales read from the SpectroFlo experiment that comes with
+OMIP-069 version 2.
 
 A channel has the wrong scale when:
 

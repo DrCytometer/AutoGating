@@ -9,9 +9,10 @@ Many of the statistical methods are those of
 [limma](https://bioconductor.org/packages/limma/) and
 [edgeR](https://bioconductor.org/packages/edgeR/).
 
-The worked examples use the published data of OMIP-102 (Konecny et
-al. 2024) and OMIP-069 (Park et al. 2020). We thank the authors for
-making them available.
+The worked examples use the published data of OMIP-069 version 2 (Park
+et al. 2024). The comparison with FMO controls and the FlowJo workspace
+are from OMIP-102 (Konecny et al. 2024). We thank the authors for making
+them available.
 
 ## Funding
 
@@ -33,6 +34,11 @@ making them available.
   spectrum flow cytometry panel for deep immunophenotyping of major cell
   subsets in human peripheral blood. *Cytometry A* 97:1044-1051.
   [doi:10.1002/cyto.a.24213](https://doi.org/10.1002/cyto.a.24213)
+- Park LM, Lannigan J, Low Q, Jaimes MC, Bonilla DL (2024). OMIP-069
+  version 2: Update to the 40-color full spectrum flow cytometry panel
+  for deep immunophenotyping of major cell subsets in human peripheral
+  blood. *Cytometry A* 105:791-799.
+  [doi:10.1002/cyto.a.24898](https://doi.org/10.1002/cyto.a.24898)
 
 ### Flow cytometry
 

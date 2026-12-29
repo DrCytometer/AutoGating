@@ -55,6 +55,13 @@
   behind the table had shown them on few cells, so the CD39 threshold on
   monocytes could end above all of them.
 
+### Faster
+
+- Converting a FlowJo workspace and training a model are two to four
+  times faster than before, with identical results. The densities,
+  mixtures and spreads that are asked for again on the same cells are
+  stored instead of calculated again.
+
 ### Fixes
 
 - [`write.population.figure()`](https://drcytometer.github.io/AutoGating/reference/write.population.figure.md)

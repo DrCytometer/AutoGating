@@ -44,32 +44,33 @@ sample.](figures/Trends/plot_cd57.png)
 
 CD57+ NK cells rise steadily with age. Each point is a sample.
 
-![MAIT cells rise until about 47 years and then fall. The slope alone
-would miss it (FDR 0.10), and the curve finds it (FDR
-0.00001).](figures/Trends/plot_mait.png)
+![Gamma-delta T cells rise until about 46 years and then fall. The slope
+alone would miss it (FDR 0.13), and the curve finds it (FDR
+0.008).](figures/Trends/plot_gd.png)
 
-MAIT cells rise until about 47 years and then fall. The slope alone
-would miss it (FDR 0.10), and the curve finds it (FDR 0.00001).
+Gamma-delta T cells rise until about 46 years and then fall. The slope
+alone would miss it (FDR 0.13), and the curve finds it (FDR 0.008).
 
 A result is called when the slope or the curve is significant and it
 explains at least 10% of what the covariates leave over (partial
 R-squared). The column `called.by` says which of the two found it.
 
-20 of 115 populations were called. Among them are five of the six
+19 of 101 populations were called. Among them are four of the five
 changes we planted: naive CD8 T cells fall, TEMRA cells rise, NK cells
-gain CD57 and KLRG1, and MAIT cells peak in the middle. The sixth, a
-small fall in naive CD4 T cells, was missed (FDR 0.28). Others follow
+gain CD57, and gamma-delta T cells peak in the middle. The fifth, a
+small fall in naive CD4 T cells, was missed (FDR 0.17). Others follow
 from these. For example, naive CD8 T cells carry CD27 and CD28, so both
-fall as well.
+fall as well. Alpha-beta T cells are the mirror image of gamma-delta T
+cells, because the two add up to all T cells.
 
 ## All results at once
 
 ![Every population. Horizontal: slope per year. Vertical: strength of
-evidence for any change. The diamond was found only by the
+evidence for any change. The diamonds were found only by the
 curve.](figures/Trends/trend_frequencies_volcano.png)
 
 Every population. Horizontal: slope per year. Vertical: strength of
-evidence for any change. The diamond was found only by the curve.
+evidence for any change. The diamonds were found only by the curve.
 
 ![The called populations as a heat map over age, sorted by shape. Red:
 high for this population. Blue:
@@ -78,10 +79,10 @@ low.](figures/Trends/trend_frequencies_trajectories.png)
 The called populations as a heat map over age, sorted by shape. Red:
 high for this population. Blue: low.
 
-![The same curves grouped by shape: falling, peaking and
-rising.](figures/Trends/trend_frequencies_patterns.png)
+![The same curves grouped by
+shape.](figures/Trends/trend_frequencies_patterns.png)
 
-The same curves grouped by shape: falling, peaking and rising.
+The same curves grouped by shape.
 
 These curves are scaled so that their shapes can be compared. They do
 not show how large a change is. For that, see the figure of each

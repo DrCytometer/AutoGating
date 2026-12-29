@@ -124,10 +124,11 @@ arrows point to samples with more of that population.</div>
 <p>Principal component analysis (PCA) finds the two directions in which
 the samples differ most.</p>
 <p><strong>Make this figure first, and colour it by batch.</strong> Here
-the largest difference between samples (PC1, 29% of the variation) is
-the batch, although the gates were trained in each batch separately. The
-groups separate only partly, along PC2. In a study with all patients in
-one batch, the right-hand picture would look like a clear effect of the
+the gates were trained in each batch, and neither colour separates
+cleanly. The batch still explains 17% of PC1 and 25% of PC2. When one
+model is used on both batches, the batch becomes the largest difference
+between the samples. That is what the picture of the Explore page in <a href="01_AutoGating_App.html">The AutoGating App</a> shows. In a study
+with all patients in one batch, it would look like a clear effect of the
 disease.</p>
 <p>If the batch dominates:</p>
 <ul>
@@ -157,12 +158,12 @@ five times.</p>
 <tr class="odd">
 <td>Lasso</td>
 <td>0.88</td>
-<td>0.82</td>
+<td>0.84</td>
 </tr>
 <tr class="even">
 <td>Random forest</td>
-<td>0.87</td>
-<td>0.78</td>
+<td>0.93</td>
+<td>0.88</td>
 </tr>
 </tbody>
 </table>
@@ -170,13 +171,13 @@ five times.</p>
 higher score than a random control: 0.5 is guessing and 1 is
 perfect.</p>
 <div class="float">
-<img src="figures/Explore/prediction_importance.png" style="width:85.0%" alt="Features used by the two models. PD-1 on effector memory cells and CD39 on CD8 T cells come first, both of which we planted."><div class="figcaption">Features used by the two models. PD-1 on
-effector memory cells and CD39 on CD8 T cells come first, both of which
-we planted.</div>
+<img src="figures/Explore/prediction_importance.png" style="width:85.0%" alt="Features used by the two models. Among the first are CD39 and PD-1 on CD8 effector memory cells, both of which we planted."><div class="figcaption">Features used by the two models. Among the first
+are CD39 and PD-1 on CD8 effector memory cells, both of which we
+planted.</div>
 </div>
 <div class="float">
-<img src="figures/Explore/prediction_panel.png" style="width:55.0%" alt="How well the groups are told apart with 1, 2, 3 … features. Three features do better than fifty."><div class="figcaption">How well the groups are told apart with 1, 2, 3
-… features. Three features do better than fifty.</div>
+<img src="figures/Explore/prediction_panel.png" style="width:55.0%" alt="How well the groups are told apart with 1, 2, 3 … features. Two features come within 5% of the best result."><div class="figcaption">How well the groups are told apart with 1, 2, 3
+… features. Two features come within 5% of the best result.</div>
 </div>
 <p>The last figure helps when you want a small panel for a later
 study.</p>
@@ -209,7 +210,7 @@ each predicted by a model that had not seen it. Open: patients.</div>
 <img src="figures/Explore/age_gap.png" style="width:55.0%" alt="Gap between predicted and actual age in both groups."><div class="figcaption">Gap between predicted and actual age in both
 groups.</div>
 </div>
-<p>The mean error is 7 years, against 15 when always guessing the mean
+<p>The mean error is 5 years, against 15 when always guessing the mean
 age (p = 0.01, from 100 shuffles of the ages). The patients show no
 clear gap, and none was planted.</p>
 <p>At least 20 samples are needed and 40 are recommended. Any number can

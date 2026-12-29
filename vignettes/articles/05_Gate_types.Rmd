@@ -6,7 +6,7 @@ title: "05 Gate Types"
 knitr::opts_chunk$set( collapse = TRUE, comment = "#>", eval = FALSE )
 ```
 
-This page shows each type of gate on real cells, when to use it and what to adjust. All examples are OMIP-102 (Konecny et al. 2024), three donors pooled, with gates made from the marker names alone. How a threshold is calculated is on the next page, [Threshold Algorithms](06_Threshold_algorithms.html).
+This page shows each type of gate on real cells, when to use it and what to adjust. All examples are version 2 of OMIP-069 (Park et al. 2024), three samples of two donors pooled, with gates made from the marker names alone. How a threshold is calculated is on the next page, [Threshold Algorithms](06_Threshold_algorithms.html).
 
 | Type | Makes | Typical use |
 |---|---|---|
@@ -68,17 +68,17 @@ One marker divides the cells into a population below and one above. You can keep
 gate.type = "2dsep"
 ```
 
-![Four common two-marker gates, all with a mixture threshold on both axes. The curves on the edges show the density of each marker.](figures/Gates/quadrants_mixture.png){width=100%}
+![Four common two-marker gates with mixture thresholds. The curves on the edges show the density of each marker. Only the CD27 threshold is of another kind: a tail, calculated on NK cells and copied.](figures/Gates/quadrants_mixture.png){width=100%}
 
 Two markers give four quadrants. Each axis has its own algorithm and settings, so a clear marker can be combined with a dim one:
 
-![A tail threshold on one axis and a mixture on the other. The last two plots show the regulatory T-cell gate on the full stain and on the CD25 fluorescence-minus-one (FMO) control, which was not used to place it.](figures/Gates/quadrants_mixed.png){width=100%}
+![A different algorithm on each axis. Left: CD14 with a tail and CD16 with a mixture. Middle: CD14 with a tail and CD56 with a blend. Right: the regulatory T-cell gate, with a blend for both markers.](figures/Gates/quadrants_mixed.png){width=100%}
 
-Quadrants can be joined. `"x+y-|x+y+"` is everything positive for x. Three quadrants make an L, for example "CD161+ or CD56+" for the first step to NK cells.
+Quadrants can be joined. `"x+y-|x+y+"` is everything positive for x. Three quadrants make an L, for example "CD16+ or CD56+" for a first step to NK cells.
 
 ### Sloped boundaries
 
-Look again at the CD8 threshold against CD4, or CD56 against CD16. The line rises to the right. Very bright cells spread more in other channels, so a straight line that is right for the CD4- cells would count some CD4+ cells as CD8+. With `boundary.shape.y = "sloped"` the threshold is calculated separately along the other axis and joined into a curve.
+Look again at the threshold for CD3 against CD19, or for CD56 against CD16. The line rises to the right. Very bright cells spread more in other channels, so a straight line that is right for the CD19- cells could count some CD19+ cells as CD3+. With `boundary.shape.y = "sloped"` the threshold is calculated separately along the other axis and joined into a curve.
 
 Sloped is the default for lineage gates. Use a straight boundary where the slope would follow real biology and not spread. CD38 against CD24 and CD21 against CD27 on B cells are straight by default for that reason.
 
@@ -95,7 +95,7 @@ gate.type = "replicate"                         # copy a whole gate
 gate.param$replicate.x = list( ... )            # copy one threshold
 ```
 
-![KLRG1. The threshold is calculated on alpha-beta T cells and copied to their subsets. The dashed red line is what the regulatory T cells would have given on their own.](figures/Gates/replicate.png){width=100%}
+![Two copied thresholds (blue). Left pair: CD28 is calculated on all leukocytes and copied to conventional CD4 T cells. Right pair: CD95 is calculated on CD4 T cells and copied to regulatory T cells. The dashed red lines are what the smaller populations would have given on their own.](figures/Gates/replicate.png){width=100%}
 
 Copy a threshold when:
 
@@ -103,9 +103,9 @@ Copy a threshold when:
 - the population has almost no negative cells, or almost no positive ones;
 - you want the same definition of "positive" in several populations, so that their percentages can be compared.
 
-In the figure, the regulatory T cells alone would have given a threshold (dashed) that 28% of their FMO control exceeds. The copied one lets through 1.2%.
+In the figure, nearly all conventional CD4 T cells carry CD28, so they have no negative cells to calculate on. Their own mixture threshold (dashed) cuts through the peak and calls 49% positive, where the copied one gives 98%. The CD95 threshold of the regulatory T cells would only move a little (78% against 83%), but with the copy "CD95+" means the same on all CD4 T cells.
 
-**Copy from a population with a similar background.** B cells and monocytes are more autofluorescent than T cells. A BTLA threshold from NK cells left 6.2% of the control's B cells above it.
+**Copy from a population with a similar background.** B cells and monocytes are more autofluorescent than T cells. In OMIP-102 (Konecny et al. 2024), a BTLA threshold from NK cells left 6.2% of the B cells of a control without the BTLA antibody above it.
 
 ## Ellipses
 
@@ -132,6 +132,7 @@ On a two-marker gate add the axis to the name of a setting, for example `tail.fr
 
 Change a setting and train again. Prefer this to a threshold set by hand: a setting still adapts to a new batch, a fixed value does not.
 
-## Reference
+## References
 
 - Konecny AJ, Mage PL, Tyznik AJ, Prlic M, Mair F (2024). OMIP-102: 50-color phenotyping of the human immune system with in-depth assessment of T cells and dendritic cells. *Cytometry A* 105:430-436. [doi:10.1002/cyto.a.24841](https://doi.org/10.1002/cyto.a.24841)
+- Park LM, Lannigan J, Low Q, Jaimes MC, Bonilla DL (2024). OMIP-069 version 2: Update to the 40-color full spectrum flow cytometry panel for deep immunophenotyping of major cell subsets in human peripheral blood. *Cytometry A* 105:791-799. [doi:10.1002/cyto.a.24898](https://doi.org/10.1002/cyto.a.24898)

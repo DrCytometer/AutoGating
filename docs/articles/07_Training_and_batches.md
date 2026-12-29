@@ -63,16 +63,16 @@ Gates](https://drcytometer.github.io/AutoGating/articles/08_Checking_the_gates.m
 
 ## One threshold for every donor
 
-![A single threshold for KLRG1 on T cells, calculated on three donors
-pooled and applied to each. The donors differ in how many cells are
-positive (44%, 28% and 59%), and the shared threshold shows it. Last
-panel: the FMO control of donor 1, used only as a
-check.](figures/Workflow/one_threshold_every_donor.png)
+![A single threshold for CD57 on CD8 T cells, calculated on all samples
+pooled and applied to each. The samples differ in how many cells are
+positive (19%, 21% and 36%), and the shared threshold shows it. The last
+two are fresh and frozen cells of the same
+person.](figures/Workflow/one_threshold_every_donor.png)
 
-A single threshold for KLRG1 on T cells, calculated on three donors
-pooled and applied to each. The donors differ in how many cells are
-positive (44%, 28% and 59%), and the shared threshold shows it. Last
-panel: the FMO control of donor 1, used only as a check.
+A single threshold for CD57 on CD8 T cells, calculated on all samples
+pooled and applied to each. The samples differ in how many cells are
+positive (19%, 21% and 36%), and the shared threshold shows it. The last
+two are fresh and frozen cells of the same person.
 
 Donors who really differ should come out different. A shared threshold
 keeps that difference. It also makes every sample’s percentage mean the
@@ -137,7 +137,7 @@ batches one after the other, and put the results together:
 \
 `gate.batch`` ``<-`` ``function``(`` ``batch`` ``)`` ``{`\
 `    ``ap`` ``<-`` `[`get.autogating.param`](https://drcytometer.github.io/AutoGating/reference/get.autogating.param.md)`(`\
-`        cytometer           ``=`` ``"symphony"``,`\
+`        cytometer           ``=`` ``"aurora"``,`\
 `        data.dir            ``=`` ``"fcs"``,`\
 `        panel.filename      ``=`` ``"panel.csv"``,`\
 `        experiment.filename ``=`` `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(`` ``"experiment_%s.csv"``, ``batch`` ``)``,`\
@@ -175,10 +175,10 @@ Train page before the run.
 
 ### What it does on an example
 
-We made 40 samples by drawing cells from the three OMIP-102 donors, and
-changed the staining intensity of each marker in the second half to
-imitate a batch. Both batches have the same groups and ages, so each
-population should have about the same mean in both.
+We made 40 samples by drawing cells from the three samples (two donors)
+of OMIP-069 version 2, and changed the staining intensity of each marker
+in the second half to imitate a batch. Both batches have the same groups
+and ages, so each population should have about the same mean in both.
 
 ![Mean of each population in batch 1 against batch 2. Left: gates
 trained in batch 1 and used on both. Right: the same model trained again
@@ -189,13 +189,13 @@ Mean of each population in batch 1 against batch 2. Left: gates trained
 in batch 1 and used on both. Right: the same model trained again in
 batch 2. Points on the line agree.
 
-With the gates of batch 1, 20 of 112 populations differed by more than a
+With the gates of batch 1, 20 of 100 populations differed by more than a
 factor of two (in odds) between the batches. After training again in
-batch 2 it was 15, and the typical (median) difference fell from 0.46 to
-0.27 log2 odds. For example, CCR4+ among regulatory T cells went from
-34% against 14% to 34% against 29%. Training again helps most
-populations but not all: some gates came out differently in the two
-batches.
+batch 2 it was 8, and the typical (median) difference fell from 0.41 to
+0.14 log2 odds. For example, CD57+ among conventional CD4 T cells went
+from 1.7% against 7.3% to 1.7% against 1.5%. Training again helps most
+populations but not all: some gates, such as HLA-DR on conventional CD4
+T cells (6% against 24%), still came out differently in the two batches.
 
 **This example understates the benefit.** All of its cells come from one
 very stable data set, and our batch only makes each marker brighter or
@@ -209,21 +209,19 @@ studies.
 Training again can also make a gate worse. This happens to rare
 populations and to markers without a clear negative population:
 
-![The regulatory T-cell gate trained in each batch. Left: the CD127
-threshold has landed beyond all cells, so every CD25+ cell counts as a
-regulatory T cell (10%). Right: the gate is where it should be
-(5%).](figures/Workflow/look_at_the_figures.png)
+![The regulatory T-cell gate trained in batch 1. Left: the CD25
+threshold has landed below nearly all cells, so cells without CD25 count
+as regulatory T cells too (7.8%). Right: the gate after the correction
+described below (6.4%).](figures/Workflow/look_at_the_figures.png)
 
-The regulatory T-cell gate trained in each batch. Left: the CD127
-threshold has landed beyond all cells, so every CD25+ cell counts as a
-regulatory T cell (10%). Right: the gate is where it should be (5%).
+The regulatory T-cell gate trained in batch 1. Left: the CD25 threshold
+has landed below nearly all cells, so cells without CD25 count as
+regulatory T cells too (7.8%). Right: the gate after the correction
+described below (6.4%).
 
-The calculation ran and the stability test passed, but the answer is
-wrong. The gate is flagged `one-sided`, because only 8 of 25,440 cells
-lie above the threshold. A second case was the CD127+ HLA-DR- cells,
-from which the innate lymphoid cells are gated. In batch 2 only 1 of
-12,733 cells lay above the CD127 threshold, so none were left to gate.
-This gate was flagged as well.
+The calculation ran without an error, but the answer is wrong. The gate
+is flagged `one-sided`, because only 27 of 42,805 cells lie below the
+CD25 threshold.
 
 When one gate fails in one batch, set its threshold to the value from
 the model you checked, and train that batch once more. The gates below
@@ -232,13 +230,15 @@ it are then calculated on the right cells:
 \
 `checked`` ``<-`` `[`read.agmodel`](https://drcytometer.github.io/AutoGating/reference/read.agmodel.md)`(`` ``"blood.agmodel"``, ``fcs.setup``$``fcs.panel`` ``)`\
 `name``    ``<-`` ``"CD4 Tconv & CD4 Treg"`\
-`value``   ``<-`` ``checked``$``trained.boundaries``[[`` ``name`` ``]``]``[[`` ``1`` ``]``]``$``threshold.x`\
+`# CD25 is on the y axis`\
+`value``   ``<-`` ``checked``$``trained.boundaries``[[`` ``name`` ``]``]``[[`` ``1`` ``]``]``$``threshold.y`\
 \
 `at`` ``<-`` `[`which`](https://rdrr.io/r/base/which.html)`(`` `[`vapply`](https://rdrr.io/r/base/lapply.html)`(`` ``model``$``gate.definitions``, ``function``(`` ``g`` ``)`` ``g``$``gate.name``, ``""`` ``)`` ``==`` ``name`` ``)`\
-`model``$``gate.definitions``[[`` ``at`` ``]``]``$``gate.param``$``fixed.threshold.x`` ``<-`` ``value`\
+`model``$``gate.definitions``[[`` ``at`` ``]``]``$``gate.param``$``fixed.threshold.y`` ``<-`` ``value`\
 `model`` ``<-`` `[`define.gates`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)`(`` ``fcs.setup``, ``ap``, ``model``, retrain ``=`` ``TRUE`` ``)`
 
-In the example this brings the regulatory T cells back from 10% to 5.6%.
+In the example this brings the regulatory T cells from 7.8% to 6.4%. The
+model that was checked gave 6.0%.
 
 In the app, click the figure of the gate on the Hierarchy page where the
 threshold should be and press **Apply**. Write down which gates you
@@ -259,10 +259,11 @@ Sometimes the samples are already recorded. Then:
 
 ## References
 
-- Konecny AJ, Mage PL, Tyznik AJ, Prlic M, Mair F (2024). OMIP-102:
-  50-color phenotyping of the human immune system with in-depth
-  assessment of T cells and dendritic cells. *Cytometry A* 105:430-436.
-  [doi:10.1002/cyto.a.24841](https://doi.org/10.1002/cyto.a.24841)
+- Park LM, Lannigan J, Low Q, Jaimes MC, Bonilla DL (2024). OMIP-069
+  version 2: Update to the 40-color full spectrum flow cytometry panel
+  for deep immunophenotyping of major cell subsets in human peripheral
+  blood. *Cytometry A* 105:791-799.
+  [doi:10.1002/cyto.a.24898](https://doi.org/10.1002/cyto.a.24898)
 - Van Gassen S, Gaudilliere B, Angst MS, Saeys Y, Aghaeepour N (2020).
   CytoNorm: a normalization algorithm for cytometry data. *Cytometry A*
   97:268-278.

@@ -74,7 +74,7 @@ fcs.setup <- import.transform( fcs.setup, "template.wsp" )
 fcs.setup <- auto.transform( fcs.setup, channels = c( "CD25", "CD127" ) )
 ```
 
-![The Transforms page of the app shows each channel on its current scale, here with the scales read from the FlowJo workspace that comes with OMIP-102.](figures/App/transforms.png){width=100%}
+![The Transforms page of the app shows each channel on its current scale, here with the scales read from the SpectroFlo experiment that comes with OMIP-069 version 2.](figures/App/transforms.png){width=100%}
 
 A channel has the wrong scale when:
 

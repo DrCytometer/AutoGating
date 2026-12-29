@@ -22,7 +22,7 @@ Models are saved as `.agmodel` files, which also open in [Honeychrome](https://g
 
 **Gates are calculated on good training samples and then kept.** The training samples are pooled, so the thresholds rest on many cells. Donors who really differ still come out different:
 
-![One threshold for KLRG1 on T cells, calculated on three donors pooled and applied to each. Last panel: a control without the KLRG1 antibody, used only as a check.](man/figures/README-threshold.png)
+![One threshold for CD57 on CD8 T cells, calculated on all samples pooled and applied to each: 19%, 21% and 36% are positive.](man/figures/README-threshold.png)
 
 **Human input is best.** Every gate is drawn on the training cells. A calculated gate is repeatable, but it can still be wrong, so you need to check that you're setting it up right.
 
@@ -121,9 +121,10 @@ Please open an [issue](https://github.com/DrCytometer/AutoGating/issues) with th
 ## References
 
 - Konecny AJ, Mage PL, Tyznik AJ, Prlic M, Mair F (2024). OMIP-102: 50-color phenotyping of the human immune system with in-depth assessment of T cells and dendritic cells. *Cytometry A* 105:430-436. [doi:10.1002/cyto.a.24841](https://doi.org/10.1002/cyto.a.24841)
+- Park LM, Lannigan J, Low Q, Jaimes MC, Bonilla DL (2024). OMIP-069 version 2: Update to the 40-color full spectrum flow cytometry panel for deep immunophenotyping of major cell subsets in human peripheral blood. *Cytometry A* 105:791-799. [doi:10.1002/cyto.a.24898](https://doi.org/10.1002/cyto.a.24898)
 - Park LM, Lannigan J, Jaimes MC (2020). OMIP-069: forty-color full spectrum flow cytometry panel for deep immunophenotyping of major cell subsets in human peripheral blood. *Cytometry A* 97:1044-1051. [doi:10.1002/cyto.a.24213](https://doi.org/10.1002/cyto.a.24213)
 
-The figures show the data of OMIP-102. The full list of references is in the [documentation](https://drcytometer.github.io/AutoGating/articles/15_Acknowledgements_and_references.html).
+The figures show the data of OMIP-069 version 2. The full list of references is in the [documentation](https://drcytometer.github.io/AutoGating/articles/15_Acknowledgements_and_references.html).
 
 ## Funding
 

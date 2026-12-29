@@ -95,10 +95,12 @@ keep the shape as drawn.
 
 ### Convert a FlowJo workspace
 
-![Setup, Convert. Each channel of the workspace is matched to one
-here.](figures/App/convert.png)
+![Setup, Convert. Each channel of the workspace is matched to one here.
+The workspace is the one that comes with
+OMIP-102.](figures/App/convert.png)
 
 Setup, Convert. Each channel of the workspace is matched to one here.
+The workspace is the one that comes with OMIP-102.
 
 Choose the workspace, and the group or sample with the gates. Correct
 any channel that was not matched. After the import, each drawn gate gets
@@ -223,8 +225,8 @@ the scales and the figures.
 
 ## About the example
 
-The pictures show 40 simulated samples made from OMIP-102 (Konecny et
-al. 2024), described in [Comparing
+The pictures show 40 simulated samples made from OMIP-069 version 2
+(Park et al. 2024), described in [Comparing
 Groups](https://drcytometer.github.io/AutoGating/articles/09_Comparing_groups.md).
 One model, trained on the first batch, was used on all of them, so the
 numbers differ slightly from those on the other pages, where each batch
@@ -234,6 +236,11 @@ Batches](https://drcytometer.github.io/AutoGating/articles/07_Training_and_batch
 
 ## References
 
+- Park LM, Lannigan J, Low Q, Jaimes MC, Bonilla DL (2024). OMIP-069
+  version 2: Update to the 40-color full spectrum flow cytometry panel
+  for deep immunophenotyping of major cell subsets in human peripheral
+  blood. *Cytometry A* 105:791-799.
+  [doi:10.1002/cyto.a.24898](https://doi.org/10.1002/cyto.a.24898)
 - Konecny AJ, Mage PL, Tyznik AJ, Prlic M, Mair F (2024). OMIP-102:
   50-color phenotyping of the human immune system with in-depth
   assessment of T cells and dendritic cells. *Cytometry A* 105:430-436.

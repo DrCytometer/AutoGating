@@ -46,12 +46,16 @@ Coherence of each state in the two groups of the simulated cohort, with
 95% intervals. 1: the features rise and fall in step. 0: they are
 unrelated. Below 0: they move against the expected pattern.
 
-CD8 T-cell exhaustion has a coherence of 0.75 in patients and 0.82 in
+CD8 T-cell exhaustion has a coherence of 0.80 in patients and 0.84 in
 controls. We planted one hidden score per person, high or low, that
-drives PD-1, TIGIT, CD39 and CD127 in every sample, so this is what
-should be found. No state differs between the groups (the smallest FDR
-is 0.81), and none should, because the hidden score works in the same
-way in both.
+drives PD-1, CD39 and CD127 in every sample, so this is what should be
+found. The groups do not differ (FDR 0.64), and should not, because the
+hidden score works in the same way in both.
+
+The star marks one state that does differ, naive lymphocyte predominance
+(FDR 0.014). We planted no such difference. Both values are close to
+zero (-0.05 and 0.13), so its features hardly move together in either
+group. Look at the values and not only at the star.
 
 Together with the enrichment, the reading is: *the exhaustion markers
 vary as one programme in everybody, and patients have more of it.*
@@ -89,10 +93,13 @@ States that rise and fall together. Red lines: together. Blue: one rises
 as the other falls. The size of a circle is the coherence of the state.
 Left: controls. Right: patients.
 
-A line joins two states whose scores are correlated within the group.
-Exhaustion and the stem-like state are joined by a blue line in both
-groups: people with more of one have less of the other. Two states that
-share features are compared on the features that they do not share, but
+A line joins two states whose scores are correlated within the group. In
+the controls, exhaustion and the stem-like state are joined by a blue
+line: people with more of one have less of the other (correlation
+-0.65). In the patients the correlation is weaker (-0.32) and not
+significant, so there is no line. That does not show that the groups
+differ: compared directly, they do not (FDR 0.95). Two states that share
+features are compared on the features that they do not share, but
 related markers can still link them.
 
 The network describes these samples. A line is a correlation and not a

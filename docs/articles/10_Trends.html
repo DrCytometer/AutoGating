@@ -135,27 +135,28 @@ a rise followed by a fall?</li>
 point is a sample.</div>
 </div>
 <div class="float">
-<img src="figures/Trends/plot_mait.png" style="width:60.0%" alt="MAIT cells rise until about 47 years and then fall. The slope alone would miss it (FDR 0.10), and the curve finds it (FDR 0.00001)."><div class="figcaption">MAIT cells rise until about 47 years and then
-fall. The slope alone would miss it (FDR 0.10), and the curve finds it
-(FDR 0.00001).</div>
+<img src="figures/Trends/plot_gd.png" style="width:60.0%" alt="Gamma-delta T cells rise until about 46 years and then fall. The slope alone would miss it (FDR 0.13), and the curve finds it (FDR 0.008)."><div class="figcaption">Gamma-delta T cells rise until about 46 years
+and then fall. The slope alone would miss it (FDR 0.13), and the curve
+finds it (FDR 0.008).</div>
 </div>
 <p>A result is called when the slope or the curve is significant and it
 explains at least 10% of what the covariates leave over (partial
 R-squared). The column <code>called.by</code> says which of the two
 found it.</p>
-<p>20 of 115 populations were called. Among them are five of the six
+<p>19 of 101 populations were called. Among them are four of the five
 changes we planted: naive CD8 T cells fall, TEMRA cells rise, NK cells
-gain CD57 and KLRG1, and MAIT cells peak in the middle. The sixth, a
-small fall in naive CD4 T cells, was missed (FDR 0.28). Others follow
+gain CD57, and gamma-delta T cells peak in the middle. The fifth, a
+small fall in naive CD4 T cells, was missed (FDR 0.17). Others follow
 from these. For example, naive CD8 T cells carry CD27 and CD28, so both
-fall as well.</p>
+fall as well. Alpha-beta T cells are the mirror image of gamma-delta T
+cells, because the two add up to all T cells.</p>
 </div>
 <div class="section level2">
 <h2 id="all-results-at-once">All results at once<a class="anchor" aria-label="anchor" href="#all-results-at-once"></a>
 </h2>
 <div class="float">
-<img src="figures/Trends/trend_frequencies_volcano.png" style="width:75.0%" alt="Every population. Horizontal: slope per year. Vertical: strength of evidence for any change. The diamond was found only by the curve."><div class="figcaption">Every population. Horizontal: slope per year.
-Vertical: strength of evidence for any change. The diamond was found
+<img src="figures/Trends/trend_frequencies_volcano.png" style="width:75.0%" alt="Every population. Horizontal: slope per year. Vertical: strength of evidence for any change. The diamonds were found only by the curve."><div class="figcaption">Every population. Horizontal: slope per year.
+Vertical: strength of evidence for any change. The diamonds were found
 only by the curve.</div>
 </div>
 <div class="float">
@@ -163,8 +164,7 @@ only by the curve.</div>
 sorted by shape. Red: high for this population. Blue: low.</div>
 </div>
 <div class="float">
-<img src="figures/Trends/trend_frequencies_patterns.png" style="width:75.0%" alt="The same curves grouped by shape: falling, peaking and rising."><div class="figcaption">The same curves grouped by shape: falling,
-peaking and rising.</div>
+<img src="figures/Trends/trend_frequencies_patterns.png" style="width:75.0%" alt="The same curves grouped by shape."><div class="figcaption">The same curves grouped by shape.</div>
 </div>
 <p>These curves are scaled so that their shapes can be compared. They do
 not show how large a change is. For that, see the figure of each

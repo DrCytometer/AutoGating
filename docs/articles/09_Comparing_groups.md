@@ -9,13 +9,13 @@ treated against untreated, or before against after.
 ## The example data
 
 **This cohort is simulated.** We made 40 samples of 30,000 cells each by
-drawing cells at random from the three healthy OMIP-102 donors. Twenty
-are called patients. We chose what differs: patients have more CD8 T
-cells with PD-1, TIGIT and CD39, fewer with CD127, and fewer B cells.
-Several populations change with an invented age from 22 to 78 years.
-Half of the samples have altered staining, to imitate a second batch.
-The statistics can therefore be checked against what we put in. They say
-nothing about any disease.
+drawing cells at random from the three samples, of two donors, in
+version 2 of OMIP-069 (Park et al. 2024). Twenty are called patients. We
+chose what differs: patients have more CD8 T cells with PD-1 and CD39,
+fewer with CD127, and fewer B cells. Several populations change with an
+invented age from 22 to 78 years. Half of the samples have altered
+staining, to imitate a second batch. The statistics can therefore be
+checked against what we put in. They say nothing about any disease.
 
 This cohort is used on this page and the next four.
 
@@ -88,13 +88,12 @@ believing a p-value.
 
 | Population | Difference (log2 odds) | Standard error | p | FDR |
 |----|----|----|----|----|
-| CD39+ of CD8 T cells | 1.66 | 0.21 | 0.0000009 | 0.0001 |
-| PD-1+ of CD8 T cells | 1.32 | 0.18 | 0.00003 | 0.002 |
-| CD39+ of CD8 effector memory | 1.29 | 0.20 | 0.0001 | 0.006 |
-| PD-1+ of CD8 effector memory | 1.05 | 0.15 | 0.0003 | 0.008 |
-| TIGIT+ of CD8 T cells | 1.24 | 0.20 | 0.0003 | 0.008 |
-| ICOS+ of CD8 T cells | 0.99 | 0.16 | 0.002 | 0.048 |
-| *CD127+ of CD8 T cells* | *-0.86* | *0.13* | *0.003* | *0.055* |
+| PD-1+ of CD8 effector memory | 1.60 | 0.23 | 0.00001 | 0.001 |
+| CD39+ of CD8 T cells | 1.47 | 0.22 | 0.00004 | 0.002 |
+| CD127+ of CD8 effector memory | -1.12 | 0.16 | 0.0002 | 0.007 |
+| CD39+ of CD8 effector memory | 1.02 | 0.14 | 0.0003 | 0.008 |
+| PD-1+ of CD8 T cells | 1.34 | 0.23 | 0.0004 | 0.008 |
+| *CD127+ of CD8 T cells* | *-0.92* | *0.16* | *0.006* | *0.095* |
 
 - **The difference** (`logFC`) is in log2 odds within the parent
   population. The odds are the cells inside divided by the cells
@@ -106,11 +105,10 @@ believing a p-value.
   many populations. Among the results with FDR below 0.05, about 5% are
   expected to be false.
 
-The planted rises were found. Two planted changes were **missed**:
-CD127, just above the limit, and the B cells, whose change was smaller
-than the threshold. ICOS was not planted. It came along because the
-cells we chose for their PD-1 and CD39 also carry more ICOS, as happens
-in real data.
+The planted changes in PD-1 and CD39 were found. The fall in CD127 was
+found on the effector memory cells but just **missed** on all CD8 T
+cells. The B cells were missed too, because their change (-0.42) was
+smaller than the threshold.
 
 A result that is not significant does not show that there is no
 difference.
@@ -175,15 +173,16 @@ columns of the sample table. For three populations of the example:
 
 | Population                        | Group | Batch | Age | Unexplained |
 |-----------------------------------|-------|-------|-----|-------------|
-| PD-1+ of CD8 T cells              | 69%   | 0%    | 4%  | 28%         |
-| PD-1+ of regulatory T cells       | 0%    | 84%   | 0%  | 16%         |
-| PD-1+ of conventional CD4 T cells | 0%    | 60%   | 1%  | 39%         |
+| PD-1+ of CD8 T cells              | 61%   | 0%    | 1%  | 38%         |
+| PD-1+ of regulatory T cells       | 14%   | 46%   | 0%  | 36%         |
+| PD-1+ of conventional CD4 T cells | 0%    | 2%    | 7%  | 91%         |
 
-For both kinds of CD4 T cells most of the variation goes with the batch.
-**This is after training the gates again in each batch.** With dim
-markers such as PD-1, a small shift of the threshold moves many cells.
-This is why `batch` belongs in `covariates`, and why each group has to
-be in each batch.
+The rest, up to 100%, is a group difference that is not the same in both
+batches. For the regulatory T cells the batch explains more than
+anything else. **This is after training the gates again in each batch.**
+With dim markers such as PD-1, a small shift of the threshold moves many
+cells. This is why `batch` belongs in `covariates`, and why each group
+has to be in each batch.
 
 ## Common mistakes
 
@@ -208,6 +207,11 @@ be in each batch.
 - McCarthy DJ, Smyth GK (2009). Testing significance relative to a
   fold-change threshold is a TREAT. *Bioinformatics* 25:765-771.
   [doi:10.1093/bioinformatics/btp053](https://doi.org/10.1093/bioinformatics/btp053)
+- Park LM, Lannigan J, Low Q, Jaimes MC, Bonilla DL (2024). OMIP-069
+  version 2: Update to the 40-color full spectrum flow cytometry panel
+  for deep immunophenotyping of major cell subsets in human peripheral
+  blood. *Cytometry A* 105:791-799.
+  [doi:10.1002/cyto.a.24898](https://doi.org/10.1002/cyto.a.24898)
 - Ritchie ME, Phipson B, Wu D, Hu Y, Law CW, Shi W, Smyth GK (2015).
   limma powers differential expression analyses for RNA-sequencing and
   microarray studies. *Nucleic Acids Res* 43:e47.

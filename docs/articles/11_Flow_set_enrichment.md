@@ -61,7 +61,7 @@ argument, or in the table on the Enrichment page of the app.
 
 You need **at least 30 samples, with 10 or more in each group**. A state
 is tested if at least 5 of its features were measured, so a panel must
-contain the markers. In the example, 16 of the 31 states could be
+contain the markers. In the example, 10 of the 31 states could be
 tested.
 
 ## Reading the result
@@ -87,10 +87,10 @@ from the largest rise to the largest fall. Features expected to fall are
 turned over first, so that a feature that behaves as expected is always
 on the left.
 
-![The features behind the score. All six moved as the library
+![The features behind the score. All five moved as the library
 expects.](figures/FSEA/enrichment_patient_vs_control_CD8_T_cell_exhaustion_members.png)
 
-The features behind the score. All six moved as the library expects.
+The features behind the score. All five moved as the library expects.
 
 The most important columns of `enriched$states`:
 
@@ -105,21 +105,18 @@ The most important columns of `enriched$states`:
 
 ## One change, several states
 
-We planted one state, but six were significant:
+We planted one state, but three were significant:
 
-| State                                   | NES  | Features | FDR   |
-|-----------------------------------------|------|----------|-------|
-| CD8 T-cell exhaustion                   | 1.5  | 6        | 0.005 |
-| Tissue-resident memory T-cell signature | 1.6  | 5        | 0.010 |
-| Stem-like memory T-cell state           | -1.6 | 5        | 0.005 |
-| Naive lymphocyte predominance           | -1.8 | 10       | 0.010 |
-| Acute CD8 T-cell activation             | 1.6  | 7        | 0.005 |
-| CD8 T-cell terminal differentiation     | 1.6  | 10       | 0.016 |
+| State                               | NES | Features | FDR   |
+|-------------------------------------|-----|----------|-------|
+| CD8 T-cell exhaustion               | 1.5 | 5        | 0.010 |
+| CD8 T-cell terminal differentiation | 1.6 | 9        | 0.017 |
+| Acute CD8 T-cell activation         | 1.6 | 7        | 0.017 |
 
 This is not a fault of the test. **States share features.** PD-1 on CD8
 T cells rises in exhaustion and in acute activation, and CD127 falls in
-both and in the loss of stem-like cells. The cells that we chose for
-high PD-1 and CD39 also differ in other markers.
+all three. The cells that we chose for high PD-1 and CD39 also differ in
+other markers.
 
 So read the result as “the CD8 T cells have changed in this direction”,
 and use the leading edge to say what changed:
@@ -138,17 +135,18 @@ does the same for age, dose or time:
 `ageing`` ``<-`` `[`trend.enrichment`](https://drcytometer.github.io/AutoGating/reference/trend.enrichment.md)`(`` ``gating``, ``samples``, variable ``=`` ``"age"``, unit ``=`` ``"years"``,`\
 `                            covariates ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(`` ``"batch"``, ``"group"`` ``)``, output.dir ``=`` ``"trend_enrichment"`` ``)`
 
-![States that follow age in the example. None has an FDR below
+![States that follow age in the example. Three have an FDR below
 0.05.](figures/FSEA/trend_states.png)
 
-States that follow age in the example. None has an FDR below 0.05.
+States that follow age in the example. Three have an FDR below 0.05.
 
-Although twenty single populations changed with age, no state reached an
-FDR of 0.05. The loss of naive lymphocytes and the maturation of NK
-cells came closest (0.06). Enrichment asks if the state stands out from
-the rest, which is harder when many other features change too. The
-column `self.adj.P.Val`, which only asks if the state’s own features
-change, is below 0.01 for both.
+Three states follow age, each with an FDR of 0.007. Naive lymphocytes
+and the stem-like memory state are lost, and terminally differentiated
+CD8 T cells are gained. This fits what we planted: fewer naive and more
+TEMRA cells with age. Exhaustion does not follow age (FDR 0.88).
+Enrichment asks if the state stands out from the rest, which is harder
+when many other features change too. The column `self.adj.P.Val` only
+asks if the state’s own features change.
 
 If the changes may rise and then fall, look at `any.adj.P.Val`, which
 allows any shape.

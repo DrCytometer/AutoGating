@@ -173,7 +173,7 @@ of the app.</p>
 <span><span class="fu"><a href="../reference/write.enrichment.figures.html">write.enrichment.figures</a></span><span class="op">(</span> <span class="va">enriched</span>, <span class="st">"enrichment"</span> <span class="op">)</span></span></code></pre></div>
 <p>You need <strong>at least 30 samples, with 10 or more in each
 group</strong>. A state is tested if at least 5 of its features were
-measured, so a panel must contain the markers. In the example, 16 of the
+measured, so a panel must contain the markers. In the example, 10 of the
 31 states could be tested.</p>
 </div>
 <div class="section level2">
@@ -192,7 +192,7 @@ Features expected to fall are turned over first, so that a feature that
 behaves as expected is always on the left.</div>
 </div>
 <div class="float">
-<img src="figures/FSEA/enrichment_patient_vs_control_CD8_T_cell_exhaustion_members.png" style="width:70.0%" alt="The features behind the score. All six moved as the library expects."><div class="figcaption">The features behind the score. All six moved as
+<img src="figures/FSEA/enrichment_patient_vs_control_CD8_T_cell_exhaustion_members.png" style="width:70.0%" alt="The features behind the score. All five moved as the library expects."><div class="figcaption">The features behind the score. All five moved as
 the library expects.</div>
 </div>
 <p>The most important columns of <code>enriched$states</code>:</p>
@@ -238,7 +238,7 @@ Negative: lost.</td>
 <div class="section level2">
 <h2 id="one-change-several-states">One change, several states<a class="anchor" aria-label="anchor" href="#one-change-several-states"></a>
 </h2>
-<p>We planted one state, but six were significant:</p>
+<p>We planted one state, but three were significant:</p>
 <table class="table">
 <thead><tr class="header">
 <th>State</th>
@@ -250,46 +250,27 @@ Negative: lost.</td>
 <tr class="odd">
 <td>CD8 T-cell exhaustion</td>
 <td>1.5</td>
-<td>6</td>
-<td>0.005</td>
+<td>5</td>
+<td>0.010</td>
 </tr>
 <tr class="even">
-<td>Tissue-resident memory T-cell signature</td>
+<td>CD8 T-cell terminal differentiation</td>
 <td>1.6</td>
-<td>5</td>
-<td>0.010</td>
-</tr>
-<tr class="odd">
-<td>Stem-like memory T-cell state</td>
-<td>-1.6</td>
-<td>5</td>
-<td>0.005</td>
-</tr>
-<tr class="even">
-<td>Naive lymphocyte predominance</td>
-<td>-1.8</td>
-<td>10</td>
-<td>0.010</td>
+<td>9</td>
+<td>0.017</td>
 </tr>
 <tr class="odd">
 <td>Acute CD8 T-cell activation</td>
 <td>1.6</td>
 <td>7</td>
-<td>0.005</td>
-</tr>
-<tr class="even">
-<td>CD8 T-cell terminal differentiation</td>
-<td>1.6</td>
-<td>10</td>
-<td>0.016</td>
+<td>0.017</td>
 </tr>
 </tbody>
 </table>
 <p>This is not a fault of the test. <strong>States share
 features.</strong> PD-1 on CD8 T cells rises in exhaustion and in acute
-activation, and CD127 falls in both and in the loss of stem-like cells.
-The cells that we chose for high PD-1 and CD39 also differ in other
-markers.</p>
+activation, and CD127 falls in all three. The cells that we chose for
+high PD-1 and CD39 also differ in other markers.</p>
 <p>So read the result as “the CD8 T cells have changed in this
 direction”, and use the leading edge to say what changed:</p>
 <ol style="list-style-type: decimal">
@@ -308,15 +289,17 @@ time:</p>
 <code class="sourceCode R"><span><span class="va">ageing</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/trend.enrichment.html">trend.enrichment</a></span><span class="op">(</span> <span class="va">gating</span>, <span class="va">samples</span>, variable <span class="op">=</span> <span class="st">"age"</span>, unit <span class="op">=</span> <span class="st">"years"</span>,</span>
 <span>                            covariates <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span> <span class="st">"batch"</span>, <span class="st">"group"</span> <span class="op">)</span>, output.dir <span class="op">=</span> <span class="st">"trend_enrichment"</span> <span class="op">)</span></span></code></pre></div>
 <div class="float">
-<img src="figures/FSEA/trend_states.png" style="width:65.0%" alt="States that follow age in the example. None has an FDR below 0.05."><div class="figcaption">States that follow age in the example. None has
-an FDR below 0.05.</div>
+<img src="figures/FSEA/trend_states.png" style="width:65.0%" alt="States that follow age in the example. Three have an FDR below 0.05."><div class="figcaption">States that follow age in the example. Three
+have an FDR below 0.05.</div>
 </div>
-<p>Although twenty single populations changed with age, no state reached
-an FDR of 0.05. The loss of naive lymphocytes and the maturation of NK
-cells came closest (0.06). Enrichment asks if the state stands out from
-the rest, which is harder when many other features change too. The
-column <code>self.adj.P.Val</code>, which only asks if the state’s own
-features change, is below 0.01 for both.</p>
+<p>Three states follow age, each with an FDR of 0.007. Naive lymphocytes
+and the stem-like memory state are lost, and terminally differentiated
+CD8 T cells are gained. This fits what we planted: fewer naive and more
+TEMRA cells with age. Exhaustion does not follow age (FDR 0.88).
+Enrichment asks if the state stands out from the rest, which is harder
+when many other features change too. The column
+<code>self.adj.P.Val</code> only asks if the state’s own features
+change.</p>
 <p>If the changes may rise and then fall, look at
 <code>any.adj.P.Val</code>, which allows any shape.</p>
 </div>
