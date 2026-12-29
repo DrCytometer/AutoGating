@@ -12,7 +12,7 @@ AutoGating calculates its gates on a set of training samples and applies them to
 
 1. **Train on good samples that represent the study.** You do not need all of them.
 2. **One batch:** train once and use the same gates on every sample.
-3. **Several batches:** make one model, save it, and train it again in each batch. Then look at the training figures of each batch.
+3. **Several batches:** make one model, save it, and train it again in each batch. For most studies this matters a lot. Then look at the training figures of each batch.
 4. **Put every group in every batch.** If all patients are in one batch and all controls in another, no way of gating can separate the disease from the batch.
 5. **Do not recalculate gates on each sample** unless you are sure that the differences between samples are technical.
 
@@ -128,6 +128,8 @@ We made 40 samples by drawing cells from the three OMIP-102 donors, and changed 
 ![Mean of each population in batch 1 against batch 2. Left: gates trained in batch 1 and used on both. Right: the same model trained again in batch 2. Points on the line agree.](figures/Workflow/fixed_or_retrained.png){width=90%}
 
 With the gates of batch 1, 21 of 112 populations differed by more than a factor of two (in odds) between the batches. After training again in batch 2 it was 16, and the typical (median) difference fell from 0.45 to 0.28 log2 odds. For example, CCR4+ among regulatory T cells went from 34% against 14% to 34% against 29%. Training again helps most populations but not all: some gates came out differently in the two batches.
+
+**This example understates the benefit.** All of its cells come from one very stable data set, and our batch only makes each marker brighter or dimmer by a fixed amount. Real batches also differ in background, in spread between the dyes, in antibody lots and in the settings of the cytometer. Expect training per batch to matter much more in most studies.
 
 ### Always look at the figures
 

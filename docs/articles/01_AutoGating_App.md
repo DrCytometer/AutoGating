@@ -228,7 +228,9 @@ al. 2024), described in [Comparing
 Groups](https://drcytometer.github.io/AutoGating/articles/09_Comparing_groups.md).
 One model, trained on the first batch, was used on all of them, so the
 numbers differ slightly from those on the other pages, where each batch
-was trained.
+was trained. These data are very stable. With several batches of your
+own, train the model again in each one (see [Training Samples and
+Batches](https://drcytometer.github.io/AutoGating/articles/07_Training_and_batches.md)).
 
 ## References
 

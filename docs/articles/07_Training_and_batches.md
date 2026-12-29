@@ -11,7 +11,8 @@ set of samples stained and recorded together.
     all of them.
 2.  **One batch:** train once and use the same gates on every sample.
 3.  **Several batches:** make one model, save it, and train it again in
-    each batch. Then look at the training figures of each batch.
+    each batch. For most studies this matters a lot. Then look at the
+    training figures of each batch.
 4.  **Put every group in every batch.** If all patients are in one batch
     and all controls in another, no way of gating can separate the
     disease from the batch.
@@ -195,6 +196,13 @@ batch 2 it was 16, and the typical (median) difference fell from 0.45 to
 34% against 14% to 34% against 29%. Training again helps most
 populations but not all: some gates came out differently in the two
 batches.
+
+**This example understates the benefit.** All of its cells come from one
+very stable data set, and our batch only makes each marker brighter or
+dimmer by a fixed amount. Real batches also differ in background, in
+spread between the dyes, in antibody lots and in the settings of the
+cytometer. Expect training per batch to matter much more in most
+studies.
 
 ### Always look at the figures
 
