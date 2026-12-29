@@ -42,7 +42,7 @@ Which samples to train on is discussed in [Training Samples and Batches](07_Trai
 
 ![The Transforms page.](figures/App/transforms.png){width=100%}
 
-Each channel is shown with its scale. If you have a FlowJo workspace or a SpectroFlo experiment, load its scales at the top left. Otherwise go through the channels. The negative cells should form one smooth peak, with little piled up at the left edge. Change **W** if they do not (see [Input Files and Scales](03_Inputs_and_scales.html)).
+Each channel is shown with its scale. The scales were fitted to the data when you loaded the experiment, unless you gave a transformation CSV. If you have a FlowJo workspace or a SpectroFlo experiment, load its scales at the top left. Otherwise look through the channels. The negative cells should form one smooth peak, with little piled up at the left edge. Change **W** if they do not (see [Input Files and Scales](03_Inputs_and_scales.html)).
 
 Do this before making gates.
 

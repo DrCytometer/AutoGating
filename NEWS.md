@@ -47,6 +47,10 @@
 
 ## Fixes
 
+* The app fits the scale of each channel to its events when it loads an experiment
+  (`auto.transform()`), unless a transformation CSV is given. Before, every channel had the same
+  linear width, which was too wide for many of them. Transforms has a button that fits
+  the scales again.
 * `write.population.figure()` and Save image in the app write pdf and svg files on a Mac
   without XQuartz too. Svg files are now made with the svglite package.
 * Two populations with the same label, such as PD1+ on two cell types, are no longer drawn

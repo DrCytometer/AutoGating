@@ -95,7 +95,7 @@ data.page.ui <- function( id, saved = NULL ) {
                   "Choose the folder of FCS files: its files and channels fill the two tables. Existing CSV files at the paths above are opened instead.",
                   "Samples marked for training are pooled to calculate the gates; every sample is gated on the Run page.",
                   "Give donors when a donor has more than one sample or to test how far the gates depend on the donors (Train page). The group is used on the Results page.",
-                  "Load the experiment saves changed tables to the two CSV files and reads the training samples." ) ),
+                  "Load the experiment saves changed tables to the two CSV files and reads the training samples. The scale of each channel is fitted to its events, unless a transformation CSV is given." ) ),
          div( class = "ag-main",
               page.card( "Samples",
                          div( class = "tbl-toolbar",
@@ -259,7 +259,7 @@ data.page.server <- function( id, engine, cytometer, saved = NULL, kept = NULL )
                                         transformation.filename = optional( input$transformation_file, "Transformation CSV" ),
                                         events.per.sample = events, time.qc = isTRUE( input$time_qc ) )
             fcs.setup <- withProgress( message = "Reading the training samples", value = 0.5, setup.autogating( ap ) )
-            engine$install.data( fcs.setup, ap )
+            engine$install.data( starting.scales( fcs.setup ), ap )
             showNotification( "Experiment loaded.", type = "message" )
         } )
 
@@ -296,6 +296,12 @@ data.page.server <- function( id, engine, cytometer, saved = NULL, kept = NULL )
 
         observe( kept$data <- stats::setNames( lapply( data.fields, function( f ) input[[ f ]] ), data.fields ) )
     } )
+}
+
+# The scales an experiment starts on: those of its transformation CSV, else
+# logicle widths fitted to the training events of each channel.
+starting.scales <- function( fcs.setup ) {
+    if ( has.value( fcs.setup$ap$transformation.filename ) ) fcs.setup else auto.transform( fcs.setup )
 }
 
 data.fields <- c( "data_dir", "experiment_file", "panel_file", "compensation_file", "transformation_file", "events_per_sample", "time_qc" )

@@ -77,3 +77,22 @@ test_that( "the tissues are those of the file names until others are chosen for 
     expect_null( open( c( "Brain_1.fcs", "Liver_1.fcs" ), list( tissue = NULL, tissue.for = first$tissue.for ) )$tissue )
     expect_equal( open( "Spleen.fcs", list( tissue = "Skin", tissue.for = first$tissue.for ) )$tissue, "Spleen" )
 } )
+
+test_that( "an experiment starts on scales fitted to its events, unless a file gives them", {
+    env <- app.functions()
+    set.seed( 5 )
+    ap <- get.autogating.param( "aurora", data.dir = tempdir(), panel.filename = "p.csv", experiment.filename = "e.csv" )
+    tr <- make.transform( ap$transform.defaults$fluorescence )
+    raw <- c( stats::rnorm( 3000, 0, 150 ), stats::rnorm( 1000, 20000, 4000 ) )
+    ap$transform <- list( CD3 = tr$forward )
+    ap$transform.inv <- list( CD3 = tr$inverse )
+    ap$transform.params <- list( CD3 = ap$transform.defaults$fluorescence )
+    setup <- list( ap = ap, fcs.expr.data = matrix( tr$forward( raw ), dimnames = list( NULL, "CD3" ) ),
+                   fcs.event.sample = factor( rep( "a", length( raw ) ) ) )
+    fitted <- env$starting.scales( setup )
+    p <- fitted$ap$transform.params$CD3
+    expect_equal( p$logicle.w, parks.moore.w( raw, p$scale.t, p$logicle.m ), tolerance = 1e-6 )
+    expect_lt( p$logicle.w, ap$transform.defaults$fluorescence$logicle.w )
+    setup$ap$transformation.filename <- "transformation.csv"
+    expect_identical( env$starting.scales( setup ), setup )
+} )

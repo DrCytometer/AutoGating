@@ -16,6 +16,7 @@ transforms.page.ui <- function( id ) {
               conditionalPanel( "output.has_sources", ns = ns, selectInput( ns( "scale_source" ), "Scales of", c( "(none)" = "" ) ) ),
               textOutput( ns( "scales_found" ) ),
               actionButton( ns( "use_scales" ), "Use these scales", class = "btn-tool btn-sidebar-tool" ),
+              actionButton( ns( "fit_scales" ), "Fit the scales to the data", class = "btn-tool btn-sidebar-tool" ),
               section.label( "Channel" ),
               selectInput( ns( "channel" ), "Channel", NULL ),
               selectInput( ns( "population" ), "Events shown", c( "All training events" = "" ) ),
@@ -31,6 +32,7 @@ transforms.page.ui <- function( id ) {
               actionButton( ns( "reset" ), "Reset the fields", class = "btn-tool btn-sidebar-tool" ),
               page.instructions(
                   "Take the scales from the experiment's own file when there is one: they are the scales its gates were drawn on. Channels without a scale in the file stay as they are.",
+                  "Without such a file, the width W of each channel was fitted to its negative events when the experiment was loaded. Fit the scales to the data does it again for every channel.",
                   "Logicle is linear around zero and logarithmic further out. Widen W until the negative cells form one peak around zero.",
                   "The figure previews the fields; Apply uses them. Gates on the channel move with the change.",
                   "Set the transforms before calculating gates. Save them as a CSV on the Export page." ) ),
@@ -108,6 +110,11 @@ transforms.page.server <- function( id, engine ) {
         observeEvent( input$use_scales, engine$run.step( "Transforms", {
             engine$need.experiment()
             engine$take.scales( scales() )
+        } ) )
+        observe( shinyjs::toggleState( "fit_scales", condition = !is.null( rv$fcs.setup ) ) )
+        observeEvent( input$fit_scales, engine$run.step( "Transforms", {
+            engine$need.experiment()
+            engine$fit.scales()
         } ) )
 
         observeEvent( input$channel, if ( nzchar( input$channel ) ) fill() )
