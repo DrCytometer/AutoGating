@@ -188,10 +188,13 @@ Mean of each population in batch 1 against batch 2. Left: gates trained
 in batch 1 and used on both. Right: the same model trained again in
 batch 2. Points on the line agree.
 
-With the gates of batch 1, 20 of 107 populations differed by more than a
+With the gates of batch 1, 21 of 112 populations differed by more than a
 factor of two (in odds) between the batches. After training again in
-batch 2 it was 11. For example, CD127+ among conventional CD4 T cells
-went from 49% against 76% to 49% against 58%.
+batch 2 it was 16, and the typical (median) difference fell from 0.45 to
+0.28 log2 odds. For example, CCR4+ among regulatory T cells went from
+34% against 14% to 34% against 29%. Training again helps most
+populations but not all: some gates came out differently in the two
+batches.
 
 ### Always look at the figures
 
@@ -208,10 +211,11 @@ threshold has landed beyond all cells, so every CD25+ cell counts as a
 regulatory T cell (10%). Right: the gate is where it should be (5%).
 
 The calculation ran and the stability test passed, but the answer is
-wrong. The gate is flagged `one-sided`, because only 6 of 25,470 cells
+wrong. The gate is flagged `one-sided`, because only 8 of 25,440 cells
 lie above the threshold. A second case was the CD127+ HLA-DR- cells,
-from which the innate lymphoid cells are gated: 1% of their parent in
-batch 1 and 19% in batch 2.
+from which the innate lymphoid cells are gated. In batch 2 only 1 of
+12,733 cells lay above the CD127 threshold, so none were left to gate.
+This gate was flagged as well.
 
 When one gate fails in one batch, set its threshold to the value from
 the model you checked, and train that batch once more. The gates below

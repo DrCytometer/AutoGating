@@ -45,18 +45,17 @@ sample.](figures/Trends/plot_cd57.png)
 CD57+ NK cells rise steadily with age. Each point is a sample.
 
 ![MAIT cells rise until about 47 years and then fall. The slope alone
-would miss it (FDR 0.06), and the curve finds it (FDR less than
-0.000001).](figures/Trends/plot_mait.png)
+would miss it (FDR 0.14), and the curve finds it (FDR
+0.00002).](figures/Trends/plot_mait.png)
 
 MAIT cells rise until about 47 years and then fall. The slope alone
-would miss it (FDR 0.06), and the curve finds it (FDR less than
-0.000001).
+would miss it (FDR 0.14), and the curve finds it (FDR 0.00002).
 
 A result is called when the slope or the curve is significant and it
 explains at least 10% of what the covariates leave over (partial
 R-squared). The column `called.by` says which of the two found it.
 
-20 of 116 populations were called. Among them are five of the six
+20 of 115 populations were called. Among them are five of the six
 changes we planted: naive CD8 T cells fall, TEMRA cells rise, NK cells
 gain CD57 and KLRG1, and MAIT cells peak in the middle. The sixth, a
 small fall in naive CD4 T cells, was missed (FDR 0.28). Others follow

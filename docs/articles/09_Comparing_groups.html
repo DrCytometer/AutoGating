@@ -218,24 +218,24 @@ this figure before believing a p-value.</div>
 <tbody>
 <tr class="odd">
 <td>CD39+ of CD8 T cells</td>
-<td>1.67</td>
+<td>1.66</td>
 <td>0.21</td>
 <td>0.0000009</td>
 <td>0.0001</td>
 </tr>
 <tr class="even">
 <td>PD-1+ of CD8 T cells</td>
-<td>1.43</td>
-<td>0.20</td>
-<td>0.00002</td>
-<td>0.001</td>
+<td>1.32</td>
+<td>0.18</td>
+<td>0.00003</td>
+<td>0.002</td>
 </tr>
 <tr class="odd">
 <td>CD39+ of CD8 effector memory</td>
 <td>1.29</td>
 <td>0.20</td>
 <td>0.0001</td>
-<td>0.005</td>
+<td>0.006</td>
 </tr>
 <tr class="even">
 <td>PD-1+ of CD8 effector memory</td>
@@ -254,16 +254,16 @@ this figure before believing a p-value.</div>
 <tr class="even">
 <td>ICOS+ of CD8 T cells</td>
 <td>0.99</td>
-<td>0.17</td>
-<td>0.003</td>
+<td>0.16</td>
+<td>0.002</td>
 <td>0.048</td>
 </tr>
 <tr class="odd">
 <td><em>CD127+ of CD8 T cells</em></td>
-<td><em>-0.87</em></td>
+<td><em>-0.86</em></td>
 <td><em>0.13</em></td>
 <td><em>0.003</em></td>
-<td><em>0.057</em></td>
+<td><em>0.055</em></td>
 </tr>
 </tbody>
 </table>
@@ -360,31 +360,31 @@ the example:</p>
 <tbody>
 <tr class="odd">
 <td>PD-1+ of CD8 T cells</td>
-<td>68%</td>
-<td>1%</td>
-<td>3%</td>
-<td>29%</td>
+<td>69%</td>
+<td>0%</td>
+<td>4%</td>
+<td>28%</td>
 </tr>
 <tr class="even">
 <td>PD-1+ of regulatory T cells</td>
 <td>0%</td>
-<td>43%</td>
-<td>1%</td>
-<td>56%</td>
+<td>84%</td>
+<td>0%</td>
+<td>16%</td>
 </tr>
 <tr class="odd">
 <td>PD-1+ of conventional CD4 T cells</td>
 <td>0%</td>
-<td>83%</td>
+<td>60%</td>
 <td>1%</td>
-<td>16%</td>
+<td>39%</td>
 </tr>
 </tbody>
 </table>
-<p>For CD4 T cells nearly all of the variation goes with the batch.
-<strong>This is after training the gates again in each batch.</strong>
-With dim markers such as PD-1, a small shift of the threshold moves many
-cells. This is why <code>batch</code> belongs in
+<p>For both kinds of CD4 T cells most of the variation goes with the
+batch. <strong>This is after training the gates again in each
+batch.</strong> With dim markers such as PD-1, a small shift of the
+threshold moves many cells. This is why <code>batch</code> belongs in
 <code>covariates</code>, and why each group has to be in each batch.</p>
 </div>
 <div class="section level2">

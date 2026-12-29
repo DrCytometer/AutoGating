@@ -180,8 +180,8 @@ Some were wrong, and it is useful to know which:
 - **B cells** had two gates that let through more than 5% of the control
   cells: **BTLA**, copied from NK cells, which have less background, and
   **CD86**, where few cells are positive.
-- **CD38 on B cells** was too strict (15%, 49%): the marker rises
-  gradually, and the mixture found only the bright cells.
+- **CD38 on B cells** was too strict (15%, 49%). The mixture found only
+  the brighter cells.
 - **ICOS on T cells** was too strict. The whole stained population lay
   slightly above the control, so the tail could not see the dim cells.
 

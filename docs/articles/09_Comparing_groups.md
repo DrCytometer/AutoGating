@@ -88,13 +88,13 @@ believing a p-value.
 
 | Population | Difference (log2 odds) | Standard error | p | FDR |
 |----|----|----|----|----|
-| CD39+ of CD8 T cells | 1.67 | 0.21 | 0.0000009 | 0.0001 |
-| PD-1+ of CD8 T cells | 1.43 | 0.20 | 0.00002 | 0.001 |
-| CD39+ of CD8 effector memory | 1.29 | 0.20 | 0.0001 | 0.005 |
+| CD39+ of CD8 T cells | 1.66 | 0.21 | 0.0000009 | 0.0001 |
+| PD-1+ of CD8 T cells | 1.32 | 0.18 | 0.00003 | 0.002 |
+| CD39+ of CD8 effector memory | 1.29 | 0.20 | 0.0001 | 0.006 |
 | PD-1+ of CD8 effector memory | 1.05 | 0.15 | 0.0003 | 0.008 |
 | TIGIT+ of CD8 T cells | 1.24 | 0.20 | 0.0003 | 0.008 |
-| ICOS+ of CD8 T cells | 0.99 | 0.17 | 0.003 | 0.048 |
-| *CD127+ of CD8 T cells* | *-0.87* | *0.13* | *0.003* | *0.057* |
+| ICOS+ of CD8 T cells | 0.99 | 0.16 | 0.002 | 0.048 |
+| *CD127+ of CD8 T cells* | *-0.86* | *0.13* | *0.003* | *0.055* |
 
 - **The difference** (`logFC`) is in log2 odds within the parent
   population. The odds are the cells inside divided by the cells
@@ -175,15 +175,15 @@ columns of the sample table. For three populations of the example:
 
 | Population                        | Group | Batch | Age | Unexplained |
 |-----------------------------------|-------|-------|-----|-------------|
-| PD-1+ of CD8 T cells              | 68%   | 1%    | 3%  | 29%         |
-| PD-1+ of regulatory T cells       | 0%    | 43%   | 1%  | 56%         |
-| PD-1+ of conventional CD4 T cells | 0%    | 83%   | 1%  | 16%         |
+| PD-1+ of CD8 T cells              | 69%   | 0%    | 4%  | 28%         |
+| PD-1+ of regulatory T cells       | 0%    | 84%   | 0%  | 16%         |
+| PD-1+ of conventional CD4 T cells | 0%    | 60%   | 1%  | 39%         |
 
-For CD4 T cells nearly all of the variation goes with the batch. **This
-is after training the gates again in each batch.** With dim markers such
-as PD-1, a small shift of the threshold moves many cells. This is why
-`batch` belongs in `covariates`, and why each group has to be in each
-batch.
+For both kinds of CD4 T cells most of the variation goes with the batch.
+**This is after training the gates again in each batch.** With dim
+markers such as PD-1, a small shift of the threshold moves many cells.
+This is why `batch` belongs in `covariates`, and why each group has to
+be in each batch.
 
 ## Common mistakes
 

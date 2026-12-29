@@ -39,7 +39,7 @@ Principal component analysis (PCA) finds the two directions in which the
 samples differ most.
 
 **Make this figure first, and colour it by batch.** Here the largest
-difference between samples (PC1, 28% of the variation) is the batch,
+difference between samples (PC1, 30% of the variation) is the batch,
 although the gates were trained in each batch separately. The groups
 separate only partly, along PC2. In a study with all patients in one
 batch, the right-hand picture would look like a clear effect of the
@@ -64,8 +64,8 @@ and the split is repeated five times.
 
 | Model         | AUC  | Balanced accuracy |
 |---------------|------|-------------------|
-| Lasso         | 0.90 | 0.81              |
-| Random forest | 0.89 | 0.79              |
+| Lasso         | 0.89 | 0.81              |
+| Random forest | 0.87 | 0.79              |
 
 The **AUC** is the chance that a random patient gets a higher score than
 a random control: 0.5 is guessing and 1 is perfect.
@@ -78,10 +78,10 @@ Features used by the two models. PD-1 on effector memory cells and CD39
 on CD8 T cells come first, both of which we planted.
 
 ![How well the groups are told apart with 1, 2, 3 … features. Three
-features do as well as fifty.](figures/Explore/prediction_panel.png)
+features do better than fifty.](figures/Explore/prediction_panel.png)
 
 How well the groups are told apart with 1, 2, 3 … features. Three
-features do as well as fifty.
+features do better than fifty.
 
 The last figure helps when you want a small panel for a later study.
 

@@ -46,11 +46,11 @@ Coherence of each state in the two groups of the simulated cohort, with
 95% intervals. 1: the features rise and fall in step. 0: they are
 unrelated. Below 0: they move against the expected pattern.
 
-CD8 T-cell exhaustion has a coherence of 0.76 in patients and 0.82 in
+CD8 T-cell exhaustion has a coherence of 0.75 in patients and 0.82 in
 controls. We planted one hidden score per person, high or low, that
 drives PD-1, TIGIT, CD39 and CD127 in every sample, so this is what
 should be found. No state differs between the groups (the smallest FDR
-is 0.92), and none should, because the hidden score works in the same
+is 0.81), and none should, because the hidden score works in the same
 way in both.
 
 Together with the enrichment, the reading is: *the exhaustion markers

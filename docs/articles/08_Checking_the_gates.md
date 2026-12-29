@@ -32,11 +32,12 @@ What to look for:
 [`define.gates()`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)
 also prints what it changed:
 
-    7 threshold(s) moved because they cut into a population below:
+    9 threshold(s) moved because they cut into a population below:
       Viable cells, Live_Dead by +0.15 (CD14+CD16+ Monocyte: 33% lost before, 0% after)
       Leukocyte, CD45 by -0.11 (DC: 20% lost before, 0% after)
       ...
-    4 gate(s) took their tail threshold from a larger population above (see the gate status).
+    17 gate(s) had a threshold method changed to fit the cells rather than the expected expression (see the gate status).
+    1 gate(s) took their tail threshold from a larger population above (see the gate status).
 
 The first line says that monocytes take up more of the viability dye
 than lymphocytes do, and that a third of one monocyte subset would have
@@ -65,17 +66,20 @@ samples, 3 divisions):
 
 | Gate | Channel | Events | Overlap (median) | Overlap (worst) | Flag |
 |----|----|----|----|----|----|
+| MAIT PD1 | PD-1 | 659 | 0.04 | 0.00 | unstable |
 | Plasmablast | CD20 | 230 | 0.83 | 0.29 | unstable |
 | CD127+HLA-DR- | CD127 | 13,027 | 0.69 | 0.53 |  |
 | iNKT | TCR Va24-Ja18 | 49,776 | 0.60 | 0.56 |  |
-| CD4 Treg CD45RA | CD45RA | 2,538 | 0.65 | 0.64 |  |
+| CD4 Treg CD45RA | CD45RA | 2,535 | 0.65 | 0.64 |  |
 | MAIT | CD161 | 49,776 | 0.94 | 0.66 |  |
-| *(107 more)* |  |  |  | 0.73 or higher |  |
+| *(104 more)* |  |  |  | 0.73 or higher |  |
 
 A gate is flagged as unstable if the worst overlap is below 0.5. Here it
-is the plasmablasts, with 230 cells to calculate on. More training
-samples or more events per sample help, if they contain more of these
-cells.
+is PD-1 on MAIT cells, where the two halves put the threshold in quite
+different places, and the plasmablasts. Both have few cells to calculate
+on, 659 and 230. More training samples or more events per sample help,
+if they contain more of these cells. The two thresholds of the innate
+lymphoid cells had too few cells to be tested.
 
 **A stable gate can still be wrong.** The regulatory T-cell gate that
 failed in batch 1 (see [Training Samples and
@@ -87,7 +91,7 @@ also says nothing about batches that were not in the training.
 therefore also reports a calculated threshold with less than 0.1% of the
 parent on one side, and flags the gate `one-sided`:
 
-    Gate 'CD4 Tconv & CD4 Treg': only 6 of 25470 cells lie above the CD127 threshold. Check its figure.
+    Gate 'CD4 Tconv & CD4 Treg': only 8 of 25440 cells lie above the CD127 threshold. Check its figure.
 
 This is a reason to look and not proof of a mistake. A marker that is
 truly absent from the parent gives the same message. Nothing is changed
