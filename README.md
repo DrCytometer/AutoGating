@@ -1,6 +1,6 @@
 # AutoGating
 
-AutoGating gates flow cytometry data automatically and repeatably in R. You name the populations you want, or give it a gating strategy, and it calculates where each gate belongs from the cells. It then applies the gates to every sample and compares your groups.
+AutoGating gates flow cytometry data automatically and repeatably in R. Name the populations you want, or give it a gating strategy, and it calculates where each gate belongs from the cells. It then applies the gates to every sample and compares your groups.
 
 **[Read the documentation](https://drcytometer.github.io/AutoGating/)**
 
@@ -12,7 +12,7 @@ AutoGating gates flow cytometry data automatically and repeatably in R. You name
 - **Calculates every threshold from the data**, with a method that fits the marker: a mixture of two populations, a tail beyond the negative cells, or something between.
 - **Uses the same gates on every sample**, so that a difference between samples is not a difference in gating.
 - **Tests your question:** differences between groups, trends with age, dose or time, enrichment of known immune states, and whether the features of a state move together.
-- **Works with or without code.** An app covers every step, and writes an R script of what it did.
+- **Works with or without code.** There is a shiny app interface you can use, and it writes an R script of what it did so you can repeat it later.
 
 Models are saved as `.agmodel` files, which also open in [Honeychrome](https://github.com/salmansamson/honeychrome).
 
@@ -24,7 +24,7 @@ Models are saved as `.agmodel` files, which also open in [Honeychrome](https://g
 
 ![One threshold for KLRG1 on T cells, calculated on three donors pooled and applied to each. Last panel: a control without the KLRG1 antibody, used only as a check.](man/figures/README-threshold.png)
 
-**Look before you believe.** Every gate is drawn on the training cells. A calculated gate is repeatable, but it can be wrong, and the figure shows it.
+**Human input is best.** Every gate is drawn on the training cells. A calculated gate is repeatable, but it can still be wrong, so you need to check that you're setting it up right.
 
 ## Installation
 
