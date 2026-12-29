@@ -326,7 +326,7 @@ results.page.server <- function( id, engine, run.dir, open.population = function
             picture()
         }, res = 88, height = function() {
             n <- length( tryCatch( rows.of.map(), error = function( e ) NULL ) )
-            if ( n ) return( 150 + 19 * n )
+            if ( n ) return( max( 194, 150 + 19 * n ) )
             panels <- if ( along() ) 1L else length( compared()$stats$comparisons )
             430 * max( 1, ceiling( panels / 3 ) )
         } )

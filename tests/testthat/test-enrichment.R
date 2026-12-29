@@ -110,3 +110,19 @@ test_that( "small groups are not tested", {
     few <- sim$samples[ c( 1:20, 21:25 ), ]
     expect_error( immune.state.enrichment( sim$gating, few, library = planted.library() ), "5 and 20 samples" )
 } )
+
+test_that( "the dot plot is high enough for its legend with any number of states", {
+    grDevices::pdf( NULL )
+    on.exit( grDevices::dev.off() )
+    for ( n in c( 1L, 3L, 12L, 40L ) ) {
+        enrichment <- list( comparisons = "patient vs control", states = data.frame(
+            immune_state = sprintf( "State %02d", seq_len( n ) ), comparison = "patient vs control",
+            NES = seq( -1.5, 1.8, length.out = n ), n.leading = 3, n.tested = 6, adj.P.Val = 0.01 ) )
+        grob <- ggplot2::ggplotGrob( enrichment.dot.plot( enrichment ) )
+        legend <- grob$grobs[[ which( grob$layout$name == "guide-box-right" ) ]]
+        needed <- grid::convertHeight( grid::grobHeight( legend ), "inches", valueOnly = TRUE )
+        height <- enrichment.dot.height( enrichment )
+        expect_lt( needed, height - 0.1 )
+        expect_gte( height, 0.28 * n )
+    }
+} )

@@ -41,7 +41,26 @@ enrichment.dot.plot <- function( enrichment, fdr.threshold = 0.05 ) {
                              labels = c( `TRUE` = sprintf( "below %g", fdr.threshold ), `FALSE` = "above" ) ) +
         scale_size_area( max_size = 7, limits = c( 0, 1 ) ) +
         labs( x = NULL, y = NULL, fill = "NES\n(red gained,\nblue lost)", size = "Share in the\nleading edge", colour = "FDR" ) +
-        theme_bw() + theme( axis.text.x = element_text( angle = 30, hjust = 1 ) )
+        theme_bw() + theme( axis.text.x = element_text( angle = 30, hjust = 1 ), legend.justification = "top" )
+}
+
+
+#' Height of the enrichment dot plot
+#'
+#' @title Enrichment Dot Plot Height
+#'
+#' @description
+#' Grows with the number of immune states tested, and is never less than the
+#' legend needs.
+#'
+#' @param enrichment Result of \code{\link{immune.state.enrichment}}.
+#'
+#' @return Height in inches.
+#'
+#' @keywords internal
+enrichment.dot.height <- function( enrichment ) {
+    states <- enrichment$states
+    max( 5.2, 2 + 0.28 * length( unique( states$immune_state[ is.finite( states$NES ) ] ) ) )
 }
 
 
@@ -136,8 +155,7 @@ write.enrichment.figures <- function( enrichment, dir, fdr.threshold = 0.05 ) {
         files <<- c( files, file )
     }
     states <- enrichment$states
-    n <- length( unique( states$immune_state[ is.finite( states$NES ) ] ) )
-    draw( "enrichment_states.png", 6.5 + 0.8 * length( enrichment$comparisons ), 2 + 0.28 * n, function()
+    draw( "enrichment_states.png", 6.5 + 0.8 * length( enrichment$comparisons ), enrichment.dot.height( enrichment ), function()
         print( enrichment.dot.plot( enrichment, fdr.threshold ) ) )
     hits <- states[ which( states$adj.P.Val < fdr.threshold ), , drop = FALSE ]
     for ( i in seq_len( nrow( hits ) ) ) {

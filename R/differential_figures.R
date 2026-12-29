@@ -130,7 +130,8 @@ effect.map <- function( tests, fill.title, max.rows = 60L ) {
                               limits = c( -lim, lim ), name = fill.title ) +
         labs( x = NULL, y = NULL ) +
         theme_bw() +
-        theme( panel.grid = element_blank(), axis.text.x = element_text( angle = 30, hjust = 1 ) )
+        theme( panel.grid = element_blank(), axis.text.x = element_text( angle = 30, hjust = 1 ),
+               legend.justification = "top" )
     attr( fig, "features" ) <- rev( keep[ match( order.display, tests$display[ match( keep, tests$feature ) ] ) ] )
     fig
 }
@@ -239,7 +240,7 @@ write.differential.figures <- function( stats, dir, resolution = 150 ) {
               3.5 * k + 1.5, 3.2 * ceiling( n.comp / k ) + 0.5 )
         n.rows <- min( 60L, length( unique( s$tests$feature[ s$tests$significant ] ) ) )
         save( effect.map( s$tests, s$fill.title ), paste0( s$prefix, "_effects.png" ),
-              4 + 0.6 * n.comp, 1.5 + 0.2 * n.rows )
+              4 + 0.6 * n.comp, max( 2.2, 1.5 + 0.2 * n.rows ) )
         n.panels <- min( 24L, length( unique( s$tests$feature[ s$tests$significant ] ) ) )
         k <- panels( n.panels )
         save( group.figure( s$values, stats$groups, levels, s$tests, s$y.title ),

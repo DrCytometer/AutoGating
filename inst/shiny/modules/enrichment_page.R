@@ -303,7 +303,7 @@ enrichment.page.server <- function( id, engine, run.dir, results, saved = NULL, 
         } )
         output$state_title <- renderText( tryCatch( state(), error = function( e ) "Immune state" ) )
         output$dots <- renderPlot( { req( tested() ); print( enrichment.dot.plot( tested() ) ) }, res = 80, height = function()
-            max( 330, 140 + 24 * length( unique( tested()$states$immune_state[ is.finite( tested()$states$NES ) ] ) ) ) )
+            80 * enrichment.dot.height( tested() ) )
         output$sum <- renderPlot( running.sum.figure( tested(), state(), input$comparison ), res = 80 )
         output$members <- renderPlot( print( state.members.figure( tested(), state(), input$comparison ) ), res = 80, height = function()
             tryCatch( 110 + 24 * sum( tested()$members$immune_state == state() & tested()$members$comparison == input$comparison ), error = function( e ) 200 ) )

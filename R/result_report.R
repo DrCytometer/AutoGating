@@ -156,7 +156,7 @@ write.result.report <- function(
             k <- if ( trend ) 1L else length( statistics$comparisons )
             out <- c( out, head2( sprintf( "%s: %d of %d significant", kinds[[ kind ]], nrow( hit ), nrow( tests ) ) ),
                       report.figure( if ( trend ) trend.volcano.figure( test ) else volcano.figure( tests, words[[ kind ]][ 1L ] ), 8, 4.4 * max( 1, ceiling( k / 3 ) ) ),
-                      if ( rows ) report.figure( map, 8, 1.7 + 0.2 * rows ), if ( trend ) report.figure( pattern.figure( test ), 8, 4.5 ), report.table( table ) )
+                      if ( rows ) report.figure( map, 8, max( 2.2, 1.7 + 0.2 * rows ) ), if ( trend ) report.figure( pattern.figure( test ), 8, 4.5 ), report.table( table ) )
         }
         if ( !is.null( statistics$variance$frequencies ) )
             out <- c( out, head2( "What explains the variation of the population frequencies" ), report.table( variance.wide( statistics$variance$frequencies )[ , -1L ] ) )
@@ -197,7 +197,7 @@ write.result.report <- function(
         table <- s[ , intersect( c( "comparison", "immune_state", "direction", "NES", "P.Value", "adj.P.Val", "any.adj.P.Val", "n.tested", "leading.edge", "note" ), names( s ) ) ]
         names( table ) <- c( immune_state = "immune state", P.Value = "p", adj.P.Val = "FDR", any.adj.P.Val = "FDR (any direction)", n.tested = "features",
                              leading.edge = "leading edge", comparison = "comparison", direction = "direction", NES = "NES", note = "note" )[ names( table ) ]
-        out <- c( note( enrichment$notes ), report.figure( enrichment.dot.plot( enrichment ), 8, max( 3.6, 1.6 + 0.25 * length( unique( s$immune_state[ is.finite( s$NES ) ] ) ) ) ),
+        out <- c( note( enrichment$notes ), report.figure( enrichment.dot.plot( enrichment ), 8, enrichment.dot.height( enrichment ) ),
                   report.table( table, 120L ) )
         called <- s[ is.finite( s$adj.P.Val ) & s$adj.P.Val < 0.05, , drop = FALSE ]
         for ( i in seq_len( nrow( called ) ) ) {

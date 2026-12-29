@@ -49,6 +49,8 @@
   without XQuartz too. Svg files are now made with the svglite package.
 * Two populations with the same label, such as PD1+ on two cell types, are no longer drawn
   as one bar in the figures of the prediction and the age model.
+* The legend of the enrichment dot plot is no longer cut off when few immune states are
+  tested, nor that of the effect map when few results are significant.
 
 # AutoGating 0.5.0
 
