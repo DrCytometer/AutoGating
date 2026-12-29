@@ -41,7 +41,8 @@ a threshold up for everyone. But do not choose only the samples that
 look cleanest if they all come from one group or one batch. The gates
 then fit that group.
 
-This advice has been tested extensively with earlier versions of AutoGating.
+This advice has been tested extensively with earlier versions of
+AutoGating.
 
 To find the poor samples, gate everything once and use
 [`sample.qc()`](https://drcytometer.github.io/AutoGating/reference/sample.qc.md):

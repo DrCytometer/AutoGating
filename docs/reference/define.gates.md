@@ -30,6 +30,9 @@ stores the table as `stability`. Tail thresholds of populations with
 fewer than `ap$borrow.below` events are calculated on the nearest larger
 population above
 ([`borrow.thresholds`](https://drcytometer.github.io/AutoGating/reference/borrow.thresholds.md)).
+Algorithms chosen from the expected expression are changed where the
+cells turn out mostly positive, nearly negative or in two parts
+([`population.shape`](https://drcytometer.github.io/AutoGating/reference/population.shape.md)).
 A model with `metadata$backgating = TRUE`, as
 [`build.gating.model`](https://drcytometer.github.io/AutoGating/reference/build.gating.model.md)
 makes them, is checked with the populations it finds, and gates that cut

@@ -8,7 +8,7 @@ page follows one experiment from the FCS files to the report.
 \
 [`install.packages`](https://rdrr.io/r/utils/install.packages.html)`(`` `[`c`](https://rdrr.io/r/base/c.html)`(`` ``"shiny"``, ``"DT"``, ``"shinyFiles"``, ``"shinyjs"``, ``"callr"``, ``"ps"`` ``)`` ``)`\
 \
-[`library`](https://rdrr.io/r/base/library.html)`(`` `[`AutoGating`](https://github.com/DrCytometer/AutoGating)` ``)`\
+[`library`](https://rdrr.io/r/base/library.html)`(`` `[`AutoGating`](https://drcytometer.github.io/AutoGating/)` ``)`\
 [`autogating.app`](https://drcytometer.github.io/AutoGating/reference/autogating.app.md)`(`` dir ``=`` ``"~/my_experiment"`` ``)`
 
 `dir` is the folder the app starts in. It keeps its place in a small

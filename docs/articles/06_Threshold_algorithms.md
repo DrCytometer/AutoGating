@@ -119,6 +119,42 @@ there is one peak it uses a 1% tail. `otsu` divides the cells into the
 two groups with the least variation inside each. It is pulled towards
 the larger group, so it is a poor choice for rare populations.
 
+## When the cells do not look as expected
+
+[`build.gating.model()`](https://drcytometer.github.io/AutoGating/reference/build.gating.model.md)
+picks a method for each marker from its expected expression. A weak
+stain, activated cells or an unusual tissue can make that the wrong one,
+so AutoGating also looks at the cells when it trains the gates. It asks
+three questions:
+
+1.  **Are most cells positive?** The main peak is compared with that of
+    the anchor (the cells left by the last clean-up gate) and with zero.
+    If it lies well above, the cells show no negatives of their own, and
+    the threshold is calculated on the anchor. The anchor can be
+    positive too, as in expanded T cells. The threshold is then placed
+    where negative cells around zero would end, if that is lower.
+2.  **Are there two populations?** The cells above the mixture threshold
+    are compared with the mirror image of the cells far below the peak.
+    If more than half of them have no counterpart there, they are
+    positive cells, and the mixture or blend is used (or the tail, where
+    that lies lower already).
+3.  **Is it nearly negative?** If the mirror image accounts for most of
+    them, the mixture has only divided the negative cells in two. The
+    robust tail is used, or a dip in the density if there is one below
+    it. Where two peaks are expected and there are clearly more cells on
+    the upper side of the peak than on the lower, the mixture stays. In
+    a gate with two markers that keeps only one side of the second, such
+    as CD127+HLA-DR-, the cells on that side must be nearly negative
+    too, because the cells that the second marker removes can hide a
+    small positive group.
+
+If the peak lies only a little above zero, or a mostly positive
+population has a smaller, brighter group beside it, the answer is not
+clear and the expected method is kept. The gate’s status says when a
+method was changed. An algorithm or a threshold that you set yourself is
+never changed. You can ask for the answer directly with
+[`population.shape()`](https://drcytometer.github.io/AutoGating/reference/population.shape.md).
+
 ## How well do they agree with controls?
 
 ![Left: percentage positive by the calculated gate against the
@@ -131,24 +167,30 @@ above the 99.5th percentile of the FMO control, for 43 pairs of marker
 and population. Right: how many control cells lie above each gate.
 
 We checked 43 gates of the OMIP-102 model against its FMO controls. The
-controls set no threshold. **32 of the 43 gates let through at most 0.5%
-of the control cells, and 37 at most 1%.** The gates were usually a
+controls set no threshold. **29 of the 43 gates let through at most 0.5%
+of the control cells, and 35 at most 1%.** The gates were usually a
 little stricter than the control would suggest, with a median difference
-of 2.3 percentage points.
+of 1.4 percentage points.
 
 Some were wrong, and it is useful to know which:
 
-- **KLRG1 on NK cells** (58% positive, 39% by the control) and **CD86 on
-  dendritic cells** (40%, 26%) were too low.
+- **KLRG1 on NK cells** (58% positive, 39% by the control), **CD86 on
+  dendritic cells** (40%, 26%) and **PD-1 on regulatory T cells** (33%,
+  23%) were too low.
+- **B cells** had two gates that let through more than 5% of the control
+  cells: **BTLA**, copied from NK cells, which have less background, and
+  **CD86**, where few cells are positive.
+- **CD38 on B cells** was too strict (15%, 49%): the marker rises
+  gradually, and the mixture found only the bright cells.
 - **ICOS on T cells** was too strict. The whole stained population lay
   slightly above the control, so the tail could not see the dim cells.
 
 This is a check and not an independent validation: the controls came
-from a donor who was also used for training, and they were looked at
-while the rules were being developed. **If you have FMO controls for the
-markers that matter to your question, use them to check the gates.**
-Calculate the threshold on the full stains and look at how many control
-cells pass it.
+from a donor who was also used for training, and the rules for choosing
+a method, including the ones above, were developed on these data. **If
+you have FMO controls for the markers that matter to your question, use
+them to check the gates.** Calculate the threshold on the full stains
+and look at how many control cells pass it.
 
 ## Next
 

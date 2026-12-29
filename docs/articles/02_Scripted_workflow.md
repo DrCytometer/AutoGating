@@ -14,7 +14,7 @@ not unmix: unmix spectral data first, for example with
 ## The short version
 
 \
-[`library`](https://rdrr.io/r/base/library.html)`(`` `[`AutoGating`](https://github.com/DrCytometer/AutoGating)` ``)`\
+[`library`](https://rdrr.io/r/base/library.html)`(`` `[`AutoGating`](https://drcytometer.github.io/AutoGating/)` ``)`\
 \
 `# 1. Say where everything is`\
 `ap`` ``<-`` `[`get.autogating.param`](https://drcytometer.github.io/AutoGating/reference/get.autogating.param.md)`(`\

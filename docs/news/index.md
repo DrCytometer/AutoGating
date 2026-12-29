@@ -23,11 +23,26 @@
   it, or no negative cells were expected at all, it is now taken from
   the one of the other two with the fewest cells expected to be
   positive. BTLA on T and B cells is one case: it is cut on NK cells.
+- The cells can overrule the expected expression. When a gate is
+  trained, AutoGating checks whether the population is mostly positive,
+  has two parts or is nearly negative for the marker, and changes a
+  threshold method that does not fit: the anchor’s tail, the blend or
+  the robust tail. IL-4 on CD8 T cells is one case: the mixture had
+  divided the negative cells. In a gate that keeps one side of a second
+  marker, the cells on that side are checked as well.
+  [`population.shape()`](https://drcytometer.github.io/AutoGating/reference/population.shape.md)
+  gives the answer for any population. Thresholds and algorithms set by
+  hand are not changed.
 - [`marker.expression()`](https://drcytometer.github.io/AutoGating/reference/marker.expression.md)
   has percentages for 55 more human markers, among them BTLA, CD2, CD40
   and TIM-3, from antibodies counted by sequencing (BD AbSeq and
   CITE-seq). They are used only for markers without flow cytometry data.
   Estimates under 10% count as unknown.
+- [`marker.expression()`](https://drcytometer.github.io/AutoGating/reference/marker.expression.md)
+  has percentages on T, B and NK cells from a LEGENDScreen data set
+  (Amir et al. 2019) for 22 more human markers, among them CD7, CD11a,
+  CD18 and CD44, and uses them instead of CITE-seq for 29 others. They
+  too are used only for markers without flow cytometry data.
 - CD39 is expected on most B cells and monocytes, and CCR6 on most B
   cells, as in public CITE-seq and AbSeq data. The flow cytometry panels
   behind the table had shown them on few cells, so the CD39 threshold on

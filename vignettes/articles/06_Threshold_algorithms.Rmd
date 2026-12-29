@@ -80,14 +80,16 @@ If the peak lies only a little above zero, or a mostly positive population has a
 
 ![Left: percentage positive by the calculated gate against the percentage above the 99.5th percentile of the FMO control, for 43 pairs of marker and population. Right: how many control cells lie above each gate.](figures/Algorithms/fmo_check.png){width=100%}
 
-We checked 43 gates of the OMIP-102 model against its FMO controls. The controls set no threshold. **32 of the 43 gates let through at most 0.5% of the control cells, and 37 at most 1%.** The gates were usually a little stricter than the control would suggest, with a median difference of 2.3 percentage points.
+We checked 43 gates of the OMIP-102 model against its FMO controls. The controls set no threshold. **29 of the 43 gates let through at most 0.5% of the control cells, and 35 at most 1%.** The gates were usually a little stricter than the control would suggest, with a median difference of 1.4 percentage points.
 
 Some were wrong, and it is useful to know which:
 
-- **KLRG1 on NK cells** (58% positive, 39% by the control) and **CD86 on dendritic cells** (40%, 26%) were too low.
+- **KLRG1 on NK cells** (58% positive, 39% by the control), **CD86 on dendritic cells** (40%, 26%) and **PD-1 on regulatory T cells** (33%, 23%) were too low.
+- **B cells** had two gates that let through more than 5% of the control cells: **BTLA**, copied from NK cells, which have less background, and **CD86**, where few cells are positive.
+- **CD38 on B cells** was too strict (15%, 49%). The mixture found only the brighter cells.
 - **ICOS on T cells** was too strict. The whole stained population lay slightly above the control, so the tail could not see the dim cells.
 
-This is a check and not an independent validation: the controls came from a donor who was also used for training, and they were looked at while the rules were being developed. **If you have FMO controls for the markers that matter to your question, use them to check the gates.** Calculate the threshold on the full stains and look at how many control cells pass it.
+This is a check and not an independent validation: the controls came from a donor who was also used for training, and the rules for choosing a method, including the ones above, were developed on these data. **If you have FMO controls for the markers that matter to your question, use them to check the gates.** Calculate the threshold on the full stains and look at how many control cells pass it.
 
 ## Next
 

@@ -134,6 +134,8 @@
   : Robust Tail Threshold
 - [`threshold.tail()`](https://drcytometer.github.io/AutoGating/reference/threshold.tail.md)
   : Tail Threshold
+- [`population.shape()`](https://drcytometer.github.io/AutoGating/reference/population.shape.md)
+  : Population Shape
 
 ## Compare groups and trends
 

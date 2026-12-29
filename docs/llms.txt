@@ -74,13 +74,13 @@ or the software of the instrument first.
 In the app:
 
 \
-[`library`](https://rdrr.io/r/base/library.html)`(`` `[`AutoGating`](https://github.com/DrCytometer/AutoGating)` ``)`\
+[`library`](https://rdrr.io/r/base/library.html)`(`` `[`AutoGating`](https://drcytometer.github.io/AutoGating/)` ``)`\
 [`autogating.app`](https://drcytometer.github.io/AutoGating/reference/autogating.app.md)`(`` dir ``=`` ``"~/my_experiment"`` ``)`
 
 In a script:
 
 \
-[`library`](https://rdrr.io/r/base/library.html)`(`` `[`AutoGating`](https://github.com/DrCytometer/AutoGating)` ``)`\
+[`library`](https://rdrr.io/r/base/library.html)`(`` `[`AutoGating`](https://drcytometer.github.io/AutoGating/)` ``)`\
 \
 `ap`` ``<-`` `[`get.autogating.param`](https://drcytometer.github.io/AutoGating/reference/get.autogating.param.md)`(`\
 `    cytometer           ``=`` ``"aurora"``,            ``# or "symphony", "fortessa", "id7000"`\
@@ -308,6 +308,8 @@ grant agreement No 874707 (EXIMIOUS), Wellcome Investigator Award,
   : Robust Tail Threshold
 - [`threshold.tail()`](https://drcytometer.github.io/AutoGating/reference/threshold.tail.md)
   : Tail Threshold
+- [`population.shape()`](https://drcytometer.github.io/AutoGating/reference/population.shape.md)
+  : Population Shape
 
 ## Compare groups and trends
 

@@ -148,7 +148,40 @@ of the negatives there, by the share of the negatives that this level
 adds. It replaces the gate’s own threshold only if no more cells lie on
 it, and if no separate population lies between the two.
 
-## 9. Backgating
+## 9. Positive, bimodal or nearly negative
+
+A method chosen from the expected expression is checked against the
+cells. Let m and s be the peak and the spread of the population’s lower
+side (sections 2 and 3), m_0 and s_0 those of the anchor, z zero on the
+display scale, \tilde s the median of s_0 over all markers of the model,
+and T the threshold of a mixture with two components.
+
+- **Shift:** (m - m_0)/s_0. At 3 or more, most cells are positive.
+- **Mirrored share:** the number of cells below 2m - T divided by the
+  number above T. Negatives are symmetric about m, so this estimates the
+  share of negative cells among those above T. At 0.5 or less there are
+  two populations.
+- **Height:** (m - z)/\tilde s. At 3 or more, most cells are positive.
+  Between 2 and 3 the expected method is kept. This is used only on
+  scales that extend below zero.
+
+They are applied in this order. Everything else counts as nearly
+negative and gets the robust tail, or the lowest density between m and a
+further peak if that lies below the tail. An expected mixture is kept if
+the mirrored share at m + 2s is at most 0.5. If a gate keeps only one
+side of its other marker, the measures are repeated on the cells on that
+side, and the expected method is kept unless these are nearly negative
+as well, with a mirrored share at m + 2s above 0.5. A mostly positive
+population takes the robust tail of the anchor, or z +
+\Phi^{-1}(1-f)\\,\tilde s if that is lower, because the anchor may have
+no negatives either. If up to 25% of its cells form a brighter group
+beyond a dip, the expected method is kept.
+
+A test for more than one peak, such as Hartigan’s dip test, is not used.
+It finds one peak in most stained populations, whether or not they
+contain a small or dim positive group.
+
+## 10. Backgating
 
 A population is defined by several markers. Leave out the marker of one
 gate, and the others still find the population, now on both sides of
@@ -172,7 +205,7 @@ set.
 Only gates made from population names are treated in this way. Converted
 and drawn gates are not.
 
-## 10. The cells and singlet gates
+## 11. The cells and singlet gates
 
 **Cells.** For each landmark population the density on forward and side
 scatter is calculated, and the contour that holds 95% of its cells. The
@@ -191,7 +224,7 @@ is used only if at least 40% of the cells inside belong to that
 component, and if the cloud is less dense at its lower edge than at its
 centre. Otherwise two thresholds are used.
 
-## 11. Stability
+## 12. Stability
 
 The donors are divided at random into two halves. A gate calculated on
 each half selects the cells A and B out of the same events. The overlap
@@ -203,7 +236,7 @@ It is calculated for the cells above the threshold and for those below,
 and the lower value counts. A gate is flagged as unstable if F \< 0.5 in
 any division.
 
-## 12. Comparing groups
+## 13. Comparing groups
 
 **The value tested.** A percentage cannot go below 0 or above 100, and
 its variation depends on its size. The log2 odds avoid both:
@@ -261,7 +294,7 @@ estimated by restricted maximum likelihood, as in variancePartition
 (Hoffman and Schadt 2016). The variation between people is tested with
 the likelihood ratio of Stram and Lee (1994).
 
-## 13. Trends
+## 14. Trends
 
 The curve is a natural cubic spline with 2 degrees of freedom, straight
 beyond the 5th and 95th percentiles of the variable. This keeps a single
@@ -278,7 +311,7 @@ mean 0 and standard deviation 1. The number of groups is the largest
 that is found again in random subsets of 80% of the samples, with a mean
 adjusted Rand index (Hubert and Arabie 1985) of at least 0.75.
 
-## 14. Flow set enrichment
+## 15. Flow set enrichment
 
 **Ranking.** Each feature i gets the score r_i =
 \text{sign}(\hat\beta_i)\\,(-\log\_{10} p_i). Features that the library
@@ -312,7 +345,7 @@ between them, which inflates the variance of the mean by
 
 1 + (n_S - 1)\\,\bar\rho .
 
-## 15. Coherence
+## 16. Coherence
 
 Each feature is regressed on the covariates within a group. For a state
 with features S and expected directions e_i = \pm 1, coherence is the
@@ -335,7 +368,7 @@ In the network, the score of a state in a sample is the mean of its
 signed, standardised residuals. Correlations of two groups are compared
 after Fisher’s transformation z = \operatorname{arctanh}\rho.
 
-## 16. Prediction
+## 17. Prediction
 
 **Lasso.** Logistic regression that minimises the log-likelihood loss
 plus \lambda \sum_i \|\beta_i\|, which sets most weights to zero.

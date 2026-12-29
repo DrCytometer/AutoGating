@@ -78,6 +78,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/canonical.marker.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/cell.type.aliases.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/cell.type.names.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/cells.on.kept.side.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/channel.markers.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/choose.threshold.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/choose.threshold.on.line.html</loc></url>
@@ -116,6 +117,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/detect.species.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/detect.tissue.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/differential.statistics.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/dip.above.peak.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/display.channels.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/display.record.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/display.scale.messages.html</loc></url>
@@ -322,6 +324,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/match.display.scales.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/match.immune.states.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/match.library.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/mirrored.share.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/missing.gate.channels.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/mixture.crossing.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/mixture.weight.html</loc></url>
@@ -395,6 +398,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/population.medians.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/population.reach.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/population.regions.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/population.shape.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/population.side.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/population.table.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/population.values.html</loc></url>
@@ -469,6 +473,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/setup.autogating.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/shape.channels.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/shape.masks.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/shape.values.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/share.prior.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/signs.cell.type.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/simplify.polygon.html</loc></url>
@@ -517,6 +522,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/threshold.steps.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/threshold.tail.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/threshold.without.negatives.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/thresholds.by.shape.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/thresholds.from.above.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/tissue.of.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/traced.line.html</loc></url>
@@ -543,6 +549,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/trim.quantile.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/trimmed.density.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/usable.definition.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/usual.spread.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/variable.axis.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/variable.label.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/variance.components.html</loc></url>

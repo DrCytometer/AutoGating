@@ -273,7 +273,47 @@ adds. It replaces the gate’s own threshold only if no more cells lie on
 it, and if no separate population lies between the two.</p>
 </div>
 <div class="section level2">
-<h2 id="backgating">9. Backgating<a class="anchor" aria-label="anchor" href="#backgating"></a>
+<h2 id="positive-bimodal-or-nearly-negative">9. Positive, bimodal or nearly negative<a class="anchor" aria-label="anchor" href="#positive-bimodal-or-nearly-negative"></a>
+</h2>
+<p>A method chosen from the expected expression is checked against the
+cells. Let <span class="math inline">m</span> and <span class="math inline">s</span> be the peak and the spread of the
+population’s lower side (sections 2 and 3), <span class="math inline">m_0</span> and <span class="math inline">s_0</span>
+those of the anchor, <span class="math inline">z</span> zero on the
+display scale, <span class="math inline">\tilde s</span> the median of
+<span class="math inline">s_0</span> over all markers of the model, and
+<span class="math inline">T</span> the threshold of a mixture with two
+components.</p>
+<ul>
+<li>
+<strong>Shift:</strong> <span class="math inline">(m -
+m_0)/s_0</span>. At 3 or more, most cells are positive.</li>
+<li>
+<strong>Mirrored share:</strong> the number of cells below <span class="math inline">2m - T</span> divided by the number above <span class="math inline">T</span>. Negatives are symmetric about <span class="math inline">m</span>, so this estimates the share of negative
+cells among those above <span class="math inline">T</span>. At 0.5 or
+less there are two populations.</li>
+<li>
+<strong>Height:</strong> <span class="math inline">(m - z)/\tilde
+s</span>. At 3 or more, most cells are positive. Between 2 and 3 the
+expected method is kept. This is used only on scales that extend below
+zero.</li>
+</ul>
+<p>They are applied in this order. Everything else counts as nearly
+negative and gets the robust tail, or the lowest density between <span class="math inline">m</span> and a further peak if that lies below the
+tail. An expected mixture is kept if the mirrored share at <span class="math inline">m + 2s</span> is at most 0.5. If a gate keeps only
+one side of its other marker, the measures are repeated on the cells on
+that side, and the expected method is kept unless these are nearly
+negative as well, with a mirrored share at <span class="math inline">m +
+2s</span> above 0.5. A mostly positive population takes the robust tail
+of the anchor, or <span class="math inline">z + \Phi^{-1}(1-f)\,\tilde
+s</span> if that is lower, because the anchor may have no negatives
+either. If up to 25% of its cells form a brighter group beyond a dip,
+the expected method is kept.</p>
+<p>A test for more than one peak, such as Hartigan’s dip test, is not
+used. It finds one peak in most stained populations, whether or not they
+contain a small or dim positive group.</p>
+</div>
+<div class="section level2">
+<h2 id="backgating">10. Backgating<a class="anchor" aria-label="anchor" href="#backgating"></a>
 </h2>
 <p>A population is defined by several markers. Leave out the marker of
 one gate, and the others still find the population, now on both sides of
@@ -297,7 +337,7 @@ the next data set.</p>
 Converted and drawn gates are not.</p>
 </div>
 <div class="section level2">
-<h2 id="the-cells-and-singlet-gates">10. The cells and singlet gates<a class="anchor" aria-label="anchor" href="#the-cells-and-singlet-gates"></a>
+<h2 id="the-cells-and-singlet-gates">11. The cells and singlet gates<a class="anchor" aria-label="anchor" href="#the-cells-and-singlet-gates"></a>
 </h2>
 <p><strong>Cells.</strong> For each landmark population the density on
 forward and side scatter is calculated, and the contour that holds 95%
@@ -316,7 +356,7 @@ inside belong to that component, and if the cloud is less dense at its
 lower edge than at its centre. Otherwise two thresholds are used.</p>
 </div>
 <div class="section level2">
-<h2 id="stability">11. Stability<a class="anchor" aria-label="anchor" href="#stability"></a>
+<h2 id="stability">12. Stability<a class="anchor" aria-label="anchor" href="#stability"></a>
 </h2>
 <p>The donors are divided at random into two halves. A gate calculated
 on each half selects the cells <span class="math inline">A</span> and
@@ -329,7 +369,7 @@ below, and the lower value counts. A gate is flagged as unstable if
 <span class="math inline">F &lt; 0.5</span> in any division.</p>
 </div>
 <div class="section level2">
-<h2 id="comparing-groups">12. Comparing groups<a class="anchor" aria-label="anchor" href="#comparing-groups"></a>
+<h2 id="comparing-groups">13. Comparing groups<a class="anchor" aria-label="anchor" href="#comparing-groups"></a>
 </h2>
 <p><strong>The value tested.</strong> A percentage cannot go below 0 or
 above 100, and its variation depends on its size. The log2 odds avoid
@@ -381,7 +421,7 @@ variancePartition (Hoffman and Schadt 2016). The variation between
 people is tested with the likelihood ratio of Stram and Lee (1994).</p>
 </div>
 <div class="section level2">
-<h2 id="trends">13. Trends<a class="anchor" aria-label="anchor" href="#trends"></a>
+<h2 id="trends">14. Trends<a class="anchor" aria-label="anchor" href="#trends"></a>
 </h2>
 <p>The curve is a natural cubic spline with 2 degrees of freedom,
 straight beyond the 5th and 95th percentiles of the variable. This keeps
@@ -399,7 +439,7 @@ that is found again in random subsets of 80% of the samples, with a mean
 adjusted Rand index (Hubert and Arabie 1985) of at least 0.75.</p>
 </div>
 <div class="section level2">
-<h2 id="flow-set-enrichment">14. Flow set enrichment<a class="anchor" aria-label="anchor" href="#flow-set-enrichment"></a>
+<h2 id="flow-set-enrichment">15. Flow set enrichment<a class="anchor" aria-label="anchor" href="#flow-set-enrichment"></a>
 </h2>
 <p><strong>Ranking.</strong> Each feature <span class="math inline">i</span> gets the score <span class="math inline">r_i = \text{sign}(\hat\beta_i)\,(-\log_{10}
 p_i)</span>. Features that the library expects to fall are multiplied by
@@ -430,7 +470,7 @@ variance of the mean by</p>
 <p><span class="math display">1 + (n_S - 1)\,\bar\rho .</span></p>
 </div>
 <div class="section level2">
-<h2 id="coherence">15. Coherence<a class="anchor" aria-label="anchor" href="#coherence"></a>
+<h2 id="coherence">16. Coherence<a class="anchor" aria-label="anchor" href="#coherence"></a>
 </h2>
 <p>Each feature is regressed on the covariates within a group. For a
 state with features <span class="math inline">S</span> and expected
@@ -453,7 +493,7 @@ after Fisher’s transformation <span class="math inline">z =
 \operatorname{arctanh}\rho</span>.</p>
 </div>
 <div class="section level2">
-<h2 id="prediction">16. Prediction<a class="anchor" aria-label="anchor" href="#prediction"></a>
+<h2 id="prediction">17. Prediction<a class="anchor" aria-label="anchor" href="#prediction"></a>
 </h2>
 <p><strong>Lasso.</strong> Logistic regression that minimises the
 log-likelihood loss plus <span class="math inline">\lambda \sum_i
