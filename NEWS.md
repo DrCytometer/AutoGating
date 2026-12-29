@@ -13,6 +13,12 @@
   would have been calculated on a larger population above it, or no negative cells were
   expected at all, it is now taken from the one of the other two with the fewest cells
   expected to be positive. BTLA on T and B cells is one case: it is cut on NK cells.
+* Activation marker thresholds on MAIT cells come from the CD4 Tconv cells. MAIT cells vary
+  much between donors, so a threshold calculated on them moved with the donors in the
+  training data. A gate with one marker now copies the gate for the same marker on CD4 Tconv,
+  or is calculated on those cells when they have no such gate. Without CD4 Tconv cells in the
+  model, the population above is used. Thresholds that were already taken from a larger
+  population stay as they are.
 * The cells can overrule the expected expression. When a gate is trained, AutoGating checks
   whether the population is mostly positive, has two parts or is nearly negative for the
   marker, and changes a threshold method that does not fit: the anchor's tail, the blend or

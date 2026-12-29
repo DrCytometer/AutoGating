@@ -51,10 +51,15 @@
 #      the one of the other two of these three with the fewest positive cells,
 #      by the limits of 2 and 3.  They resemble the gated cells more than all
 #      leukocytes do.  Where neither has enough negative cells, 2 and 3 stand.
+#   5. MAIT cells vary much in number and activation between donors.  A gate with
+#      one marker whose threshold 1 to 4 would calculate on them takes the one of
+#      the CD4 Tconv cells (ag.expression$steadier), or, where the model does not
+#      gate those, of the population above: copied from their gate on the marker,
+#      or, without one, calculated on them by 1 to 4.
 # A marker without an entry gets the blend algorithm.
 #
-# A threshold calculated on the parent itself is marked as chosen this way
-# (gate.param$expected.x/y).  When the gate is trained, the cells can overrule the
+# A threshold calculated on the parent itself, or by rule 5 on a steadier
+# population, is marked as chosen this way (gate.param$expected.x/y).  When the gate is trained, the cells can overrule the
 # choice (population_shape.R).  The viability dye is not marked: its threshold is set
 # before there is a clean population to compare with.
 
@@ -64,7 +69,8 @@ ag.expression <- list(
     majority      = 50,
     high.margin   = 2,
     high.positive = 5,
-    lymphocytes   = c( "T cell", "B cell", "NK" )
+    lymphocytes   = c( "T cell", "B cell", "NK" ),
+    steadier      = c( MAIT = "CD4 Tconv" )
 )
 
 
@@ -306,6 +312,7 @@ recommend.algorithm <- function( gate.def, gate.defs, channel.map, cell.types = 
     own <- population.cell.types( list( gate.def ), cell.types[ names( cell.types ) %in% population.keys( list( gate.def ) ) ], table, species )
     types[ names( own ) ] <- own
     chosen <- recommend.for.types( gate.def, gate.defs, channel.map, types, table )
+    chosen <- threshold.from.steadier( chosen, gate.defs, channel.map, types, table )
     apply.origin.rules( chosen$gate.def, origin.channels( stained.channels( channel.map ) ), chosen$reason )
 }
 
@@ -372,6 +379,23 @@ other.lymphocytes <- function( gate.def, gate.defs, types, line ) {
         return( character( 0 ) )
     keys <- keys[ !( types[ keys ] %in% types[ intersect( keys, names( line ) ) ] ) ]
     keys <- keys[ !duplicated( types[ keys ] ) ]
+    types[ independent.populations( keys, gate.def, gate.defs ) ]
+}
+
+
+#' Populations that do not depend on a gate
+#'
+#' @title Independent Populations
+#'
+#' @param keys Character vector of population keys.
+#' @param gate.def Gate definition.
+#' @param gate.defs List of gate definitions of the hierarchy.
+#'
+#' @return Those of \code{keys} whose gate, and every gate it depends on, is not
+#'   \code{gate.def}.
+#'
+#' @keywords internal
+independent.populations <- function( keys, gate.def, gate.defs ) {
     by.name <- gates.by.name( gate.defs )
     independent <- vapply( keys, function( key ) {
         open <- parse.population.key( key, by.name )[ 1L ]
@@ -383,7 +407,70 @@ other.lymphocytes <- function( gate.def, gate.defs, types, line ) {
         }
         !( gate.def$gate.name %in% seen )
     }, logical( 1 ) )
-    types[ keys[ independent ] ]
+    keys[ independent ]
+}
+
+
+#' Take the threshold of a gate from a steadier population
+#'
+#' @title Threshold from a Steadier Population
+#'
+#' @description
+#' A threshold calculated on a cell type that varies much between donors moves
+#' with the donors at hand.  For the parents named in
+#' \code{ag.expression$steadier}, a gate with one marker whose threshold would be
+#' calculated on the parent takes the one of a larger population.
+#'
+#' @param chosen List with \code{gate.def} and \code{reason}, the choice for the
+#'   gate itself (\code{\link{recommend.for.types}}).
+#' @param gate.defs List of gate definitions of the hierarchy, with their
+#'   algorithms chosen.
+#' @param channel.map Named list channel -> marker name.
+#' @param types Named character vector, population key to cell type.
+#' @param table Expression table.
+#'
+#' @return \code{chosen}, with the threshold copied from the gate for the same
+#'   marker on the steadier population, or calculated on that population when
+#'   there is no such gate.
+#'
+#' @keywords internal
+threshold.from.steadier <- function( chosen, gate.defs, channel.map, types, table ) {
+    gate.def <- chosen$gate.def
+    single <- function( g ) gate.type.of( g ) %in% ag.threshold.types && identical( threshold.axes( g ), "x" ) &&
+        ( g$gate.param$mixture.components %||% 2L ) <= 2L && !has.value( g$gate.param$within.x )
+    if ( !single( gate.def ) || !has.value( gate.def$gate.param$expected.x ) )
+        return( chosen )
+    line <- parent.line( gate.def, gate.defs, types )
+    if ( !( line[ 1L ] %in% names( ag.expression$steadier ) ) )
+        return( chosen )
+    wanted <- names( types )[ types %in% ag.expression$steadier[[ line[[ 1L ]] ]] ]
+    source <- c( independent.populations( wanted, gate.def, gate.defs ), names( line )[ -1L ][ !is.na( line[ -1L ] ) ] )
+    if ( length( source ) == 0L )
+        return( chosen )
+    source <- source[ 1L ]
+    on.source <- function( g ) {
+        key <- parse.population.key( source )
+        g$parent.gate <- key[ 1L ]
+        g$parent.popul <- key[ 2L ]
+        g
+    }
+    same <- Filter( function( g ) g$gate.name != gate.def$gate.name && single( g ) &&
+        identical( g$gate.marker.x, gate.def$gate.marker.x ) &&
+        identical( population.key( g$parent.gate %||% "", g$parent.popul %||% "" ), source ) &&
+        length( independent.populations( population.key( g$gate.name, "" ), gate.def, gate.defs ) ), gate.defs )
+    if ( length( same ) ) {
+        gate.def$algorithm <- "replicate"
+        gate.def$gate.param$replicate.x <- list( gate = same[[ 1L ]]$gate.name )
+        gate.def$gate.param$expected.x <- NULL
+    } else {
+        other <- recommend.for.types( on.source( gate.def ), gate.defs, channel.map, types, table )$gate.def
+        if ( !identical( other$algorithm, "replicate" ) )
+            other <- threshold.on.population( other, "x", source )
+        gate.def[ c( "algorithm", "gate.param" ) ] <- other[ c( "algorithm", "gate.param" ) ]
+    }
+    chosen$gate.def <- gate.def
+    chosen$reason[[ "x" ]] <- sprintf( "%s vary between donors; threshold of the %s", line[[ 1L ]], types[[ source ]] )
+    chosen
 }
 
 

@@ -162,6 +162,43 @@ test_that( "CD39 on monocytes and CCR6 on B cells are cut where cells without th
     expect_equal( chosen( "d10", c( "b", "B cells" ) )$gate.param$replicate.x$population, "lin/T cells" )
 } )
 
+test_that( "MAIT cells take a threshold from CD4 Tconv or the population above", {
+    plan <- function( cells, ... ) {
+        map <- list( A = "FSC-A", H = "FSC-H", S = "SSC-A", V = "Viability", d1 = "CD3", d2 = "CD19", d3 = "CD4", d4 = "CD8", d5 = "FOXP3",
+                     d6 = "TCRgd", d7 = "TCR Va7.2", d8 = "CD161", d9 = "PD-1", d10 = "CD27" )
+        panel <- data.frame( dye = names( map ), antigen = unlist( map ), type = rep( c( "scatter", "lineage" ), c( 3, 11 ) ) )
+        p <- plan.populations( cells, map, panel )
+        on <- rbind( ... )
+        more <- data.frame( path = paste( p$path[ match( on[ , 2 ], p$population ) ], paste( on[ , 1 ], on[ , 2 ] ), sep = " > " ),
+                            population = paste( on[ , 1 ], on[ , 2 ] ), gate_markers = on[ , 1 ], cell_type = NA, note = "" )
+        m <- suppressMessages( build.gating.model( rbind( p[ names( more ) ], more ), map, panel ) )
+        gate.for <- function( name ) parse.population.key( with( attr( m, "plan" ), gate[ population == name ] ) )[ 1L ]
+        list( defs = gates.by.name( m$gate.definitions ), named = gate.for, key = function( name ) with( attr( m, "plan" ), gate[ population == name ] ),
+              reason = attr( m, "reason" ), map = map )
+    }
+    cells <- c( "T cell", "CD4", "CD8", "MAIT" )
+    pd1 <- c( "PD-1+", "MAIT" )
+
+    m <- plan( c( cells, "CD4 Tconv" ), pd1, c( "PD-1+", "CD4 Tconv" ), c( "PD-1hi", "MAIT" ), c( "CD27+", "MAIT" ) )
+    g <- m$defs[[ m$named( "PD-1+ MAIT" ) ]]
+    expect_equal( g$algorithm, "replicate" )
+    expect_equal( g$gate.param$replicate.x, list( gate = m$named( "PD-1+ CD4 Tconv" ) ) )
+    expect_null( g$gate.param$expected.x )
+    expect_match( m$reason[[ g$gate.name ]][[ "x" ]], "threshold of the CD4 Tconv" )
+    expect_equal( m$defs[[ m$named( "PD-1+ CD4 Tconv" ) ]]$gate.param$expected.x, "robust_tail" )
+    expect_equal( recommend.algorithm( g, m$defs, m$map )$gate.def$gate.param$replicate.x, g$gate.param$replicate.x )
+    expect_equal( m$defs[[ m$named( "PD-1hi MAIT" ) ]]$algorithm, "mixture" )
+    expect_false( has.value( m$defs[[ m$named( "CD27+ MAIT" ) ]]$gate.param$replicate.x$gate ) )
+
+    m <- plan( c( cells, "CD4 Tconv" ), pd1, c( "PD-1hi", "CD4 Tconv" ) )
+    expect_equal( m$defs[[ m$named( "PD-1+ MAIT" ) ]]$gate.param$replicate.x, list( population = m$key( "CD4 Tconv" ), algorithm = "robust_tail" ) )
+    expect_equal( m$defs[[ m$named( "PD-1+ MAIT" ) ]]$gate.param$expected.x, "robust_tail" )
+
+    m <- plan( cells, pd1 )
+    above <- m$defs[[ m$named( "MAIT" ) ]]
+    expect_equal( m$defs[[ m$named( "PD-1+ MAIT" ) ]]$gate.param$replicate.x$population, population.key( above$parent.gate, above$parent.popul ) )
+} )
+
 test_that( "CD28 on T cells is calculated where cells without it are", {
     cd4 <- gate( "cd4", "d4", "CD4", on.t )
     line <- c( defs, list( cd4 ) )

@@ -49,7 +49,9 @@
 #
 # Only thresholds chosen from the expected expression are changed, and only while
 # they are calculated on the gate's own parent (gate.param$expected.x/y holds the
-# algorithm that was chosen).  Manual thresholds, algorithms set by the user or by
+# algorithm that was chosen), or on the population that stands in for a parent that
+# varies between donors (rule 5 in marker_expression.R): the shape is then read from
+# that population.  Manual thresholds, algorithms set by the user or by
 # a rule for one marker, and mixtures of three components stay as they are.
 
 # min.events: fewest events of the population and of the anchor; fit.events:
@@ -262,7 +264,8 @@ cells.on.kept.side <- function( gate.def, axis, data, events ) {
 #'
 #' @description
 #' Applies to each threshold that was chosen from the expected expression and is
-#' calculated on the gate's parent (see the header of \code{population_shape.R}).
+#' calculated on the gate's parent, or on the population that stands in for it (see
+#' the header of \code{population_shape.R}).
 #'
 #' @param gate.def Effective gate definition.
 #' @param data Event matrix the hierarchy is run on.
@@ -281,6 +284,22 @@ thresholds.by.shape <- function( gate.def, data, result, by.name, ctx ) {
         return( out )
     gp <- gate.def$gate.param
     two <- identical( gate.def$gate.type, "2dsep" )
+    from <- gp$replicate.x
+    if ( !two && identical( gate.def$algorithm, "replicate" ) && has.value( from$population ) &&
+         identical( gp$expected.x, from$algorithm ) ) {
+        key <- parse.population.key( from$population, by.name )
+        there <- gate.def
+        there[ c( "algorithm", "parent.gate", "parent.popul" ) ] <- list( from$algorithm, key[ 1L ], key[ 2L ] )
+        there$gate.param$replicate.x <- NULL
+        shaped <- thresholds.by.shape( there, data, result, by.name, ctx )
+        if ( length( shaped$text ) == 0L ) return( out )
+        there <- shaped$gate.def
+        if ( !identical( there$algorithm, "replicate" ) && !has.value( there$gate.param$fixed.threshold.x ) )
+            there <- threshold.on.population( there, "x", from$population )
+        out$gate.def[ c( "algorithm", "gate.param" ) ] <- there[ c( "algorithm", "gate.param" ) ]
+        out$text <- vapply( shaped$text, sprintf, character( 1 ), fmt = paste0( "%s (read on ", from$population, ")" ) )
+        return( out )
+    }
     parent <- result$events[[ gate.def$parent.gate ]][[ gate.def$parent.popul %||% "" ]]
     line <- anchor.line( gate.def, by.name )
     anchor <- population.key( line[[ 1L ]][ 1L ], line[[ 1L ]][ 2L ] )

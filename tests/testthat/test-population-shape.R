@@ -83,6 +83,20 @@ test_that( "methods that fit, and those set by hand, are kept", {
     expect_equal( threshold.of( fixed, "rare" ), 0.7 )
 } )
 
+test_that( "the shape is read from the population that a threshold is taken from", {
+    data <- make.cells()
+    first <- gate( "both", "both", "blend", "t" )
+    few <- gate( "few", "most", "blend", "both" )
+    of <- function( source ) list( replicate.x = list( population = source, algorithm = "mixture" ), expected.x = "mixture" )
+    from.t <- train( c( above, list( first, few, gate( "taken", "rare", "replicate", "few", of( "t/pos" ) ), gate( "rare", "rare", "mixture", "t" ) ) ), data )
+    expect_match( from.t$status$taken$shape, "nearly all cells are negative.*read on t/pos" )
+    expect_equal( threshold.of( from.t, "taken" ), threshold.of( from.t, "rare" ) )
+    param <- of( "t/pos" )
+    param$expected.x <- NULL
+    by.hand <- train( c( above, list( first, few, gate( "taken", "rare", "replicate", "few", param ) ) ), data )
+    expect_null( by.hand$status$taken$shape )
+} )
+
 test_that( "a population hidden by cells that the gate leaves out is seen", {
     set.seed( 4 )
     n <- 20000L

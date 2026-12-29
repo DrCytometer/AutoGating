@@ -1067,6 +1067,13 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
         if ( length( chosen$reason ) ) reason[[ g$gate.name ]] <- chosen$reason
     }
 
+    for ( k in seq_along( defs ) ) {
+        name <- defs[[ k ]]$gate.name
+        steadier <- threshold.from.steadier( list( gate.def = defs[[ k ]], reason = reason[[ name ]] ), defs, map, types, table )
+        defs[[ k ]] <- steadier$gate.def
+        reason[[ name ]] <- steadier$reason
+    }
+
     defs <- replicate.origin.gates( defs, origin )
 
     model <- new.agmodel( defs, channel.map = as.list( map ), metadata = list( species = species, backgating = TRUE ) )
