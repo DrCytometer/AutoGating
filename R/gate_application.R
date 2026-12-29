@@ -323,7 +323,7 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
                     gp[[ "mixture.cut" ]] %||% "outer",
                 axis.lo = as.numeric( gp[[ paste0( "axis.lo", suffix ) ]] %||% default.axis.lo( algo ) ),
                 axis.hi = as.numeric( gp[[ paste0( "axis.hi", suffix ) ]] %||% ag.defaults$axis.hi ) )
-            for ( k in c( "slope.slices", "slope.min.events", "slope.body", "slope.negatives" ) )
+            for ( k in c( "slope.slices", "slope.min.events", "slope.body", "slope.negatives", "slope.level" ) )
                 if ( !is.null( gp[[ k ]] ) ) params[[ k ]] <- gp[[ k ]]
             if ( sloped && !is.null( cond ) && cond %in% colnames( data ) ) {
                 pair <- trim.events( data[ idx, c( channel, cond ), drop = FALSE ], q )

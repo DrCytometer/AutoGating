@@ -244,3 +244,26 @@ test_that( "gamma-delta T cells of the mouse are the uppermost of three componen
     expect_equal( gate$gate.param$mixture.components, 3L )
     expect_equal( gate$gate.param$mixture.cut, "upper" )
 } )
+
+test_that( "follicular T cells are cut by the blend on CD4 Tconv cells", {
+    gate <- list( gate.name = "g", gate.type = "2dsep", gate.marker.x = "d1", gate.marker.y = "d2", algorithm = "replicate",
+                  gate.param = list( algorithm.x = "replicate", replicate.x = list( population = "NK/NK", algorithm = "robust_tail" ),
+                                     algorithm.y = "robust_tail", expected.y = "robust_tail" ) )
+    map <- list( d1 = "CXCR5", d2 = "PD1", d3 = "CXCR3" )
+    types <- c( `t/CD4 Tconv` = "CD4 Tconv", `t/Treg` = "CD4 Treg" )
+    rules <- function( g, on, ... ) apply.marker.rules( g, types[ on ], map, types = types, ... )$gate.def
+    tfh <- rules( gate, 1L )
+    expect_identical( c( tfh$algorithm, tfh$gate.param$algorithm.x, tfh$gate.param$algorithm.y ), rep( "blend", 3L ) )
+    expect_null( tfh$gate.param$replicate.x )
+    expect_null( tfh$gate.param$expected.y )
+    # The regulatory ones take both thresholds from the CD4 Tconv cells beside them.
+    tfr <- rules( gate, 2L )
+    from <- list( population = "t/CD4 Tconv", algorithm = "blend" )
+    expect_identical( tfr$gate.param$replicate.x, from )
+    expect_identical( tfr$gate.param$replicate.y, from )
+    # Without the other marker, and for the mouse, the expected expression decides.
+    gate$gate.marker.y <- "d3"
+    expect_identical( rules( gate, 1L ), gate )
+    gate$gate.marker.y <- "d2"
+    expect_identical( rules( gate, 1L, species = "mouse" ), gate )
+} )

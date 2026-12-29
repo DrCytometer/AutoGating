@@ -1044,7 +1044,7 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
             chosen$reason[[ axis ]] <- "the brighter part of the positive cells"
         }
         above <- parent.line( g, defs, types )
-        chosen <- apply.marker.rules( g, above, map, chosen$reason, species )
+        chosen <- apply.marker.rules( g, above, map, chosen$reason, species, types )
         chosen <- apply.origin.rules( chosen$gate.def, origin, chosen$reason )
         if ( species == "human" && "Viable cells" %in% planned[ population.key( g$gate.name, names( g$populations ) ) ] )
             chosen$gate.def <- slope.along.scatter( chosen$gate.def, side.scatter )

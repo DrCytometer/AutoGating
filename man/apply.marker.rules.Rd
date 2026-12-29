@@ -9,7 +9,8 @@ apply.marker.rules(
   line,
   channel.map,
   reason = character(0),
-  species = "human"
+  species = "human",
+  types = character(0)
 )
 }
 \arguments{
@@ -23,6 +24,9 @@ apply.marker.rules(
 \item{reason}{Named character vector axis -> reason for its algorithm.}
 
 \item{species}{"human" or "mouse".}
+
+\item{types}{Named character vector, population key to cell type, of the
+model's populations.}
 }
 \value{
 List: \code{gate.def} with the settings of the first rule in

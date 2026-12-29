@@ -578,7 +578,9 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 #   on         cell types of the parent population
 #   algorithm, components, cut   as in the gate parameters
 #   within     second marker of the gate and the side of it whose cells are used
-#   from       calculate on this population above instead of the parent
+#   beside     only for a gate on two markers, of which this is the other one
+#   from       calculate on this population instead of the parent: one above it, or
+#              else the first population of the model with this cell type
 #   species    species the rule is for, both when absent
 #   negatives.may.lack   lower the threshold where nearly all cells are positive
 #              (threshold.without.negatives())
@@ -609,6 +611,11 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 # T cells, and are then cut by a mixture, which the blend uses where it fits.
 # Macrophages of the mouse with little CD45 are parted from the others where they
 # form a population of their own, else at the lower edge of the other leukocytes.
+# On blood CD4 T cells the CXCR5+ and the PD-1+ cells are a shoulder on the
+# negative ones, and the negative ones are not centred on zero for PD-1, so that
+# the mirror image of their lower half ends beyond nearly all positive cells.
+# The blend is cut where the shoulder begins.  Follicular regulatory cells are few
+# and get the thresholds of the follicular helper cells.
 # The share of CD45+ cells in mouse tissues runs from a few percent (brain, gut)
 # to nearly all (spleen, lymph node, blood).
 ag.marker.rules <- list(
@@ -636,6 +643,10 @@ ag.marker.rules <- list(
     list( marker = "CD38", on = "B cell", species = "human", algorithm = "mixture", components = 3L, cut = "upper" ),
     list( marker = "CD1c", on = "cDC", algorithm = "robust_tail", from = "DC" ),
     list( marker = "CD56", on = "NK or ILC", algorithm = "blend", from = "Non-T non-B" ),
+    list( marker = "CXCR5", on = "CD4 Tconv", species = "human", algorithm = "blend", beside = "PD-1" ),
+    list( marker = "PD-1", on = "CD4 Tconv", species = "human", algorithm = "blend", beside = "CXCR5" ),
+    list( marker = "CXCR5", on = "CD4 Treg", species = "human", algorithm = "blend", beside = "PD-1", from = "CD4 Tconv" ),
+    list( marker = "PD-1", on = "CD4 Treg", species = "human", algorithm = "blend", beside = "CXCR5", from = "CD4 Tconv" ),
     list( marker = "TCRgd", on = "T cell", species = "human", algorithm = "blend" ),
     list( marker = "TCRgd", on = "T cell", species = "mouse", algorithm = "mixture", components = 3L, cut = "upper" ) )
 
@@ -721,12 +732,15 @@ apply.tail.fractions <- function( gate.def, types, species = "human" ) {
 #' @param channel.map Named list channel -> marker name.
 #' @param reason Named character vector axis -> reason for its algorithm.
 #' @param species "human" or "mouse".
+#' @param types Named character vector, population key to cell type, of the
+#'   model's populations.
 #'
 #' @return List: \code{gate.def} with the settings of the first rule in
 #'   \code{ag.marker.rules} that fits each threshold, and \code{reason}.
 #'
 #' @keywords internal
-apply.marker.rules <- function( gate.def, line, channel.map, reason = character( 0 ), species = "human" ) {
+apply.marker.rules <- function( gate.def, line, channel.map, reason = character( 0 ), species = "human",
+                                types = character( 0 ) ) {
     out <- list( gate.def = gate.def, reason = reason )
     if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) ) return( out )
     type <- line[ !is.na( line ) ][ 1L ]
@@ -739,6 +753,7 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
     }
     for ( axis in threshold.axes( gate.def ) ) for ( rule in ag.marker.rules ) {
         if ( !( type %in% rule$on ) || !( species %in% ( rule$species %||% species ) ) || !is.marker( axis, rule$marker ) ) next
+        if ( !is.null( rule$beside ) && !( two && is.marker( setdiff( c( "x", "y" ), axis ), rule$beside ) ) ) next
         side <- NULL
         if ( !is.null( rule$within ) ) {
             if ( !two ) next
@@ -761,7 +776,8 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
         }
         if ( two ) gp[[ paste0( "algorithm.", axis ) ]] <- rule$algorithm else gate.def$algorithm <- rule$algorithm
         gate.def$gate.param <- gp
-        from <- names( line )[ match( rule$from %||% NA, line ) ]
+        candidates <- c( line, types )
+        from <- names( candidates )[ match( rule$from %||% NA, candidates ) ]
         if ( length( from ) && !is.na( from ) && nzchar( from ) ) gate.def <- threshold.on.population( gate.def, axis, from )
         out$reason[[ axis ]] <- sprintf( "rule for %s on %s", rule$marker, type )
         break

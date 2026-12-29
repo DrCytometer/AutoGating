@@ -16,7 +16,9 @@ fit.split.threshold(values, cond, algorithm, params = list())
 \item{params}{Named list: \code{tail.fraction}, \code{axis.lo},
 \code{axis.hi}, \code{mixture.components}, \code{mixture.cut},
 \code{slope.min.events} (fewest events on each side), \code{slope.zero}
-(zero of the other channel in display units) and \code{slope.above}
+(zero of the other channel in display units), \code{slope.level}
+(\code{TRUE} for a line that stays level below the lower point, for a
+threshold between dim and bright cells) and \code{slope.above}
 (matrix of separation and other channel values, the events of the
 population above the gate's parent).  \code{\link{sloped.knots}} sets the
 last two.}
@@ -46,8 +48,8 @@ the cells below the split one level up in the hierarchy
 (\code{slope.above}), which it reaches at the other channel's zero, and
 is flat below zero.  It is flat from the lower point on when
 that tail is not lower, when the cells below the split are themselves at
-zero (closer than one spread), or when the zero or the population above
-is not known.
+zero (closer than one spread), when the zero or the population above
+is not known, or with \code{slope.level}.
 \item Above the upper point the slope eases off to flat, within one
 spread of the negatives (\code{\link{negative.spread}}).
 }

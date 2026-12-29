@@ -59,6 +59,10 @@ test_that( "the lower end falls gently to the negatives one level up", {
     p$slope.above <- cbind( x[ , 1 ] + 0.2, x[ , 2 ] )
     raised <- fit.sloped.threshold( x[ , 1 ], x[ , 2 ], "mixture", p )$knots
     expect_equal( curve.values( raised, 0.2 ), curve.values( flat, 0.2 ) )
+    # A threshold between dim and bright cells stays level.
+    level <- fit.sloped.threshold( x[ , 1 ], x[ , 2 ], "mixture",
+                                   list( slope.negatives = "split", slope.zero = 0.2, slope.above = above, slope.level = TRUE ) )$knots
+    expect_equal( level, flat )
     # Cells below the split that lie at zero themselves leave nothing to fall towards.
     p$slope.above <- above
     p$slope.zero <- densest.value( x[ x[ , 2 ] < threshold.mixture( x[ , 2 ] ), 2 ] ) - 0.001
@@ -119,6 +123,8 @@ test_that( "NK, B cell and CD123 gates get their split boundary on the right par
     two <- function( x, y ) list( gate.type = "2dsep", gate.marker.x = x, gate.marker.y = y )
     nk <- find.split.rule( two( "CD56", "CD16" ), "NK" )
     expect_identical( c( nk$axis, nk$algorithm ), c( "x", "mixture" ) )
+    expect_true( give.split.boundary( two( "CD56", "CD16" ), nk )$gate.param$slope.level )
+    expect_null( give.split.boundary( two( "FOXP3", "CD127" ), find.split.rule( two( "FOXP3", "CD127" ) ) )$gate.param$slope.level )
     expect_null( find.split.rule( two( "CD56", "CD16" ), "Leukocyte" ) )
     expect_null( find.split.rule( two( "CD27", "CD3" ), "CD4" ) )
     # The parent is not recognised, but its daughters are.

@@ -59,6 +59,12 @@
   as one bar in the figures of the prediction and the age model.
 * The legend of the enrichment dot plot is no longer cut off when few immune states are
   tested, nor that of the effect map when few results are significant.
+* CD56bright NK cells are cut level on the CD16- side, at the mixture threshold between CD56dim
+  and CD56bright cells. The line used to fall towards low CD16, down to the threshold that
+  parts NK cells from CD56- cells, and took in dim cells there. It still rises over the CD16+ cells.
+* CXCR5 and PD-1 thresholds of human Tfh and Tfr cells come from the blend on the CD4 Tconv
+  cells. CXCR5 was cut at the background of NK cells and PD-1 by a tail, both above nearly
+  all positive cells of a blood sample. Models made before have to be built again for both changes.
 
 # AutoGating 0.5.0
 

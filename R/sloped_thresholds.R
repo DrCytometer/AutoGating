@@ -34,10 +34,13 @@ ag.slope.negatives <- c( "main", "rare", "split", "auto" )
 # cells below the split.  The other marker keeps its own, straight threshold:
 # other is its algorithm where that is fixed, and with alone a drawn gate is
 # converted without that threshold.  With on, only gates drawn on that cell type
-# count.
+# count.  With level, the line stays level below the split instead of falling to
+# the edge of the negatives one level up: natural killer cells have passed a CD56
+# threshold already, and the mixture on the CD16- ones parts dim from bright
+# cells, not negative from positive ones.
 ag.split.markers <- list(
     list( marker = "FOXP3", against = "CD127", algorithm = "mixture", other = "mixture" ),
-    list( marker = "CD56",  against = "CD16",  algorithm = "mixture", on = "NK" ),
+    list( marker = "CD56",  against = "CD16",  algorithm = "mixture", on = "NK", level = TRUE ),
     list( marker = "CD3",   against = "CD27",  algorithm = "mixture", on = "B cell" ),
     list( marker = "CD123", against = "CD45",  algorithm = "blend", alone = TRUE ) )
 
@@ -774,8 +777,8 @@ fit.sloped.threshold <- function( values, cond, algorithm, params = list() ) {
 #'     (\code{slope.above}), which it reaches at the other channel's zero, and
 #'     is flat below zero.  It is flat from the lower point on when
 #'     that tail is not lower, when the cells below the split are themselves at
-#'     zero (closer than one spread), or when the zero or the population above
-#'     is not known.
+#'     zero (closer than one spread), when the zero or the population above
+#'     is not known, or with \code{slope.level}.
 #'   \item Above the upper point the slope eases off to flat, within one
 #'     spread of the negatives (\code{\link{negative.spread}}).
 #' }
@@ -799,7 +802,9 @@ fit.sloped.threshold <- function( values, cond, algorithm, params = list() ) {
 #' @param params Named list: \code{tail.fraction}, \code{axis.lo},
 #'   \code{axis.hi}, \code{mixture.components}, \code{mixture.cut},
 #'   \code{slope.min.events} (fewest events on each side), \code{slope.zero}
-#'   (zero of the other channel in display units) and \code{slope.above}
+#'   (zero of the other channel in display units), \code{slope.level}
+#'   (\code{TRUE} for a line that stays level below the lower point, for a
+#'   threshold between dim and bright cells) and \code{slope.above}
 #'   (matrix of separation and other channel values, the events of the
 #'   population above the gate's parent).  \code{\link{sloped.knots}} sets the
 #'   last two.
@@ -855,7 +860,7 @@ fit.split.threshold <- function( values, cond, algorithm, params = list() ) {
 
     zero <- params[[ "slope.zero" ]]
     above <- params[[ "slope.above" ]]
-    if ( has.value( zero ) && is.matrix( above ) && c.low - zero > negative.spread( cond[ low ], c.low ) ) {
+    if ( !isTRUE( params[[ "slope.level" ]] ) && has.value( zero ) && is.matrix( above ) && c.low - zero > negative.spread( cond[ low ], c.low ) ) {
         above <- above[ is.finite( above[ , 1L ] ) & is.finite( above[ , 2L ] ) & above[ , 2L ] < split, 1L ]
         if ( length( above ) >= min.events )
             knots <- rbind( c( zero, min( threshold.robust.tail( above, tail.fraction ), t.low ) ), knots )
@@ -964,6 +969,7 @@ give.split.boundary <- function( gate.def, rule ) {
             gp[[ key ]] <- if ( a == rule$axis ) "sloped" else "straight"
     }
     if ( is.null( gp$slope.negatives ) ) gp$slope.negatives <- "split"
+    if ( isTRUE( rule$level ) && is.null( gp$slope.level ) ) gp$slope.level <- TRUE
     gate.def$gate.param <- gp
     gate.def
 }
