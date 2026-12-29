@@ -51,6 +51,7 @@ Imports:
     grid,
     limma,
     ragg,
+    rlang,
     scales,
     stats,
     svglite,

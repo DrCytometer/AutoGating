@@ -118,6 +118,20 @@ fft.convolve <- function( a, b ) {
 #' @keywords internal
 kde.grid <- function( x, n.grid = 512L ) {
     x <- as.numeric( x )
+    remember( list( "kde.grid", x, n.grid, ag.defaults$kde.exact.max.events ), calculate.kde.grid( x, n.grid ) )
+}
+
+
+#' Calculate the density that kde.grid() returns
+#'
+#' @title Calculate Kernel Density Grid
+#'
+#' @inheritParams kde.grid
+#'
+#' @return As \code{\link{kde.grid}}.
+#'
+#' @keywords internal
+calculate.kde.grid <- function( x, n.grid ) {
     n <- length( x )
     grid <- seq( min( x ), max( x ), length.out = n.grid )
     bw <- stats::sd( x ) * n^( -0.2 )
@@ -313,7 +327,20 @@ threshold.tail <- function( x, tail.fraction = ag.defaults$tail.fraction ) {
 #' @return Numeric.
 #'
 #' @keywords internal
-negative.spread <- function( x, peak ) {
+negative.spread <- function( x, peak )
+    remember( list( "negative.spread", x, peak ), calculate.negative.spread( x, peak ) )
+
+
+#' Calculate the spread that negative.spread() returns
+#'
+#' @title Calculate Negative Spread
+#'
+#' @inheritParams negative.spread
+#'
+#' @return As \code{\link{negative.spread}}.
+#'
+#' @keywords internal
+calculate.negative.spread <- function( x, peak ) {
     distance <- peak - x[ x <= peak ]
     from.median <- stats::median( distance ) / stats::qnorm( 0.75 )
     if ( length( distance ) < 20L )
@@ -511,6 +538,21 @@ threshold.otsu <- function( x, n.bins = 256L ) {
 #' @keywords internal
 fit.mixture <- function( x, n.components, tol = 1e-3, max.iter = 200L ) {
     x <- as.numeric( x )
+    remember( list( "fit.mixture", x, as.integer( n.components ), tol, max.iter ),
+              calculate.mixture( x, n.components, tol, max.iter ) )
+}
+
+
+#' Calculate the mixture that fit.mixture() returns
+#'
+#' @title Calculate Gaussian Mixture
+#'
+#' @inheritParams fit.mixture
+#'
+#' @return As \code{\link{fit.mixture}}.
+#'
+#' @keywords internal
+calculate.mixture <- function( x, n.components, tol, max.iter ) {
     n <- length( x )
     k <- as.integer( n.components )
     reg <- 1e-6
