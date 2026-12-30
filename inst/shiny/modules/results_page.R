@@ -34,6 +34,8 @@ results.page.ui <- function( id ) {
               checkboxInput( ns( "counts" ), "Counts too", FALSE ),
               conditionalPanel( "input.counts", ns = ns,
                                 selectInput( ns( "anchor" ), "Counts relative to", c( "All events" = "root" ), width = "100%" ) ),
+              conditionalPanel( "input.mode == 'groups'", ns = ns,
+                                checkboxInput( ns( "variance" ), "ANOVA: what explains the variation", FALSE ) ),
               tags$details( class = "ag-advanced",
                             tags$summary( "Thresholds and options" ),
                             numericInput( ns( "fdr" ), "False discovery rate", ds.defaults$pval.threshold, min = 0, max = 1, step = 0.01 ),
@@ -42,8 +44,7 @@ results.page.ui <- function( id ) {
                                               numericInput( ns( "marker" ), "Smallest difference of a marker median (display units)", ds.defaults$marker.threshold, min = 0, step = 0.01 ),
                                               conditionalPanel( "input.counts", ns = ns,
                                                                 radioButtons( ns( "counts_method" ), "Counts tested with",
-                                                                              c( "Moderated linear model (limma)" = "moderated", "Quasi-likelihood model (edgeR)" = "ql" ) ) ),
-                                              checkboxInput( ns( "variance" ), "Table of what explains the variation", FALSE ) ),
+                                                                              c( "Moderated linear model (limma)" = "moderated", "Quasi-likelihood model (edgeR)" = "ql" ) ) ) ),
                             conditionalPanel( "input.mode == 'trend'", ns = ns,
                                               radioButtons( ns( "shape" ), "Shape of the trend", c( "Chosen by the data" = "", "Smooth curve" = "curve", "Straight line" = "line", "Separate time points" = "points" ) ),
                                               radioButtons( ns( "scale" ), "Scale of the number", c( "As it is" = "linear", "Logarithmic, log2( x + 1 )" = "log2" ) ),
@@ -269,7 +270,7 @@ results.page.server <- function( id, engine, run.dir, open.population = function
         observeEvent( compared(), {
             s <- compared()$stats
             have <- c( "Population frequencies" = "frequencies", if ( !is.null( s$counts ) ) c( Counts = "counts" ), if ( !is.null( s$markers ) ) c( "Marker medians" = "markers" ),
-                       if ( !is.null( s$variance$frequencies ) ) c( "What explains the variation" = "variance" ) )
+                       if ( !is.null( s$variance$frequencies ) ) c( "ANOVA: what explains the variation" = "variance" ) )
             updateRadioButtons( session, "table", choices = have, selected = if ( isTRUE( input$table %in% have ) ) input$table else "frequencies", inline = TRUE )
             plots <- if ( along() ) c( "Volcano plot" = "volcano", "Fitted curves" = "map", "Shape patterns" = "patterns" ) else
                 c( "Volcano plot" = "volcano", "Effects of the significant results" = "map" )

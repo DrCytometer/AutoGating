@@ -649,8 +649,8 @@ comparison.design <- function( gating, sample.table, group.column = "group", gro
 #'   model's anchor (\code{\link{anchor.population}}).
 #' @param counts.method "moderated" or "ql" (see the file header; "ql" needs
 #'   \pkg{edgeR}).
-#' @param run.variance Also work out how much of the variation goes with each
-#'   variable (\code{\link{variance.table}}).
+#' @param run.variance Also run an analysis of variance (ANOVA): an F test of
+#'   each variable, and how much of the variation goes with it (\code{\link{variance.table}}).
 #' @param run.markers Test marker medians.
 #' @param markers.population.first Stage-wise FDR with populations as
 #'   families.

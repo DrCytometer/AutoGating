@@ -159,7 +159,7 @@ write.result.report <- function(
                       if ( rows ) report.figure( map, 8, max( 2.2, 1.7 + 0.2 * rows ) ), if ( trend ) report.figure( pattern.figure( test ), 8, 4.5 ), report.table( table ) )
         }
         if ( !is.null( statistics$variance$frequencies ) )
-            out <- c( out, head2( "What explains the variation of the population frequencies" ), report.table( variance.wide( statistics$variance$frequencies )[ , -1L ] ) )
+            out <- c( out, head2( "ANOVA: what explains the variation of the population frequencies" ), report.table( variance.wide( statistics$variance$frequencies )[ , -1L ] ) )
         body$Statistics <- out
     }
 

@@ -1,6 +1,6 @@
 # variance_table.R
 #
-# How much each variable of a design matters for each feature (a population's
+# Analysis of variance (ANOVA): how much each variable of a design matters for each feature (a population's
 # frequency, a marker median):
 #
 #   tests   one p-value per variable: does it help to predict the feature once

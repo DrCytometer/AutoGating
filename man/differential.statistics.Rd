@@ -79,8 +79,8 @@ model's anchor (\code{\link{anchor.population}}).}
 \item{counts.method}{"moderated" or "ql" (see the file header; "ql" needs
 \pkg{edgeR}).}
 
-\item{run.variance}{Also work out how much of the variation goes with each
-variable (\code{\link{variance.table}}).}
+\item{run.variance}{Also run an analysis of variance (ANOVA): an F test of
+each variable, and how much of the variation goes with it (\code{\link{variance.table}}).}
 
 \item{run.markers}{Test marker medians.}
 
