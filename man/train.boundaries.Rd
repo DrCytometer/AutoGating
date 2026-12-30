@@ -11,7 +11,8 @@ train.boundaries(
   done = NULL,
   transforms = NULL,
   borrow.below = 0L,
-  tissue = NULL
+  tissue = NULL,
+  tail.fraction = NULL
 )
 }
 \arguments{
@@ -41,6 +42,10 @@ always uses the parent.}
 microglia, holds no events of samples from other tissues, and is left out
 where all are; the thresholds of its gate are calculated on the samples of
 its tissue.  \code{NULL} or "" when not known.}
+
+\item{tail.fraction}{Tail fraction of the thresholds whose gate has none of
+its own (\code{\link{set.tail.fraction}}).  \code{NULL} is the default,
+0.0001.}
 }
 \value{
 Gating result; status source "trained" for every calculated gate.

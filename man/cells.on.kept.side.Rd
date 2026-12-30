@@ -4,7 +4,13 @@
 \alias{cells.on.kept.side}
 \title{Cells On Kept Side}
 \usage{
-cells.on.kept.side(gate.def, axis, data, events)
+cells.on.kept.side(
+  gate.def,
+  axis,
+  data,
+  events,
+  tail.fraction = ag.defaults$tail.fraction
+)
 }
 \arguments{
 \item{gate.def}{Gate definition.}
@@ -14,6 +20,8 @@ cells.on.kept.side(gate.def, axis, data, events)
 \item{data}{Event matrix the hierarchy is run on.}
 
 \item{events}{Rows of the gate's parent.}
+
+\item{tail.fraction}{Tail fraction of the blend threshold.}
 }
 \value{
 The rows on the kept side; all of \code{events} for a gate with one

@@ -563,7 +563,8 @@ backgate <- function( model, data, transforms = model$transforms, done = NULL, b
     for ( g in small ) defs[[ g ]]$gate.param$outline <- NULL
 
     fit <- function() train.boundaries( unname( defs ), data, done = done, transforms = transforms,
-                                        borrow.below = borrow.below, tissue = tissue )
+                                        borrow.below = borrow.below, tissue = tissue,
+                                        tail.fraction = model$application$tail.fraction )
     result <- fit()
     moves <- first <- checks <- NULL
     returned <- character( 0 )

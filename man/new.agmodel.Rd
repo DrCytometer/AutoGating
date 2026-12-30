@@ -33,7 +33,7 @@ training data.}
 
 \item{application}{Named list overriding the default application
 settings (\code{mode.per.gate}, \code{default.mode},
-\code{drift.limit}, \code{drift.action}).}
+\code{drift.limit}, \code{drift.action}, \code{tail.fraction}).}
 }
 \value{
 Gating model.

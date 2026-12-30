@@ -69,7 +69,8 @@ gating.engine <- function( note, saved = list() ) {
                 report.moves( checked$moves )
                 checked$result
             } else train.boundaries( model$gate.definitions, rv$ts$data, done = model$trained.boundaries,
-                                     transforms = model$transforms, borrow.below = rv$ap$borrow.below %||% 0L, tissue = rv$ts$tissue )
+                                     transforms = model$transforms, borrow.below = rv$ap$borrow.below %||% 0L, tissue = rv$ts$tissue,
+                                     tail.fraction = model$application$tail.fraction )
         } )
         model <- suppressMessages( flag.dependents( flag.one.sided( record.training( model, result, rv$ts ), result, rv$ts$data ) ) )
         if ( history && !is.null( rv$model ) )
@@ -88,6 +89,24 @@ gating.engine <- function( note, saved = list() ) {
         for ( msg in prepared$messages ) message( msg )
         recompute( prepared$model, history )
         rv$proposals <- NULL
+    }
+
+    # New gates in place of all those there keep the strictness that was set.
+    replace.gates <- function( model ) {
+        model$application$tail.fraction <- rv$model$application$tail.fraction
+        set.model( model )
+    }
+
+    # Sets the tail fraction of every gate without one of its own.
+    change.strictness <- function( tail.fraction ) {
+        model <- set.tail.fraction( rv$model, tail.fraction )
+        if ( identical( model, rv$model ) ) return( message( "The gates use this tail fraction already." ) )
+        recompute( model )
+        rv$proposals <- NULL
+        shown <- gate.tail.fractions( rv$model )
+        own <- unique( shown$gate[ shown$used & shown$source == "gate" ] )
+        message( sprintf( "Tail fraction set to %s and every gate calculated again.", percent.text( model$application$tail.fraction ) ) )
+        if ( length( own ) ) message( sprintf( "%d gate(s) keep a value of their own: %s.", length( own ), paste( own, collapse = ", " ) ) )
     }
 
     sample.training <- function() {
@@ -176,7 +195,7 @@ gating.engine <- function( note, saved = list() ) {
             for ( part in parts ) {
                 setProgress( detail = sprintf( "%d of %d gates", match( part[ 1L ], names ) - 1L, length( names ) ) )
                 now <- convert.imported.gates( defs(), rv$ts$data, data.transforms(), rv$fcs.setup$fcs.panel, gates = part,
-                                               species = rv$species )
+                                               species = rv$species, tail.fraction = rv$model$application$tail.fraction )
                 if ( is.null( converted ) ) converted <- now else {
                     at <- which( vapply( defs(), `[[`, "", "gate.name" ) %in% part )
                     converted$gate.definitions[ at ] <- now$gate.definitions[ at ]
@@ -186,7 +205,7 @@ gating.engine <- function( note, saved = list() ) {
             }
             setProgress( detail = "calculating them" )
             result <- train.boundaries( converted$gate.definitions, rv$ts$data, transforms = rv$model$transforms,
-                                        borrow.below = rv$ap$borrow.below %||% 0L )
+                                        borrow.below = rv$ap$borrow.below %||% 0L, tail.fraction = rv$model$application$tail.fraction )
         } )
         # Gates without a threshold are scored on the events they select.
         for ( i in which( is.na( converted$proposals$agreement ) ) ) {
@@ -279,6 +298,7 @@ gating.engine <- function( note, saved = list() ) {
 
     self <- list( rv = rv, note = note, run.step = run.step, need.experiment = need.experiment, defs = defs, by.name = by.name,
                   data.transforms = data.transforms, with.flags = with.flags, recompute = recompute, set.model = set.model,
+                  replace.gates = replace.gates, change.strictness = change.strictness,
                   sample.training = sample.training, install.data = install.data, undo = undo, change.transform = change.transform, take.scales = take.scales, fit.scales = fit.scales,
                   propose = propose, accept = accept, without.calculated = without.calculated, population.rows = population.rows,
                   channels = channels, gated.channels = gated.channels, axes = axes, figure = figure, figure.as.drawn = figure.as.drawn )
@@ -325,9 +345,10 @@ gate.list <- function( tbl, proposed = character( 0 ) ) {
     data.frame(
         gate = sprintf( "<span style=\"padding-left: %.1fem; display: block\">%s</span>", 0.9 * depth[ tbl$gate ], esc( tbl$gate ) ),
         populations = esc( tbl$populations ), channels = esc( tbl$channels ), algorithm = esc( tbl$algorithm ),
+        `tail fraction` = esc( tbl$tail.fraction ),
         status = sprintf( "<span title=\"%s\">%s</span>", esc( tbl$status, attribute = TRUE ),
                           gate.status.chip( tbl$status, tbl$algorithm, tbl$gate %in% proposed ) ),
-        stringsAsFactors = FALSE )
+        check.names = FALSE, stringsAsFactors = FALSE )
 }
 
 # Server part of a gate list in `output[[ id ]]`, tied to the selected gate.

@@ -18,9 +18,10 @@ thresholds.by.shape(gate.def, data, result, by.name, ctx)
 \item{ctx}{Calculation context.}
 }
 \value{
-List with \code{gate.def}, the definition to calculate, and
+List with \code{gate.def}, the definition to calculate;
 \code{text}, a named character vector with what was found on each axis that
-was changed.
+was changed; and \code{edge}, the axes whose threshold was set at the edge of
+negative cells around zero.
 }
 \description{
 Applies to each threshold that was chosen from the expected expression and is

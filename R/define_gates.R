@@ -190,6 +190,9 @@ training.set <- function( fcs.setup, ap ) {
 #'
 #' @keywords internal
 record.training <- function( model, result, ts ) {
+    before <- model$training.summary$gate_status
+    # A gate applied with its stored boundary keeps what was recorded of it.
+    recorded.axes <- function( name ) result$status[[ name ]]$tail.axes %||% before[[ name ]]$tail.axes
     model$trained.boundaries <- result$boundaries
     model$training.summary <- list(
         training_sample_names = as.list( ts$samples ),
@@ -198,10 +201,14 @@ record.training <- function( model, result, ts ) {
         seed                  = ts$seed,
         n_events_pooled       = length( ts$rows ),
         per_sample            = ts$per.sample,
-        gate_status           = lapply( result$status, function( s )
+        gate_status           = lapply( stats::setNames( nm = names( result$status ) ), function( name ) {
+            s <- result$status[[ name ]]
+            on <- recorded.axes( name )
             c( list( source = s$source, drift = s$drift, flag = s$flag, message = s$message ),
+               if ( !is.null( on ) ) list( tail.axes = as.list( on ) ),
                if ( !is.null( s$borrowed$population ) ) list( borrowed = s$borrowed ),
-               if ( length( s$from.above ) ) list( from.above = as.list( s$from.above ) ) ) ),
+               if ( length( s$from.above ) ) list( from.above = as.list( s$from.above ) ) )
+        } ),
         complete              = TRUE )
     model
 }
@@ -380,7 +387,9 @@ flag.dependents <- function( model ) {
 #' \code{"unstable"} in the training summary, which stores the table as
 #' \code{stability}.  Tail thresholds of populations with fewer than
 #' \code{ap$borrow.below} events are calculated on the nearest larger
-#' population above (\code{\link{borrow.thresholds}}).  Algorithms chosen from
+#' population above (\code{\link{borrow.thresholds}}).
+#' \code{\link{set.tail.fraction}} sets how strict the tail thresholds of the
+#' whole model are.  Algorithms chosen from
 #' the expected expression are changed where the cells turn out mostly positive,
 #' nearly negative or in two parts (\code{\link{population.shape}}).  A model with
 #' \code{metadata$backgating = TRUE}, as \code{\link{build.gating.model}} makes
@@ -447,7 +456,8 @@ define.gates <- function( fcs.setup, ap, model = NULL, retrain = FALSE ) {
         report.moves( checked$moves )
     } else
         result <- train.boundaries( gate.defs, ts$data, done = done, transforms = model$transforms,
-                                    borrow.below = ap$borrow.below %||% 0L, tissue = ts$tissue )
+                                    borrow.below = ap$borrow.below %||% 0L, tissue = ts$tissue,
+                                    tail.fraction = model$application$tail.fraction )
     for ( g in names( result$status ) ) {
         s <- result$status[[ g ]]
         if ( isTRUE( s$flag %in% c( "failed", "skipped" ) ) )

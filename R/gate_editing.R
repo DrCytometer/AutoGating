@@ -137,6 +137,8 @@ gate.form.values <- function( gate.def = NULL, mode = "fixed" ) {
             stored <- if ( key == "fixed.threshold" ) paste0( key, ".", axis ) else paste0( key, s )
             v[[ paste0( key, ".", axis ) ]] <- if ( !two && axis == "y" ) NA_real_ else num( stored )
         }
+        # One value can serve both axes.
+        if ( two ) v[[ paste0( "tail.fraction.", axis ) ]] <- as.numeric( axis.tail.fraction( gate.def, axis, NA_real_ ) )
         src <- gp[[ paste0( "replicate.", axis ) ]]
         v[[ paste0( "replicate.", axis ) ]] <-
             if ( is.list( src ) && has.value( src$gate ) ) paste0( "gate:", src$gate )
@@ -207,6 +209,7 @@ gate.from.form <- function( v, old = NULL ) {
         gp[[ key ]] <<- if ( length( x ) == 1L && is.finite( x ) ) x else NULL
     }
     if ( type %in% ag.threshold.types ) {
+        if ( two ) gp[[ "tail.fraction" ]] <- NULL
         for ( axis in if ( two ) c( "x", "y" ) else "x" ) {
             s <- if ( two ) paste0( ".", axis ) else ""
             for ( key in c( "axis.lo", "axis.hi", "tail.fraction", "threshold.factor" ) )
@@ -461,7 +464,9 @@ drop.gate <- function( model, name ) {
 #'
 #' @return \code{data.frame} with number, gate, type, parent, channels,
 #'   algorithm ("manual" for a manual threshold), populations (with \% of
-#'   parent), mode and status, in hierarchy order.
+#'   parent), tail.fraction (as text: the tail fraction of each threshold that
+#'   depends on one, marked "own" where the gate sets it), mode and status, in
+#'   hierarchy order.
 #'
 #' @keywords internal
 gate.table <- function( model, result = NULL ) {
@@ -469,9 +474,10 @@ gate.table <- function( model, result = NULL ) {
     if ( length( defs ) == 0L )
         return( data.frame( number = integer( 0 ), gate = character( 0 ), type = character( 0 ),
                             parent = character( 0 ), channels = character( 0 ),
-                            algorithm = character( 0 ), populations = character( 0 ),
+                            algorithm = character( 0 ), tail.fraction = character( 0 ), populations = character( 0 ),
                             mode = character( 0 ), status = character( 0 ), stringsAsFactors = FALSE ) )
     by.name <- gates.by.name( defs )
+    fractions <- gate.tail.fractions( model )
     rows <- lapply( ordered.gate.defs( defs ), function( g ) {
         eff <- effective.gate.def( g, by.name )
         b <- result$boundaries[[ g$gate.name ]]
@@ -494,6 +500,7 @@ gate.table <- function( model, result = NULL ) {
             type = g$gate.type %||% "",
             parent = if ( has.value( g$parent.gate ) ) population.key( g$parent.gate, g$parent.popul %||% "" ) else "",
             channels = paste( gate.channels( eff ), collapse = " / " ), algorithm = algo,
+            tail.fraction = fraction.text( fractions[ fractions$gate == g$gate.name, ] ),
             populations = paste( pops, collapse = "; " ),
             mode = model$application$mode.per.gate[[ g$gate.name ]] %||% model$application$default.mode %||% "fixed",
             status = status, stringsAsFactors = FALSE )

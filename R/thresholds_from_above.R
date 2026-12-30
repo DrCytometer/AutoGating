@@ -234,7 +234,7 @@ thresholds.from.above <- function( gate.def, data, result, by.name, ctx ) {
         suffix <- if ( two ) paste0( ".", axis ) else ""
         setting <- function( key, default ) gp[[ paste0( key, suffix ) ]] %||% gp[[ key ]] %||% default
         if ( algorithm == "mixture" && setting( "mixture.components", 2L ) > 2L ) next
-        params <- list( tail.fraction = setting( "tail.fraction", ag.defaults$tail.fraction ),
+        params <- list( tail.fraction = axis.tail.fraction( gate.def, axis, ctx$tail.fraction ),
                         axis.lo = as.numeric( setting( "axis.lo", default.axis.lo( algorithm ) ) ),
                         axis.hi = as.numeric( setting( "axis.hi", ag.defaults$axis.hi ) ),
                         slope.negatives = "main" )

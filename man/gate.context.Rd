@@ -4,7 +4,11 @@
 \alias{gate.context}
 \title{Gate Calculation Context}
 \usage{
-gate.context(axis.limits = NULL, transforms = NULL)
+gate.context(
+  axis.limits = NULL,
+  transforms = NULL,
+  tail.fraction = ag.defaults$tail.fraction
+)
 }
 \arguments{
 \item{axis.limits}{Named list channel -> \code{c(lo, hi)} display limits,
@@ -13,10 +17,13 @@ range).}
 
 \item{transforms}{Named list channel -> transform parameters (see
 \code{\link{make.transform}}), needed for threshold factors.}
+
+\item{tail.fraction}{Tail fraction of the thresholds without one of their
+own.}
 }
 \value{
-Environment with \code{axis.limits}, \code{transforms} and
-\code{notes}.
+Environment with \code{axis.limits}, \code{transforms},
+\code{tail.fraction} and \code{notes}.
 }
 \description{
 New calculation context

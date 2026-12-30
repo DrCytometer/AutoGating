@@ -49,15 +49,18 @@
 #'   range).
 #' @param transforms Named list channel -> transform parameters (see
 #'   \code{\link{make.transform}}), needed for threshold factors.
+#' @param tail.fraction Tail fraction of the thresholds without one of their
+#'   own.
 #'
-#' @return Environment with \code{axis.limits}, \code{transforms} and
-#'   \code{notes}.
+#' @return Environment with \code{axis.limits}, \code{transforms},
+#'   \code{tail.fraction} and \code{notes}.
 #'
 #' @keywords internal
-gate.context <- function( axis.limits = NULL, transforms = NULL ) {
+gate.context <- function( axis.limits = NULL, transforms = NULL, tail.fraction = ag.defaults$tail.fraction ) {
     ctx <- new.env( parent = emptyenv() )
     ctx$axis.limits <- axis.limits %||% list()
     ctx$transforms  <- transforms %||% list()
+    ctx$tail.fraction <- tail.fraction %||% ag.defaults$tail.fraction
     ctx$notes       <- character( 0 )
     ctx
 }
@@ -420,7 +423,8 @@ best.mixture <- function( x, components ) {
 #'
 #' @keywords internal
 calc.1dsep <- function( data, gate.def, ctx ) {
-    gp <- gate.def$gate.param
+    gp <- gate.def$gate.param %||% list()
+    gp[[ "tail.fraction" ]] <- axis.tail.fraction( gate.def, "x", ctx$tail.fraction )
     q  <- trim.quantile( gp )
     ch <- gate.def$gate.marker.x
     full <- data[ , ch ]
@@ -499,8 +503,7 @@ calc.2dsep <- function( data, gate.def, ctx ) {
 
     axis.params <- function( axis, algo ) {
         p <- gp
-        p$tail.fraction <- gp[[ paste0( "tail.fraction.", axis ) ]] %||%
-            gp[[ "tail.fraction" ]] %||% ag.defaults$tail.fraction
+        p$tail.fraction <- axis.tail.fraction( gate.def, axis, ctx$tail.fraction )
         p$mixture.components <- gp[[ paste0( "mixture.components.", axis ) ]] %||%
             gp[[ "mixture.components" ]] %||% 2L
         p$mixture.cut <- gp[[ paste0( "mixture.cut.", axis ) ]] %||%

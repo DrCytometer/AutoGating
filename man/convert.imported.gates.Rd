@@ -10,7 +10,8 @@ convert.imported.gates(
   transforms = list(),
   panel = NULL,
   gates = NULL,
-  species = "human"
+  species = "human",
+  tail.fraction = NULL
 )
 }
 \arguments{
@@ -29,6 +30,9 @@ population.}
 
 \item{species}{Species of the cell types, "human" or "mouse", for the
 expected marker expression (\code{\link{marker.expression}}).}
+
+\item{tail.fraction}{Tail fraction of the model the gates are for
+(\code{\link{set.tail.fraction}}); \code{NULL} is the default.}
 }
 \value{
 List with gate.definitions (converted), proposals (one row per

@@ -20,7 +20,8 @@
 #   training.summary    as stored (JSON key names)
 #   af, qc              as stored (JSON key names)
 #   application         mode.per.gate (gate -> "fixed" or "recalculate"),
-#                       default.mode, drift.limit, drift.action
+#                       default.mode, drift.limit, drift.action, and
+#                       tail.fraction when it was set (see tail_strictness.R)
 #
 # Key names are snake_case in the file and use dots in R.  Names that are
 # data (gate, population, channel and sample names) and all string values
@@ -243,7 +244,7 @@ rename.model.channels <- function( model, to ) {
 #' @param metadata Named list (JSON key names).
 #' @param application Named list overriding the default application
 #'   settings (\code{mode.per.gate}, \code{default.mode},
-#'   \code{drift.limit}, \code{drift.action}).
+#'   \code{drift.limit}, \code{drift.action}, \code{tail.fraction}).
 #'
 #' @return Gating model.
 #'
@@ -346,6 +347,7 @@ normalize.agmodel <- function( model, version ) {
     app$default.mode <- app$default.mode %||% "fixed"
     app$drift.limit  <- app$drift.limit %||% ag.defaults$drift.limit
     app$drift.action <- app$drift.action %||% "flag"
+    app$tail.fraction <- if ( !is.null( app$tail.fraction ) ) checked.tail.fraction( app$tail.fraction )
     modes <- app$mode.per.gate %||% list()
     for ( g in model$gate.definitions )
         if ( !isTRUE( modes[[ g$gate.name ]] %in% c( "fixed", "recalculate" ) ) )
@@ -531,7 +533,8 @@ read.agmodel <- function( path, panel = NULL ) {
         application        = list( mode.per.gate = json.object( app$mode_per_gate ),
                                    default.mode  = app$default_mode,
                                    drift.limit   = app$drift_limit,
-                                   drift.action  = app$drift_action )
+                                   drift.action  = app$drift_action,
+                                   tail.fraction = app$tail_fraction )
     )
     res <- normalize.agmodel( model, version )
     model <- res$model
@@ -609,10 +612,11 @@ write.agmodel <- function( model, path, panel = NULL ) {
         af                 = model$af %||% list( sample_af_profiles = json.object( NULL ) ),
         qc                 = model$qc %||% list( enabled = FALSE, settings = json.object( NULL ),
                                                  fingerprints = json.object( NULL ) ),
-        application        = list( mode_per_gate = json.object( app$mode.per.gate ),
-                                   default_mode  = app$default.mode %||% "fixed",
-                                   drift_limit   = app$drift.limit %||% ag.defaults$drift.limit,
-                                   drift_action  = app$drift.action %||% "flag" )
+        application        = c( list( mode_per_gate = json.object( app$mode.per.gate ),
+                                      default_mode  = app$default.mode %||% "fixed",
+                                      drift_limit   = app$drift.limit %||% ag.defaults$drift.limit,
+                                      drift_action  = app$drift.action %||% "flag" ),
+                                if ( !is.null( app$tail.fraction ) ) list( tail_fraction = app$tail.fraction ) )
     )
     txt <- jsonlite::toJSON( out, auto_unbox = TRUE, null = "null", na = "null",
                              digits = I( 17 ), pretty = TRUE )

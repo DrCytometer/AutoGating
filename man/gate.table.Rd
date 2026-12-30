@@ -14,7 +14,9 @@ gate.table(model, result = NULL)
 \value{
 \code{data.frame} with number, gate, type, parent, channels,
 algorithm ("manual" for a manual threshold), populations (with \\% of
-parent), mode and status, in hierarchy order.
+parent), tail.fraction (as text: the tail fraction of each threshold that
+depends on one, marked "own" where the gate sets it), mode and status, in
+hierarchy order.
 }
 \description{
 Gates of a model as a table

@@ -162,7 +162,7 @@ setup.auto.server <- function( id, engine, saved = NULL ) {
                                                        sample = if ( rv$species == "human" ) input$sample %||% "default" else "default" ) )
             built <- attr( model, "plan" )
             attr( model, "plan" ) <- attr( model, "reason" ) <- NULL
-            engine$set.model( model )
+            engine$replace.gates( model )
             plan( built[ , names( built ) != "gate" ] )
             rv$selected <- engine$defs()[[ 1L ]]$gate.name
             left <- built[ is.na( built$gate ), , drop = FALSE ]

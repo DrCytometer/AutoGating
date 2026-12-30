@@ -65,7 +65,7 @@ setup.page.server <- function( id, engine, saved = NULL, kept = NULL ) {
 
         # Puts new gates in the model: after those there, or in their place.
         put <- function( gate.defs, replace ) {
-            if ( replace ) engine$set.model( new.agmodel( gate.defs ) ) else engine$set.model( add.gates( rv$model, gate.defs ) )
+            if ( replace ) engine$replace.gates( new.agmodel( gate.defs ) ) else engine$set.model( add.gates( rv$model, gate.defs ) )
             rv$selected <- gate.defs[[ 1L ]]$gate.name
         }
 
@@ -90,7 +90,7 @@ setup.page.server <- function( id, engine, saved = NULL, kept = NULL ) {
             footer = tagList( modalButton( "Cancel" ), actionButton( ns( "confirm_clear" ), "Delete all", class = "btn-danger" ) ) ) ) )
         observeEvent( input$confirm_clear, {
             removeModal()
-            engine$run.step( "Gates", engine$set.model( new.agmodel( list() ) ) )
+            engine$run.step( "Gates", engine$replace.gates( new.agmodel( list() ) ) )
         } )
         output$figure <- renderPlot( {
             validate( need( length( engine$defs() ) > 0L, "The gates you make appear here." ),

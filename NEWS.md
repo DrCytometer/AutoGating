@@ -2,6 +2,11 @@
 
 ## New
 
+* One setting for how strict the tail thresholds of a whole model are:
+  `set.tail.fraction()`, and "Tail strictness" on the Train page of the app, with 0.01%
+  (the default, as before), 0.1%, 1% and 5%. Gates with a tail fraction of their own keep it.
+  `gate.tail.fractions()` and the gate lists of the app show the value each gate uses. The
+  setting is saved in the `.agmodel` file.
 * A documentation website, with a guide to the app, worked examples of each gate type,
   advice on training samples and batches, the statistics, and a page on the maths.
 * `define.gates()` and the app flag a gate as "one-sided" when less than 0.1% of its parent's

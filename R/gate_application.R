@@ -12,7 +12,9 @@
 #   tissue         tissues of the events, where known
 #   status         gate -> list(source, drift, flag, message); source is
 #                  "trained", "fixed", "recalculated" or "reference"; flag
-#                  is NA, "drift", "failed", "skipped" or "not trained"
+#                  is NA, "drift", "failed", "skipped" or "not trained";
+#                  and, for a calculated gate, tail.axes, the axes whose
+#                  threshold depends on the tail fraction
 #
 # Populations are stored as row indices rather than full-length logical
 # masks, to keep memory proportional to population sizes.
@@ -315,8 +317,7 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
             algo <- if ( has.value( src$algorithm ) && src$algorithm %in% ag.threshold.algorithms )
                 src$algorithm else "tail"
             params <- list(
-                tail.fraction = gp[[ paste0( "tail.fraction", suffix ) ]] %||%
-                    gp[[ "tail.fraction" ]] %||% ag.defaults$tail.fraction,
+                tail.fraction = axis.tail.fraction( gate.def, axis, ctx$tail.fraction ),
                 mixture.components = gp[[ paste0( "mixture.components", suffix ) ]] %||%
                     gp[[ "mixture.components" ]] %||% 2L,
                 mixture.cut = gp[[ paste0( "mixture.cut", suffix ) ]] %||%
@@ -589,6 +590,9 @@ boundary.drift <- function( gate.def, boundary, reference ) {
 #'   microglia, holds no events of samples from other tissues, and is left out
 #'   where all are; the thresholds of its gate are calculated on the samples of
 #'   its tissue.  \code{NULL} or "" when not known.
+#' @param tail.fraction Tail fraction of the thresholds whose gate has none of
+#'   its own (\code{\link{set.tail.fraction}}).  \code{NULL} is the default,
+#'   0.0001.
 #'
 #' @return Gating result (see the file header of \code{gate_application.R}).
 #'
@@ -596,12 +600,12 @@ boundary.drift <- function( gate.def, boundary, reference ) {
 run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
                         default.mode = "fixed", drift.limit = ag.defaults$drift.limit,
                         drift.action = "flag", axis.limits = NULL, transforms = NULL,
-                        borrow.below = 0L, tissue = NULL ) {
+                        borrow.below = 0L, tissue = NULL, tail.fraction = NULL ) {
     n <- nrow( data )
     by.name <- gates.by.name( gate.defs )
     if ( is.null( axis.limits ) && length( transforms ) )
         axis.limits <- lapply( transforms[ lengths( transforms ) > 0L ], function( p ) c( 0, 1 ) )
-    ctx <- gate.context( axis.limits, transforms )
+    ctx <- gate.context( axis.limits, transforms, tail.fraction )
     result <- list( boundaries = list(), events = list(), parent.events = list(),
                     status = list() )
     all.rows <- seq_len( n )
@@ -685,6 +689,7 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
             } )
             ctx$notes <- character( 0 )
             status$source <- if ( is.null( reference ) ) "trained" else "recalculated"
+            status$tail.axes <- unique( c( above$axes, shaped$edge, axes.with.tail( borrowed$gate.def, boundary ) ) )
             if ( length( boundary ) == 0L ) {
                 if ( length( ref ) ) {
                     boundary <- ref
@@ -767,15 +772,17 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
 #'
 #' @export
 train.boundaries <- function( gate.defs, data, axis.limits = NULL, done = NULL,
-                              transforms = NULL, borrow.below = 0L, tissue = NULL ) {
+                              transforms = NULL, borrow.below = 0L, tissue = NULL,
+                              tail.fraction = NULL ) {
     if ( length( done ) == 0L )
         return( run.gating( gate.defs, data, reference = NULL, axis.limits = axis.limits,
-                            transforms = transforms, borrow.below = borrow.below, tissue = tissue ) )
+                            transforms = transforms, borrow.below = borrow.below, tissue = tissue,
+                            tail.fraction = tail.fraction ) )
     nm <- vapply( gate.defs, function( g ) g$gate.name, character( 1 ) )
     modes <- stats::setNames( as.list( ifelse( nm %in% names( done ), "fixed", "recalculate" ) ), nm )
     result <- run.gating( gate.defs, data, reference = done, modes = modes,
                           axis.limits = axis.limits, transforms = transforms,
-                          borrow.below = borrow.below, tissue = tissue )
+                          borrow.below = borrow.below, tissue = tissue, tail.fraction = tail.fraction )
     for ( g in names( result$status ) )
         if ( result$status[[ g ]]$source %in% c( "recalculated", "fixed" ) )
             result$status[[ g ]]$source <- "trained"

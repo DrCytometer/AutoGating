@@ -1586,6 +1586,8 @@ fj.better.slope <- function( proposed, gate.def, data, result, by.name, ctx ) {
 #' @param gates Names of the gates to convert; default every imported gate.
 #' @param species Species of the cell types, "human" or "mouse", for the
 #'   expected marker expression (\code{\link{marker.expression}}).
+#' @param tail.fraction Tail fraction of the model the gates are for
+#'   (\code{\link{set.tail.fraction}}); \code{NULL} is the default.
 #'
 #' @return List with gate.definitions (converted), proposals (one row per
 #'   converted gate: type before and after, algorithm per axis, reason,
@@ -1598,15 +1600,15 @@ fj.better.slope <- function( proposed, gate.def, data, result, by.name, ctx ) {
 #'
 #' @export
 convert.imported.gates <- function( gate.defs, data, transforms = list(), panel = NULL,
-                                    gates = NULL, species = "human" ) {
+                                    gates = NULL, species = "human", tail.fraction = NULL ) {
     imported <- vapply( gate.defs, function( g ) identical( g$algorithm, "imported" ), logical( 1 ) )
     names.all <- vapply( gate.defs, `[[`, character( 1 ), "gate.name" )
     todo <- names.all[ imported & ( if ( is.null( gates ) ) TRUE else names.all %in% gates ) ]
-    result <- train.boundaries( gate.defs, data, transforms = transforms )
+    result <- train.boundaries( gate.defs, data, transforms = transforms, tail.fraction = tail.fraction )
     zeros <- vapply( transforms[ lengths( transforms ) > 0L ],
                      function( p ) make.transform( p )$forward( 0 ), numeric( 1 ) )
     anchor <- anchor.population( gate.defs, panel )
-    ctx <- gate.context( transforms = transforms )
+    ctx <- gate.context( transforms = transforms, tail.fraction = tail.fraction )
     table <- marker.expression( species = species )
     types <- population.cell.types( gate.defs, table = table, species = species )
     db <- gating.database( species )

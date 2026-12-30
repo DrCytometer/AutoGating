@@ -1,8 +1,10 @@
 # train_page.R
 #
 # Train page: the training samples and events the gates are calculated on,
-# recalculation of every gate, the test of how far each gate depends on the
+# recalculation of every gate, the strictness of the tail thresholds, the test of how far each gate depends on the
 # donors, and a figure of every gate.
+
+strictness.choices <- c( "0.01% (default, strictest)" = 1e-4, "0.1%" = 1e-3, "1%" = 1e-2, "5% (loosest)" = 5e-2 )
 
 train.page.ui <- function( id ) {
     ns <- NS( id )
@@ -14,11 +16,15 @@ train.page.ui <- function( id ) {
               section.label( "Gates" ),
               actionButton( ns( "calculate" ), "Calculate every gate", class = "btn-ag-save" ),
               actionButton( ns( "draw" ), "Draw every gate", class = "btn-tool btn-sidebar-tool" ),
+              section.label( "Tail strictness" ),
+              selectInput( ns( "strictness" ), "Negative cells allowed above a threshold", strictness.choices ),
+              actionButton( ns( "set_strictness" ), "Apply to the model", class = "btn-tool btn-sidebar-tool" ),
               section.label( "Donors" ),
               numericInput( ns( "splits" ), "Splits of the donors into halves", 10L, min = 1, max = 50, step = 1 ),
               actionButton( ns( "stability" ), "Test the gates between donors", class = "btn-tool btn-sidebar-tool" ),
               page.instructions(
                   "Gates are calculated on the pooled events of the training samples as soon as they are made or changed. Calculate every gate replaces all stored boundaries, for example those of a loaded model.",
+                  "Tail strictness is the fraction of the negative population that tail, blend and sloped thresholds leave above them. A larger one keeps more dim cells. Applying it calculates every gate again. Gates with a tail fraction of their own keep it, marked \"own\" in the list; change it on the Hierarchy page.",
                   "Gates applied as drawn, and thresholds set by hand, stay where they are.",
                   "The donor test trains each gate on halves of the donors and compares the cells they select. An overlap of 1 is the same cells; gates below 0.5 in any split are flagged unstable, and gates below a flagged one are flagged too." ) ),
          div( class = "ag-main",
@@ -82,6 +88,19 @@ train.page.server <- function( id, engine ) {
             model$trained.boundaries <- list()
             engine$recompute( model )
             showNotification( sprintf( "%d gate(s) calculated.", length( rv$model$trained.boundaries ) ), type = "message" )
+        } ) )
+
+        # ---- Strictness ----
+        # A value set in R that is not among the choices is added to them.
+        observe( {
+            f <- rv$model$application$tail.fraction %||% ag.defaults$tail.fraction
+            choices <- strictness.choices
+            if ( !( f %in% choices ) ) choices <- sort( c( choices, stats::setNames( f, percent.text( f ) ) ) )
+            updateSelectInput( session, "strictness", choices = choices, selected = as.character( f ) )
+        } )
+        observeEvent( input$set_strictness, engine$run.step( "Tail strictness", {
+            engine$need.experiment()
+            engine$change.strictness( as.numeric( input$strictness ) )
         } ) )
 
         # ---- Donors ----

@@ -240,12 +240,13 @@ shape.values <- function( x ) crop.to.region( trim.events( x, ag.defaults$quanti
 #' @param axis "x" or "y", the axis whose threshold is considered.
 #' @param data Event matrix the hierarchy is run on.
 #' @param events Rows of the gate's parent.
+#' @param tail.fraction Tail fraction of the blend threshold.
 #'
 #' @return The rows on the kept side; all of \code{events} for a gate with one
 #'   axis, or with populations on both sides.
 #'
 #' @keywords internal
-cells.on.kept.side <- function( gate.def, axis, data, events ) {
+cells.on.kept.side <- function( gate.def, axis, data, events, tail.fraction = ag.defaults$tail.fraction ) {
     if ( !identical( gate.def$gate.type, "2dsep" ) ) return( events )
     other <- setdiff( c( "x", "y" ), axis )
     regions <- unlist( lapply( gate.def$populations, `[[`, "region" ) )
@@ -253,7 +254,7 @@ cells.on.kept.side <- function( gate.def, axis, data, events ) {
     channel <- axis.channel( gate.def, other )
     if ( length( sides ) != 1L || !( channel %in% colnames( data ) ) ) return( events )
     values <- data[ events, channel ]
-    beyond <- values >= threshold.blend( shape.values( values ), ag.defaults$tail.fraction )
+    beyond <- values >= threshold.blend( shape.values( values ), tail.fraction )
     events[ if ( endsWith( sides, "+" ) ) beyond else !beyond ]
 }
 
@@ -273,13 +274,14 @@ cells.on.kept.side <- function( gate.def, axis, data, events ) {
 #' @param by.name Named list of gate definitions.
 #' @param ctx Calculation context.
 #'
-#' @return List with \code{gate.def}, the definition to calculate, and
+#' @return List with \code{gate.def}, the definition to calculate;
 #'   \code{text}, a named character vector with what was found on each axis that
-#'   was changed.
+#'   was changed; and \code{edge}, the axes whose threshold was set at the edge of
+#'   negative cells around zero.
 #'
 #' @keywords internal
 thresholds.by.shape <- function( gate.def, data, result, by.name, ctx ) {
-    out <- list( gate.def = gate.def, text = character( 0 ) )
+    out <- list( gate.def = gate.def, text = character( 0 ), edge = character( 0 ) )
     if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) || !has.value( gate.def$parent.gate ) )
         return( out )
     gp <- gate.def$gate.param
@@ -297,6 +299,7 @@ thresholds.by.shape <- function( gate.def, data, result, by.name, ctx ) {
         if ( !identical( there$algorithm, "replicate" ) && !has.value( there$gate.param$fixed.threshold.x ) )
             there <- threshold.on.population( there, "x", from$population )
         out$gate.def[ c( "algorithm", "gate.param" ) ] <- there[ c( "algorithm", "gate.param" ) ]
+        out$edge <- shaped$edge
         out$text <- vapply( shaped$text, sprintf, character( 1 ), fmt = paste0( "%s (read on ", from$population, ")" ) )
         return( out )
     }
@@ -321,14 +324,14 @@ thresholds.by.shape <- function( gate.def, data, result, by.name, ctx ) {
         spread <- usual.spread( ctx, data, on.anchor, anchor, by.name )
         zero <- if ( isTRUE( scale$id == 1 ) ) make.transform( scale )$forward( 0 ) else NA_real_
         if ( !isTRUE( zero > ag.shape$unclear * spread ) ) zero <- NA_real_
-        fraction <- setting( "tail.fraction", ag.defaults$tail.fraction )
+        fraction <- axis.tail.fraction( gate.def, axis, ctx$tail.fraction )
         found <- population.shape( x, above, zero, spread, fraction )
         wanted <- switch( found$shape, negative = , positive = "robust_tail", algorithm )
         # A tail that already lies below the blend leaves no more negatives above it.
         if ( found$shape == "two" && algorithm != "mixture" )
             wanted <- if ( algorithm == "robust_tail" && threshold.blend( x, fraction ) >= threshold.robust.tail( x, fraction ) ) algorithm else "blend"
         if ( found$shape == "negative" ) {
-            side <- shape.values( data[ cells.on.kept.side( gate.def, axis, data, parent ), channel ] )
+            side <- shape.values( data[ cells.on.kept.side( gate.def, axis, data, parent, ctx$tail.fraction ), channel ] )
             if ( length( side ) >= ag.shape$min.events && length( side ) < length( x ) ) {
                 kept <- population.shape( side, above, zero, spread, fraction )
                 if ( kept$shape != "negative" || kept$mirrored.edge <= ag.shape$mirrored ) next
@@ -339,6 +342,7 @@ thresholds.by.shape <- function( gate.def, data, result, by.name, ctx ) {
         dim <- found$shape == "negative" && algorithm == "mixture" && found$mirrored.edge <= ag.shape$mirrored
         if ( dim || !moved && wanted == algorithm || found$shape == "positive" && sloped ) next
         if ( is.finite( found$threshold ) ) {
+            if ( found$shape == "positive" ) out$edge <- c( out$edge, axis )
             out$gate.def$gate.param[[ paste0( "fixed.threshold.", axis ) ]] <- nudge.threshold( found$threshold,
                 threshold.factor( gp, suffix ), scale )$threshold
             out$gate.def$gate.param[[ boundary.shape.key( gate.def, axis ) ]] <- "straight"

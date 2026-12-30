@@ -208,7 +208,8 @@ gate.stability <- function( model, ts, n.splits = 10L, min.overlap = 0.5, max.ev
     if ( length( halves ) == 0L ) return( out )
 
     trained <- run.gating( gate.defs, ts$data, reference = model$trained.boundaries,
-                           transforms = model$transforms, tissue = ts$tissue )
+                           transforms = model$transforms, tissue = ts$tissue,
+                           tail.fraction = model$application$tail.fraction )
     axis.limits <- lapply( model$transforms, function( p ) c( 0, 1 ) )
     capped <- function( rows ) if ( length( rows ) <= max.events ) rows else
         sort( rows[ seeded.call( ts$seed, function() sample.int( length( rows ), max.events ) ) ] )
@@ -251,7 +252,7 @@ gate.stability <- function( model, ts, n.splits = 10L, min.overlap = 0.5, max.ev
         in.half <- ts$donor %in% use
         result <- list( boundaries = list(),
                         events = lapply( reference.events, lapply, function( i ) i[ in.half[ i ] ] ) )
-        ctx <- gate.context( axis.limits, model$transforms )
+        ctx <- gate.context( axis.limits, model$transforms, model$application$tail.fraction )
         for ( g in gate.defs ) {
             name <- g$gate.name
             if ( is.null( parents[[ name ]] ) ) next

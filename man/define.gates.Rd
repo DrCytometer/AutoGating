@@ -45,7 +45,9 @@ keep their boundary, are named in a message and are flagged
 \code{"unstable"} in the training summary, which stores the table as
 \code{stability}.  Tail thresholds of populations with fewer than
 \code{ap$borrow.below} events are calculated on the nearest larger
-population above (\code{\link{borrow.thresholds}}).  Algorithms chosen from
+population above (\code{\link{borrow.thresholds}}).
+\code{\link{set.tail.fraction}} sets how strict the tail thresholds of the
+whole model are.  Algorithms chosen from
 the expected expression are changed where the cells turn out mostly positive,
 nearly negative or in two parts (\code{\link{population.shape}}).  A model with
 \code{metadata$backgating = TRUE}, as \code{\link{build.gating.model}} makes
