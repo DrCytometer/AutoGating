@@ -29,7 +29,7 @@ The Hierarchy page of the AutoGating app.
   later.
 
 Models are saved as `.agmodel` files, which also open in
-[Honeychrome](https://github.com/salmansamson/honeychrome).
+[Honeychrome](https://github.com/Cytkit/honeychrome).
 
 ## The central ideas
 

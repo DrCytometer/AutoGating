@@ -98,7 +98,7 @@ They are described in [Making Gates](04_Making_gates.html).
 
 `define.gates()` calculates every gate on the pooled training events and draws each one in `figures/training`. **Look at these figures before going on.** The function also prints which thresholds it moved or took from another population.
 
-Saving the model with `write.agmodel()` keeps the gates, their settings, the calculated thresholds and the scales in one file. The same file opens in the app and in [Honeychrome](https://github.com/salmansamson/honeychrome).
+Saving the model with `write.agmodel()` keeps the gates, their settings, the calculated thresholds and the scales in one file. The same file opens in the app and in [Honeychrome](https://github.com/Cytkit/honeychrome).
 
 ## 5. Gate every sample
 

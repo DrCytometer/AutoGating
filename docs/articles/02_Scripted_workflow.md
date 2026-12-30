@@ -121,7 +121,7 @@ Saving the model with
 [`write.agmodel()`](https://drcytometer.github.io/AutoGating/reference/write.agmodel.md)
 keeps the gates, their settings, the calculated thresholds and the
 scales in one file. The same file opens in the app and in
-[Honeychrome](https://github.com/salmansamson/honeychrome).
+[Honeychrome](https://github.com/Cytkit/honeychrome).
 
 ## 5. Gate every sample
 

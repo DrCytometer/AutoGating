@@ -14,7 +14,7 @@ AutoGating gates flow cytometry data automatically and repeatably in R. Name the
 - **Tests your question:** differences between groups, trends with age, dose or time, enrichment of known immune states, and whether the features of a state move together.
 - **Works with or without code.** There is a shiny app interface you can use, and it writes an R script of what it did so you can repeat it later.
 
-Models are saved as `.agmodel` files, which also open in [Honeychrome](https://github.com/salmansamson/honeychrome).
+Models are saved as `.agmodel` files, which also open in [Honeychrome](https://github.com/Cytkit/honeychrome).
 
 ## The central ideas
 

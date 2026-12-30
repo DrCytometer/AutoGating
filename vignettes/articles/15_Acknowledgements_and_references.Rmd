@@ -4,7 +4,7 @@ title: "15 Acknowledgements and References"
 
 ## Acknowledgements
 
-AutoGating is developed together with [Honeychrome](https://github.com/salmansamson/honeychrome), with which it shares the model format, the cell type database and the statistics. Many of the statistical methods are those of [limma](https://bioconductor.org/packages/limma/) and [edgeR](https://bioconductor.org/packages/edgeR/).
+AutoGating is developed together with [Honeychrome](https://github.com/Cytkit/honeychrome), with which it shares the model format, the cell type database and the statistics. Many of the statistical methods are those of [limma](https://bioconductor.org/packages/limma/) and [edgeR](https://bioconductor.org/packages/edgeR/).
 
 The worked examples use the published data of OMIP-069 version 2 (Park et al. 2024). The comparison with FMO controls and the FlowJo workspace are from OMIP-102 (Konecny et al. 2024). We thank the authors for making them available.
 
