@@ -1,5 +1,12 @@
 # Changelog
 
+## AutoGating 0.5.2
+
+### New
+
+- `citation( "AutoGating" )` gives the reference for the package. GitHub
+  and Zenodo read the same details from `CITATION.cff`.
+
 ## AutoGating 0.5.1
 
 ### New
