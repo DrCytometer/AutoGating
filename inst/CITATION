@@ -1,0 +1,12 @@
+bibentry(
+  bibtype = "Manual",
+  title   = "AutoGating: Automated Flow Cytometry Gating Pipeline",
+  author  = c(
+    person( "Oliver", "Burton", comment = c( ORCID = "0000-0003-3884-7373" ) ),
+    person( "Carlos P.", "Roca", comment = c( ORCID = "0000-0003-0230-1926" ) ),
+    person( "Adrian", "Liston", comment = c( ORCID = "0000-0002-6272-4085" ) )
+  ),
+  year    = "2026",
+  note    = paste( "R package version", meta$Version ),
+  url     = "https://github.com/DrCytometer/AutoGating"
+)

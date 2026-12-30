@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: If you use AutoGating, please cite it as below.
+type: software
+title: "AutoGating: Automated Flow Cytometry Gating Pipeline"
+version: 0.5.2
+abstract: >-
+  AutoGating gates flow cytometry data automatically and reproducibly in R.
+  Each gate is a rule calculated from the cells, trained on pooled samples and
+  applied unchanged to every sample. It can be used from R scripts or through a
+  graphical app.
+authors:
+  - family-names: Burton
+    given-names: Oliver
+    orcid: "https://orcid.org/0000-0003-3884-7373"
+  - family-names: Roca
+    given-names: Carlos P.
+    orcid: "https://orcid.org/0000-0003-0230-1926"
+    website: "https://github.com/carlosproca"
+  - family-names: Liston
+    given-names: Adrian
+    orcid: "https://orcid.org/0000-0002-6272-4085"
+license: MIT
+repository-code: "https://github.com/DrCytometer/AutoGating"
+url: "https://drcytometer.github.io/AutoGating/"
+keywords:
+  - flow cytometry
+  - automated gating
+  - immunology
+  - R

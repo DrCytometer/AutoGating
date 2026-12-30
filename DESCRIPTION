@@ -1,6 +1,6 @@
 Package: AutoGating
 Title: Automated Flow Cytometry Gating Pipeline
-Version: 0.5.1
+Version: 0.5.2
 Authors@R: c(
     person(
       "Oliver", "Burton",
@@ -16,7 +16,7 @@ Authors@R: c(
     ),
     person(
       "Adrian", "Liston",
-      email = "adrian.liston.com",
+      email = "al989@cam.ac.uk",
       role = c("aut"),
       comment = c( ORCID = "0000-0002-6272-4085" )
     )
