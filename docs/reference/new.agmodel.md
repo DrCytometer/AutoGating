@@ -48,7 +48,8 @@ new.agmodel(
 - application:
 
   Named list overriding the default application settings
-  (`mode.per.gate`, `default.mode`, `drift.limit`, `drift.action`).
+  (`mode.per.gate`, `default.mode`, `drift.limit`, `drift.action`,
+  `tail.fraction`).
 
 ## Value
 

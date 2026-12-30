@@ -26,7 +26,8 @@ run.gating(
   axis.limits = NULL,
   transforms = NULL,
   borrow.below = 0L,
-  tissue = NULL
+  tissue = NULL,
+  tail.fraction = NULL
 )
 ```
 
@@ -90,6 +91,12 @@ run.gating(
   samples from other tissues, and is left out where all are; the
   thresholds of its gate are calculated on the samples of its tissue.
   `NULL` or "" when not known.
+
+- tail.fraction:
+
+  Tail fraction of the thresholds whose gate has none of its own
+  ([`set.tail.fraction`](https://drcytometer.github.io/AutoGating/reference/set.tail.fraction.md)).
+  `NULL` is the default, 0.0001.
 
 ## Value
 

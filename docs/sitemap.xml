@@ -45,9 +45,11 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/autogating.app.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/autospectral.database.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/avoid.tail.on.positives.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/axes.with.tail.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/axis.algorithm.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/axis.channel.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/axis.limits.of.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/axis.tail.fraction.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/axis.ticks.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/backgate.checks.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/backgate.html</loc></url>
@@ -83,6 +85,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/cell.type.names.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/cells.on.kept.side.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/channel.markers.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/checked.tail.fraction.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/choose.threshold.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/choose.threshold.on.line.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/clean.knots.html</loc></url>
@@ -251,6 +254,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/flowjo.scales.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/forget.results.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/form.regions.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/fraction.text.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/free.entries.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/free.populations.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/free.range.html</loc></url>
@@ -265,6 +269,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/gate.from.json.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/gate.stability.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/gate.table.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/gate.tail.fractions.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/gate.to.json.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/gate.type.of.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/gateable.populations.html</loc></url>
@@ -301,6 +306,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/is.ratio.gate.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/is.scale.file.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/is.shape.boundary.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/is.viability.dye.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/join.quadrants.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/json.object.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/json.to.r.key.html</loc></url>
@@ -374,6 +380,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/pattern.name.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/pattern.states.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/pdf.device.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/percent.text.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/plain.marker.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/plain.name.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/plain.population.html</loc></url>
@@ -477,6 +484,7 @@
 <url><loc>https://drcytometer.github.io/AutoGating/reference/set.camera.scores.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/set.means.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/set.scores.html</loc></url>
+<url><loc>https://drcytometer.github.io/AutoGating/reference/set.tail.fraction.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/setup.autogating.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/shape.channels.html</loc></url>
 <url><loc>https://drcytometer.github.io/AutoGating/reference/shape.masks.html</loc></url>

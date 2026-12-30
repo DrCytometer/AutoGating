@@ -65,7 +65,7 @@ statistics**.
 | `fc.threshold` | The smallest difference that matters to you (see below) |
 | `run.counts = TRUE` | Test numbers of cells as well as shares |
 | `run.markers = FALSE` | Leave out the marker medians |
-| `run.variance = TRUE` | Table of what explains the variation |
+| `run.variance = TRUE` | ANOVA: test every variable, and show what explains the variation |
 
 ## Reading the result
 
@@ -166,10 +166,23 @@ against a reference population that you choose:
 True concentrations (cells per microlitre) need counting beads or a
 known volume.
 
-## What explains the variation?
+## ANOVA: what explains the variation?
 
-`run.variance = TRUE` divides the variation between samples among the
-columns of the sample table. For three populations of the example:
+An analysis of variance (ANOVA) looks at all columns of the sample table
+together: the group, the person, and each covariate such as batch or
+age. Set `run.variance = TRUE`, or tick **ANOVA: what explains the
+variation** below **Counts too** on the Results page. For every
+population and marker median it gives:
+
+- a test of each variable, allowing for the others, with its false
+  discovery rate. It is a moderated F test (a likelihood ratio test for
+  the person), so it also answers whether three or more groups differ at
+  all. Several samples from one person are allowed for with
+  `pairing.column`;
+- the share of the variation that goes with each variable.
+
+The ANOVA divides the variation between samples among the columns of the
+sample table. For three populations of the example:
 
 | Population                        | Group | Batch | Age | Unexplained |
 |-----------------------------------|-------|-------|-----|-------------|

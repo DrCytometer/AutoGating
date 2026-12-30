@@ -214,7 +214,7 @@ On a two-marker gate add the axis to the name of a setting, for example
 | Setting | Effect |
 |----|----|
 | `threshold.factor` | Multiplies the threshold in raw intensity. 1.2 is a little stricter, 0.8 a little looser. |
-| `tail.fraction` | Strictness of a tail threshold, 0.0001 by default. 0.01 keeps more dim cells. |
+| `tail.fraction` | Strictness of a tail threshold, 0.0001 by default. 0.01 keeps more dim cells. [`set.tail.fraction()`](https://drcytometer.github.io/AutoGating/reference/set.tail.fraction.md) sets it for the whole model. |
 | `axis.lo`, `axis.hi` | Part of the axis searched for the threshold. |
 | `mixture.components` | 2 or 3 populations in a mixture. |
 | `within.x`, `within.y` | Calculate this threshold only on cells positive (`+`) or negative (`-`) for the other marker. |

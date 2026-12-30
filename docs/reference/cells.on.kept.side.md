@@ -7,7 +7,13 @@ apart with the blend threshold of the other marker.
 ## Usage
 
 ``` r
-cells.on.kept.side(gate.def, axis, data, events)
+cells.on.kept.side(
+  gate.def,
+  axis,
+  data,
+  events,
+  tail.fraction = ag.defaults$tail.fraction
+)
 ```
 
 ## Arguments
@@ -27,6 +33,10 @@ cells.on.kept.side(gate.def, axis, data, events)
 - events:
 
   Rows of the gate's parent.
+
+- tail.fraction:
+
+  Tail fraction of the blend threshold.
 
 ## Value
 

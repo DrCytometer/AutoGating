@@ -106,7 +106,8 @@ part of the parent (<code><a href="thresholds.from.above.html">thresholds.from.a
 <span>  axis.limits <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  transforms <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  borrow.below <span class="op">=</span> <span class="fl">0L</span>,</span>
-<span>  tissue <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  tissue <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  tail.fraction <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -170,6 +171,12 @@ always uses the parent.</p></dd>
 microglia, holds no events of samples from other tissues, and is left out
 where all are; the thresholds of its gate are calculated on the samples of
 its tissue.  <code>NULL</code> or "" when not known.</p></dd>
+
+
+<dt id="arg-tail-fraction">tail.fraction<a class="anchor" aria-label="anchor" href="#arg-tail-fraction"></a></dt>
+<dd><p>Tail fraction of the thresholds whose gate has none of
+its own (<code><a href="set.tail.fraction.html">set.tail.fraction</a></code>).  <code>NULL</code> is the default,
+0.0001.</p></dd>
 
 </dl></div>
     <div class="section level2">

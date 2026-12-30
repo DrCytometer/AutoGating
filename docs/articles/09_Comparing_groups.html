@@ -189,7 +189,8 @@ page, and press <strong>Run the statistics</strong>.</p>
 </tr>
 <tr class="even">
 <td><code>run.variance = TRUE</code></td>
-<td>Table of what explains the variation</td>
+<td>ANOVA: test every variable, and show what explains the
+variation</td>
 </tr>
 </tbody>
 </table>
@@ -337,11 +338,24 @@ are tested against a reference population that you choose:</p>
 known volume.</p>
 </div>
 <div class="section level2">
-<h2 id="what-explains-the-variation">What explains the variation?<a class="anchor" aria-label="anchor" href="#what-explains-the-variation"></a>
+<h2 id="anova-what-explains-the-variation">ANOVA: what explains the variation?<a class="anchor" aria-label="anchor" href="#anova-what-explains-the-variation"></a>
 </h2>
-<p><code>run.variance = TRUE</code> divides the variation between
-samples among the columns of the sample table. For three populations of
-the example:</p>
+<p>An analysis of variance (ANOVA) looks at all columns of the sample
+table together: the group, the person, and each covariate such as batch
+or age. Set <code>run.variance = TRUE</code>, or tick <strong>ANOVA:
+what explains the variation</strong> below <strong>Counts too</strong>
+on the Results page. For every population and marker median it
+gives:</p>
+<ul>
+<li>a test of each variable, allowing for the others, with its false
+discovery rate. It is a moderated F test (a likelihood ratio test for
+the person), so it also answers whether three or more groups differ at
+all. Several samples from one person are allowed for with
+<code>pairing.column</code>;</li>
+<li>the share of the variation that goes with each variable.</li>
+</ul>
+<p>The ANOVA divides the variation between samples among the columns of
+the sample table. For three populations of the example:</p>
 <table class="table">
 <thead><tr class="header">
 <th>Population</th>

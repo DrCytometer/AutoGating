@@ -5,7 +5,11 @@ New calculation context
 ## Usage
 
 ``` r
-gate.context(axis.limits = NULL, transforms = NULL)
+gate.context(
+  axis.limits = NULL,
+  transforms = NULL,
+  tail.fraction = ag.defaults$tail.fraction
+)
 ```
 
 ## Arguments
@@ -21,6 +25,11 @@ gate.context(axis.limits = NULL, transforms = NULL)
   [`make.transform`](https://drcytometer.github.io/AutoGating/reference/make.transform.md)),
   needed for threshold factors.
 
+- tail.fraction:
+
+  Tail fraction of the thresholds without one of their own.
+
 ## Value
 
-Environment with `axis.limits`, `transforms` and `notes`.
+Environment with `axis.limits`, `transforms`, `tail.fraction` and
+`notes`.

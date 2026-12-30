@@ -65,7 +65,9 @@
 <h2 class="pkg-version" data-toc-text="0.5.1" id="autogating-051">AutoGating 0.5.1<a class="anchor" aria-label="anchor" href="#autogating-051"></a></h2>
 <div class="section level3">
 <h3 id="new-0-5-1">New<a class="anchor" aria-label="anchor" href="#new-0-5-1"></a></h3>
-<ul><li>A documentation website, with a guide to the app, worked examples of each gate type, advice on training samples and batches, the statistics, and a page on the maths.</li>
+<ul><li>One setting for how strict the tail thresholds of a whole model are: <code><a href="../reference/set.tail.fraction.html">set.tail.fraction()</a></code>, and “Tail strictness” on the Train page of the app, with 0.01% (the default, as before), 0.1%, 1% and 5%. Gates with a tail fraction of their own keep it. <code><a href="../reference/gate.tail.fractions.html">gate.tail.fractions()</a></code> and the gate lists of the app show the value each gate uses. The setting is saved in the <code>.agmodel</code> file.</li>
+<li>The variance table of the app’s Results page is now called “ANOVA: what explains the variation” and is beside “Counts too”.</li>
+<li>A documentation website, with a guide to the app, worked examples of each gate type, advice on training samples and batches, the statistics, and a page on the maths.</li>
 <li>
 <code><a href="../reference/define.gates.html">define.gates()</a></code> and the app flag a gate as “one-sided” when less than 0.1% of its parent’s cells lie on one side of a calculated threshold, which can mean that the threshold missed its population. The gate itself is not changed.</li>
 <li>
@@ -82,13 +84,18 @@
 <div class="section level3">
 <h3 id="faster-0-5-1">Faster<a class="anchor" aria-label="anchor" href="#faster-0-5-1"></a></h3>
 <ul><li>Converting a FlowJo workspace and training a model are two to four times faster than before, with identical results. The densities, mixtures and spreads that are asked for again on the same cells are stored instead of calculated again.</li>
+<li>Making gates for a panel with no channel named as viability no longer takes many minutes. The search for a viability dye among the channels is done once per name.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="fixes-0-5-1">Fixes<a class="anchor" aria-label="anchor" href="#fixes-0-5-1"></a></h3>
-<ul><li>
+<ul><li>The app fits the scale of each channel to its events when it loads an experiment (<code><a href="../reference/auto.transform.html">auto.transform()</a></code>), unless a transformation CSV is given. Before, every channel had the same linear width, which was too wide for many of them. Transforms has a button that fits the scales again.</li>
+<li>Figures show the whole negative population of channels with widely spread negative cells, such as CD3 and CD16 in OMIP-069. The cells below the axis were piled up on its left edge.</li>
+<li>
 <code><a href="../reference/write.population.figure.html">write.population.figure()</a></code> and Save image in the app write pdf and svg files on a Mac without XQuartz too. Svg files are now made with the svglite package.</li>
 <li>Two populations with the same label, such as PD1+ on two cell types, are no longer drawn as one bar in the figures of the prediction and the age model.</li>
 <li>The legend of the enrichment dot plot is no longer cut off when few immune states are tested, nor that of the effect map when few results are significant.</li>
+<li>CD56bright NK cells are cut level on the CD16- side, at the mixture threshold between CD56dim and CD56bright cells. The line used to fall towards low CD16, down to the threshold that parts NK cells from CD56- cells, and took in dim cells there. It still rises over the CD16+ cells.</li>
+<li>CXCR5 and PD-1 thresholds of human Tfh and Tfr cells come from the blend on the CD4 Tconv cells. CXCR5 was cut at the background of NK cells and PD-1 by a tail, both above nearly all positive cells of a blood sample. Models made before have to be built again for both changes.</li>
 </ul></div>
 </div>
     <div class="section level2">

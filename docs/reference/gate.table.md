@@ -21,5 +21,7 @@ gate.table(model, result = NULL)
 ## Value
 
 `data.frame` with number, gate, type, parent, channels, algorithm
-("manual" for a manual threshold), populations (with \\ parent), mode
-and status, in hierarchy order.
+("manual" for a manual threshold), populations (with \\ parent),
+tail.fraction (as text: the tail fraction of each threshold that depends
+on one, marked "own" where the gate sets it), mode and status, in
+hierarchy order.

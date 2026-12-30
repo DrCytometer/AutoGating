@@ -2,6 +2,8 @@
 
 Title, display limits and ticks of every channel, from the panel type
 and transform of each channel (see the file header of `gate_figures.R`).
+A fluorescence axis starts below `expr.min` when more than 0.5% of the
+events lie below it.
 
 ## Usage
 

@@ -4,6 +4,16 @@
 
 ### New
 
+- One setting for how strict the tail thresholds of a whole model are:
+  [`set.tail.fraction()`](https://drcytometer.github.io/AutoGating/reference/set.tail.fraction.md),
+  and “Tail strictness” on the Train page of the app, with 0.01% (the
+  default, as before), 0.1%, 1% and 5%. Gates with a tail fraction of
+  their own keep it.
+  [`gate.tail.fractions()`](https://drcytometer.github.io/AutoGating/reference/gate.tail.fractions.md)
+  and the gate lists of the app show the value each gate uses. The
+  setting is saved in the `.agmodel` file.
+- The variance table of the app’s Results page is now called “ANOVA:
+  what explains the variation” and is beside “Counts too”.
 - A documentation website, with a guide to the app, worked examples of
   each gate type, advice on training samples and batches, the
   statistics, and a page on the maths.
@@ -61,9 +71,21 @@
   times faster than before, with identical results. The densities,
   mixtures and spreads that are asked for again on the same cells are
   stored instead of calculated again.
+- Making gates for a panel with no channel named as viability no longer
+  takes many minutes. The search for a viability dye among the channels
+  is done once per name.
 
 ### Fixes
 
+- The app fits the scale of each channel to its events when it loads an
+  experiment
+  ([`auto.transform()`](https://drcytometer.github.io/AutoGating/reference/auto.transform.md)),
+  unless a transformation CSV is given. Before, every channel had the
+  same linear width, which was too wide for many of them. Transforms has
+  a button that fits the scales again.
+- Figures show the whole negative population of channels with widely
+  spread negative cells, such as CD3 and CD16 in OMIP-069. The cells
+  below the axis were piled up on its left edge.
 - [`write.population.figure()`](https://drcytometer.github.io/AutoGating/reference/write.population.figure.md)
   and Save image in the app write pdf and svg files on a Mac without
   XQuartz too. Svg files are now made with the svglite package.
@@ -73,6 +95,16 @@
 - The legend of the enrichment dot plot is no longer cut off when few
   immune states are tested, nor that of the effect map when few results
   are significant.
+- CD56bright NK cells are cut level on the CD16- side, at the mixture
+  threshold between CD56dim and CD56bright cells. The line used to fall
+  towards low CD16, down to the threshold that parts NK cells from CD56-
+  cells, and took in dim cells there. It still rises over the CD16+
+  cells.
+- CXCR5 and PD-1 thresholds of human Tfh and Tfr cells come from the
+  blend on the CD4 Tconv cells. CXCR5 was cut at the background of NK
+  cells and PD-1 by a tail, both above nearly all positive cells of a
+  blood sample. Models made before have to be built again for both
+  changes.
 
 ## AutoGating 0.5.0
 

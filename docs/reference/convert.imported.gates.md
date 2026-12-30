@@ -15,7 +15,8 @@ convert.imported.gates(
   transforms = list(),
   panel = NULL,
   gates = NULL,
-  species = "human"
+  species = "human",
+  tail.fraction = NULL
 )
 ```
 
@@ -47,6 +48,12 @@ convert.imported.gates(
   Species of the cell types, "human" or "mouse", for the expected marker
   expression
   ([`marker.expression`](https://drcytometer.github.io/AutoGating/reference/marker.expression.md)).
+
+- tail.fraction:
+
+  Tail fraction of the model the gates are for
+  ([`set.tail.fraction`](https://drcytometer.github.io/AutoGating/reference/set.tail.fraction.md));
+  `NULL` is the default.
 
 ## Value
 

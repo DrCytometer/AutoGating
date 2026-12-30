@@ -82,6 +82,10 @@
 
 - [`define.gates()`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)
   : Define and Train Gates
+- [`set.tail.fraction()`](https://drcytometer.github.io/AutoGating/reference/set.tail.fraction.md)
+  : Set Tail Fraction
+- [`gate.tail.fractions()`](https://drcytometer.github.io/AutoGating/reference/gate.tail.fractions.md)
+  : Gate Tail Fractions
 - [`training.set()`](https://drcytometer.github.io/AutoGating/reference/training.set.md)
   : Training Set
 - [`train.boundaries()`](https://drcytometer.github.io/AutoGating/reference/train.boundaries.md)

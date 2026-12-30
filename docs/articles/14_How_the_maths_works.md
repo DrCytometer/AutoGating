@@ -296,10 +296,13 @@ reference population, or with a negative binomial model and the
 quasi-likelihood test of edgeR, with the reference as offset (Robinson
 et al. 2010; Lun et al. 2016).
 
-**Explained variation.** The shares come from variance components
-estimated by restricted maximum likelihood, as in variancePartition
-(Hoffman and Schadt 2016). The variation between people is tested with
-the likelihood ratio of Stram and Lee (1994).
+**ANOVA and explained variation.** Each variable is tested with a
+moderated F test of Type II form: it is added to a model of the other
+variables, and the residual variance of each feature is moderated as
+above. The shares come from variance components estimated by restricted
+maximum likelihood, as in variancePartition (Hoffman and Schadt 2016).
+The variation between people is tested with the likelihood ratio of
+Stram and Lee (1994).
 
 ## 14. Trends
 

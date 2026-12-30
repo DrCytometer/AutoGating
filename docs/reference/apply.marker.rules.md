@@ -10,7 +10,8 @@ apply.marker.rules(
   line,
   channel.map,
   reason = character(0),
-  species = "human"
+  species = "human",
+  types = character(0)
 )
 ```
 
@@ -36,6 +37,11 @@ apply.marker.rules(
 - species:
 
   "human" or "mouse".
+
+- types:
+
+  Named character vector, population key to cell type, of the model's
+  populations.
 
 ## Value
 

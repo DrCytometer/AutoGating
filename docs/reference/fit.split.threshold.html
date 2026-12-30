@@ -19,8 +19,8 @@ the cells below the split one level up in the hierarchy
 (slope.above), which it reaches at the other channel's zero, and
 is flat below zero.  It is flat from the lower point on when
 that tail is not lower, when the cells below the split are themselves at
-zero (closer than one spread), or when the zero or the population above
-is not known.
+zero (closer than one spread), when the zero or the population above
+is not known, or with slope.level.
 Above the upper point the slope eases off to flat, within one
 spread of the negatives (negative.spread).
 With slope.negatives = &quot;auto&quot; there is no boundary, so that the gate
@@ -54,8 +54,8 @@ the cells below the split one level up in the hierarchy
 (slope.above), which it reaches at the other channel's zero, and
 is flat below zero.  It is flat from the lower point on when
 that tail is not lower, when the cells below the split are themselves at
-zero (closer than one spread), or when the zero or the population above
-is not known.
+zero (closer than one spread), when the zero or the population above
+is not known, or with slope.level.
 Above the upper point the slope eases off to flat, within one
 spread of the negatives (negative.spread).
 With slope.negatives = &quot;auto&quot; there is no boundary, so that the gate
@@ -152,8 +152,8 @@ the cells below the split one level up in the hierarchy
 (<code>slope.above</code>), which it reaches at the other channel's zero, and
 is flat below zero.  It is flat from the lower point on when
 that tail is not lower, when the cells below the split are themselves at
-zero (closer than one spread), or when the zero or the population above
-is not known.</p></li>
+zero (closer than one spread), when the zero or the population above
+is not known, or with <code>slope.level</code>.</p></li>
 <li><p>Above the upper point the slope eases off to flat, within one
 spread of the negatives (<code><a href="negative.spread.html">negative.spread</a></code>).</p></li>
 </ol><p>With <code>slope.negatives = "auto"</code> there is no boundary, so that the gate
@@ -195,7 +195,9 @@ a fraction can be so few that they are a good part of the brightest 0.1\<!-- %. 
 <dd><p>Named list: <code>tail.fraction</code>, <code>axis.lo</code>,
 <code>axis.hi</code>, <code>mixture.components</code>, <code>mixture.cut</code>,
 <code>slope.min.events</code> (fewest events on each side), <code>slope.zero</code>
-(zero of the other channel in display units) and <code>slope.above</code>
+(zero of the other channel in display units), <code>slope.level</code>
+(<code>TRUE</code> for a line that stays level below the lower point, for a
+threshold between dim and bright cells) and <code>slope.above</code>
 (matrix of separation and other channel values, the events of the
 population above the gate's parent).  <code><a href="sloped.knots.html">sloped.knots</a></code> sets the
 last two.</p></dd>

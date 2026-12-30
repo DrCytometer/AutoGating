@@ -24,8 +24,8 @@ that never falls towards higher values of the other marker:
     (`slope.above`), which it reaches at the other channel's zero, and
     is flat below zero. It is flat from the lower point on when that
     tail is not lower, when the cells below the split are themselves at
-    zero (closer than one spread), or when the zero or the population
-    above is not known.
+    zero (closer than one spread), when the zero or the population above
+    is not known, or with `slope.level`.
 
 5.  Above the upper point the slope eases off to flat, within one spread
     of the negatives
@@ -71,8 +71,10 @@ fit.split.threshold(values, cond, algorithm, params = list())
   Named list: `tail.fraction`, `axis.lo`, `axis.hi`,
   `mixture.components`, `mixture.cut`, `slope.min.events` (fewest events
   on each side), `slope.zero` (zero of the other channel in display
-  units) and `slope.above` (matrix of separation and other channel
-  values, the events of the population above the gate's parent).
+  units), `slope.level` (`TRUE` for a line that stays level below the
+  lower point, for a threshold between dim and bright cells) and
+  `slope.above` (matrix of separation and other channel values, the
+  events of the population above the gate's parent).
   [`sloped.knots`](https://drcytometer.github.io/AutoGating/reference/sloped.knots.md)
   sets the last two.
 

@@ -216,9 +216,28 @@ sensitive to outliers.</li>
 <code>robust_tail</code> uses the whole lower side to measure the
 width. It is steadier, and is the one to use for a new gate.</li>
 </ul>
-<p><code>tail.fraction</code> sets the strictness. Try 0.01 if dim
-positive cells are being lost, or 0.0001 if negatives are getting
-in.</p>
+<p>The tail fraction sets the strictness: the share of the negatives
+allowed above the threshold. The default is 0.0001 (0.01%). Use a larger
+one, such as 0.001, 0.01 or 0.05, if dim positive cells are being lost.
+One setting covers the whole model:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/set.tail.fraction.html">set.tail.fraction</a></span><span class="op">(</span> <span class="va">model</span>, <span class="fl">0.01</span> <span class="op">)</span></span>
+<span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/define.gates.html">define.gates</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">ap</span>, <span class="va">model</span> <span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="../reference/gate.tail.fractions.html">gate.tail.fractions</a></span><span class="op">(</span> <span class="va">model</span> <span class="op">)</span>    <span class="co"># the value of each threshold, and whether it is used</span></span></code></pre></div>
+<p>In the app it is <strong>Tail strictness</strong> on the Train page,
+and the gate list shows the value of each gate. The setting also moves
+blend and sloped thresholds, which are partly tails. Straight mixture
+thresholds and the scatter gates do not depend on it.</p>
+<p>A gate can have a value of its own,
+<code>gate.param$tail.fraction</code>, which goes before that of the
+model. <code><a href="../reference/build.gating.model.html">build.gating.model()</a></code> gives 0.01 to the gates of
+human regulatory T cells, conventional CD8 T cells and NK cells, whose
+cells are often dim, and to the second cuts that clean up rare
+populations. The app marks such values “own”.</p>
+<p>The setting is saved with the model. Honeychrome applies the trained
+thresholds, but uses its own default if it calculates the gates
+again.</p>
 <p><strong>Goes wrong</strong> when the negative peak is not the
 negative peak. If almost all cells are positive, the “tail” is drawn
 from the positive cells. AutoGating checks for this with the expected

@@ -34,8 +34,10 @@ thresholds.by.shape(gate.def, data, result, by.name, ctx)
 
 ## Value
 
-List with `gate.def`, the definition to calculate, and `text`, a named
-character vector with what was found on each axis that was changed.
+List with `gate.def`, the definition to calculate; `text`, a named
+character vector with what was found on each axis that was changed; and
+`edge`, the axes whose threshold was set at the edge of negative cells
+around zero.
 
 ## Details
 

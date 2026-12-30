@@ -100,8 +100,31 @@ expected above it.
 - `robust_tail` uses the whole lower side to measure the width. It is
   steadier, and is the one to use for a new gate.
 
-`tail.fraction` sets the strictness. Try 0.01 if dim positive cells are
-being lost, or 0.0001 if negatives are getting in.
+The tail fraction sets the strictness: the share of the negatives
+allowed above the threshold. The default is 0.0001 (0.01%). Use a larger
+one, such as 0.001, 0.01 or 0.05, if dim positive cells are being lost.
+One setting covers the whole model:
+
+\
+`model`` ``<-`` `[`set.tail.fraction`](https://drcytometer.github.io/AutoGating/reference/set.tail.fraction.md)`(`` ``model``, ``0.01`` ``)`\
+`model`` ``<-`` `[`define.gates`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)`(`` ``fcs.setup``, ``ap``, ``model`` ``)`\
+\
+[`gate.tail.fractions`](https://drcytometer.github.io/AutoGating/reference/gate.tail.fractions.md)`(`` ``model`` ``)``    ``# the value of each threshold, and whether it is used`
+
+In the app it is **Tail strictness** on the Train page, and the gate
+list shows the value of each gate. The setting also moves blend and
+sloped thresholds, which are partly tails. Straight mixture thresholds
+and the scatter gates do not depend on it.
+
+A gate can have a value of its own, `gate.param$tail.fraction`, which
+goes before that of the model.
+[`build.gating.model()`](https://drcytometer.github.io/AutoGating/reference/build.gating.model.md)
+gives 0.01 to the gates of human regulatory T cells, conventional CD8 T
+cells and NK cells, whose cells are often dim, and to the second cuts
+that clean up rare populations. The app marks such values “own”.
+
+The setting is saved with the model. Honeychrome applies the trained
+thresholds, but uses its own default if it calculates the gates again.
 
 **Goes wrong** when the negative peak is not the negative peak. If
 almost all cells are positive, the “tail” is drawn from the positive

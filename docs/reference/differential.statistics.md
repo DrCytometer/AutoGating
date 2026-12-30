@@ -126,7 +126,8 @@ differential.statistics(
 
 - run.variance:
 
-  Also work out how much of the variation goes with each variable
+  Also run an analysis of variance (ANOVA): an F test of each variable,
+  and how much of the variation goes with it
   ([`variance.table`](https://drcytometer.github.io/AutoGating/reference/variance.table.md)).
 
 - run.markers:

@@ -68,7 +68,11 @@
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">gate.context</span><span class="op">(</span>axis.limits <span class="op">=</span> <span class="cn">NULL</span>, transforms <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">gate.context</span><span class="op">(</span></span>
+<span>  axis.limits <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  transforms <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  tail.fraction <span class="op">=</span> <span class="va">ag.defaults</span><span class="op">$</span><span class="va">tail.fraction</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -85,11 +89,16 @@ range).</p></dd>
 <dd><p>Named list channel -&gt; transform parameters (see
 <code><a href="make.transform.html">make.transform</a></code>), needed for threshold factors.</p></dd>
 
+
+<dt id="arg-tail-fraction">tail.fraction<a class="anchor" aria-label="anchor" href="#arg-tail-fraction"></a></dt>
+<dd><p>Tail fraction of the thresholds without one of their
+own.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>Environment with <code>axis.limits</code>, <code>transforms</code> and
-<code>notes</code>.</p>
+    <p>Environment with <code>axis.limits</code>, <code>transforms</code>,
+<code>tail.fraction</code> and <code>notes</code>.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

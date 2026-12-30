@@ -86,7 +86,8 @@ trained on (e.g. the gate-calculation samples).</p>
 <span>  transforms <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  panel <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  gates <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  species <span class="op">=</span> <span class="st">"human"</span></span>
+<span>  species <span class="op">=</span> <span class="st">"human"</span>,</span>
+<span>  tail.fraction <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -120,6 +121,11 @@ population.</p></dd>
 <dt id="arg-species">species<a class="anchor" aria-label="anchor" href="#arg-species"></a></dt>
 <dd><p>Species of the cell types, "human" or "mouse", for the
 expected marker expression (<code><a href="marker.expression.html">marker.expression</a></code>).</p></dd>
+
+
+<dt id="arg-tail-fraction">tail.fraction<a class="anchor" aria-label="anchor" href="#arg-tail-fraction"></a></dt>
+<dd><p>Tail fraction of the model the gates are for
+(<code><a href="set.tail.fraction.html">set.tail.fraction</a></code>); <code>NULL</code> is the default.</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -52,11 +52,12 @@ For a first try, use them all.
 
 The Transforms page.
 
-Each channel is shown with its scale. If you have a FlowJo workspace or
-a SpectroFlo experiment, load its scales at the top left. Otherwise go
-through the channels. The negative cells should form one smooth peak,
-with little piled up at the left edge. Change **W** if they do not (see
-[Input Files and
+Each channel is shown with its scale. The scales were fitted to the data
+when you loaded the experiment, unless you gave a transformation CSV. If
+you have a FlowJo workspace or a SpectroFlo experiment, load its scales
+at the top left. Otherwise look through the channels. The negative cells
+should form one smooth peak, with little piled up at the left edge.
+Change **W** if they do not (see [Input Files and
 Scales](https://drcytometer.github.io/AutoGating/articles/03_Inputs_and_scales.md)).
 
 Do this before making gates.
@@ -141,6 +142,12 @@ The Train page.
 Gates are calculated as soon as they are made. Press **Calculate every
 gate** after loading a model from another batch, or after changing the
 training samples.
+
+**Tail strictness** sets how many negative cells the tail thresholds of
+all gates allow: 0.01% (the default), 0.1%, 1% or 5%. The gate list
+shows the value each gate uses, marked “own” where a gate has its own.
+See [Threshold
+Algorithms](https://drcytometer.github.io/AutoGating/articles/06_Threshold_algorithms.md).
 
 **Test the gates between donors** shows which gates depend on who was in
 the training. **Draw every gate** shows all figures together. See

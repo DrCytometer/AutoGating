@@ -90,6 +90,8 @@ There are three ways to set the scales. We recommend them in this order:
     workspace, or a SpectroFlo experiment or worksheet.
 2.  **Fit them to the data** with
     [`auto.transform()`](https://drcytometer.github.io/AutoGating/reference/auto.transform.md).
+    The app does this when it loads an experiment without a
+    transformation CSV.
 3.  **Set them by hand** on the Transforms page of the app, where you
     see the effect on any population.
 
