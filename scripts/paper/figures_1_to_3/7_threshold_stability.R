@@ -1,0 +1,4 @@
+suppressMessages(pkgload::load_all(Sys.getenv( "AUTOGATING_DIR" ),quiet=TRUE)); D<-readRDS("out/fig_data.rds")
+A<-D$act; for(k in list(c("CCR4","CD4 Treg"),c("CXCR3","CD4 Treg"),c("ICOS","CD4 Treg"),c("PD1","CD8"),c("CXCR3","CD8"),c("KLRG1","CD8"))){ m<-k[1];p<-k[2];alg<-A$alg[A$marker==m&A$parent==p]; f<-D$fmo[[m]][[p]][,m]
+for(src in c("pooled",names(D$donors))){ v<-if(src=="pooled") D$pooled[[p]][,m] else D$donors[[src]][[p]][,m]; set.seed(1); h<-replicate(10,as.numeric(compute.threshold(sample(v,length(v)/2),alg,list())))
+cat(sprintf("%-6s %-9s %-7s %-10s FMO99.5 %.3f | all %.3f | ten halves %.3f-%.3f\n",m,p,alg,src,quantile(f,.995),compute.threshold(v,alg,list()),min(h),max(h)))}}

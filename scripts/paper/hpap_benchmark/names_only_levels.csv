@@ -1,0 +1,29 @@
+level,label,reference,populations
+L1,Granulocytes,Granulocytes,Neutrophil;Eosinophil
+L1,B cells,B cells,B cell
+L1,T cells,T cells,T cell
+L1,Monocytes,Monocytes,CD14 Monocyte;CD14+CD16+ Monocyte
+L1,NK cells,NK cells,NK
+L1,DCs,DCs,DC
+L1,ILCs,ILCs,ILC
+L1,HSCs,HSCs,HSC
+L2,Eosinophils,Eosinophils,Eosinophil
+L2,Neutrophils,Neutrophils,Neutrophil
+L2,B plasmablasts,B plasmablasts,Plasmablast
+L2,B CD27+,B CD27+,Resting memory B cell;Activated memory B cell
+L2,CD4 Treg,CD4 Treg,CD4 Treg
+L2,CD4 naive,CD4 Tnaive1;CD4 Tnaive1-,Naive CD4 Tconv
+L2,CD4 Tcm,CD4 Tcm,CD4 Tconv CM
+L2,CD4 Tem,CD4 Tem,CD4 Tconv EM
+L2,CD4 Temra,CD4 Temra,CD4 Tconv TEMRA
+L2,CD8 naive,CD8 Tnaive1;CD8 Tnaive1-,Naive CD8 Tconv
+L2,CD8 Tcm,CD8 Tcm,CD8 Tconv CM
+L2,CD8 Tem,CD8 Tem,CD8 Tconv EM
+L2,CD8 Temra,CD8 Temra,CD8 Tconv TEMRA
+L2,Monocytes,Monocytes,CD14 Monocyte;CD14+CD16+ Monocyte
+L2,NK CD56bright,NK CD56briCD16-;NK CD56briCD16+,CD56bright NK
+L2,NK CD56dim,NK CD56dimCD16+,CD56dim NK
+L2,pDC,pDC,pDC
+L2,cDC,cDC,cDC
+L2,ILCs,ILCs,ILC
+L2,HSCs,HSCs,HSC

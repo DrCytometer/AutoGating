@@ -1,0 +1,40 @@
+level,label,autogating,flowjo
+L1,Granulocytes,granulocytes/Eosinophils;granulocytes/Neutrophils,Single Cells/CD45+/CD15+ granulocytes/Eosinophils;Single Cells/CD45+/CD15+ granulocytes/Neutrophils
+L1,B cells,lineage/B cells,Single Cells/CD45+/PBMC/B cells
+L1,T cells,lineage/T cells,Single Cells/CD45+/PBMC/T cells
+L1,Monocytes,monocytes/Monocytes,Single Cells/CD45+/PBMC/CD3-CD19-/Monocytes-other/Monocytes
+L1,NK cells,nk.scatter/NK cells,Single Cells/CD45+/PBMC/CD3-CD19-/Non-Monocytes/NK-other/NK cells
+L1,DCs,dc/DCs,Single Cells/CD45+/PBMC/CD3-CD19-/Non-Monocytes/non-NK/DCs
+L1,ILCs,ilc/ILCs,Single Cells/CD45+/PBMC/CD3-CD19-/Non-Monocytes/non-NK/CD14-DR-/ILCs
+L1,HSCs,hsc/HSCs,Single Cells/CD45+/PBMC/CD3-CD19-/Non-Monocytes/non-NK/CD14-DR-/Immature Granulocytes/HSCs
+L1,Other,cd45/CD45+,Single Cells/CD45+
+L2,Eosinophils,granulocytes/Eosinophils,Single Cells/CD45+/CD15+ granulocytes/Eosinophils
+L2,Neutrophils,granulocytes/Neutrophils,Single Cells/CD45+/CD15+ granulocytes/Neutrophils
+L2,B plasmablasts,b.plasmablasts/plasmablasts,Single Cells/CD45+/PBMC/B cells/Plasmablasts
+L2,B CD27+,b.cd69/CD27+,Single Cells/CD45+/PBMC/B cells/CD27+
+L2,B CD27-,lineage/B cells,Single Cells/CD45+/PBMC/B cells
+L2,CD4 Treg,cd4.treg/Tregs,Single Cells/CD45+/PBMC/T cells/CD4+/Memory-Exp/Tregs
+L2,CD4 gcTfh,cd4.tfh/gcTfh,Single Cells/CD45+/PBMC/T cells/CD4+/Memory-Exp/gcTfh
+L2,CD4 mTfh,cd4.tfh/mTfh,Single Cells/CD45+/PBMC/T cells/CD4+/Memory-Exp/mTfh
+L2,CD4 Tnaive1,cd4.tn/Tnaive1,Single Cells/CD45+/PBMC/T cells/CD4+/Tnaive/Tnaive1
+L2,CD4 Tnaive1-,cd4.tn/Tnaive1-,Single Cells/CD45+/PBMC/T cells/CD4+/Tnaive/Tnaive1-
+L2,CD4 Tcm,cd4.memory/Tcm,Single Cells/CD45+/PBMC/T cells/CD4+/Tcm
+L2,CD4 Tem,cd4.memory/Tem,Single Cells/CD45+/PBMC/T cells/CD4+/Tem
+L2,CD4 Temra,cd4.memory/Temra,Single Cells/CD45+/PBMC/T cells/CD4+/Temra
+L2,CD8 Tnaive1,cd8.tn/Tnaive1,Single Cells/CD45+/PBMC/T cells/CD8+/Tnaive/Tnaive1
+L2,CD8 Tnaive1-,cd8.tn/Tnaive1-,Single Cells/CD45+/PBMC/T cells/CD8+/Tnaive/Tnaive1-
+L2,CD8 Tcm,cd8.memory/Tcm,Single Cells/CD45+/PBMC/T cells/CD8+/Tcm
+L2,CD8 Tem,cd8.memory/Tem,Single Cells/CD45+/PBMC/T cells/CD8+/Tem
+L2,CD8 Temra,cd8.memory/Temra,Single Cells/CD45+/PBMC/T cells/CD8+/Temra
+L2,T other,lineage/T cells,Single Cells/CD45+/PBMC/T cells
+L2,Monocytes,monocytes/Monocytes,Single Cells/CD45+/PBMC/CD3-CD19-/Monocytes-other/Monocytes
+L2,NK CD56briCD16-,nk.subsets/CD56briCD16-,Single Cells/CD45+/PBMC/CD3-CD19-/Non-Monocytes/NK-other/NK cells/CD56briCD16-
+L2,NK CD56briCD16+,nk.subsets/CD56briCD16+,Single Cells/CD45+/PBMC/CD3-CD19-/Non-Monocytes/NK-other/NK cells/CD56briCD16+
+L2,NK CD56dimCD16+,nk.subsets/CD56dimCD16+,Single Cells/CD45+/PBMC/CD3-CD19-/Non-Monocytes/NK-other/NK cells/CD56dimCD16+
+L2,NK other,nk.scatter/NK cells,Single Cells/CD45+/PBMC/CD3-CD19-/Non-Monocytes/NK-other/NK cells
+L2,pDC,dc.subsets/plasmacytoid,Single Cells/CD45+/PBMC/CD3-CD19-/Non-Monocytes/non-NK/DCs/plasmacytoid
+L2,cDC,dc.subsets/conventional,Single Cells/CD45+/PBMC/CD3-CD19-/Non-Monocytes/non-NK/DCs/conventional
+L2,DC other,dc/DCs,Single Cells/CD45+/PBMC/CD3-CD19-/Non-Monocytes/non-NK/DCs
+L2,ILCs,ilc/ILCs,Single Cells/CD45+/PBMC/CD3-CD19-/Non-Monocytes/non-NK/CD14-DR-/ILCs
+L2,HSCs,hsc/HSCs,Single Cells/CD45+/PBMC/CD3-CD19-/Non-Monocytes/non-NK/CD14-DR-/Immature Granulocytes/HSCs
+L2,Other,cd45/CD45+,Single Cells/CD45+

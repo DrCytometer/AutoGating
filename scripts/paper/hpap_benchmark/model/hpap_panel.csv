@@ -1,0 +1,29 @@
+dye,antigen,type
+FSC-A,FSC-A,scatter
+FSC-H,FSC-H,scatter
+SSC-A,SSC-A,scatter
+Time,Time,time
+FJComp-379_28 UV-A,CD11c,lineage
+FJComp-450_50 Violet-A,PD1,activation
+FJComp-470_15 Violet-A,CD14,lineage
+FJComp-515_20 Blue-A,CD15,lineage
+FJComp-515_20 Violet-A,LiveDead,lineage
+FJComp-515_30 UV-A,CD8,lineage
+FJComp-586_15 UV-A,CD45RA,lineage
+FJComp-586_15 Violet-A,CD56,lineage
+FJComp-586_15 YG-A,CD123,lineage
+FJComp-610_20 Violet-A,HLA-DR,activation
+FJComp-610_20 YG-A,CD127,lineage
+FJComp-660_20 Red-A,CXCR5,lineage
+FJComp-660_20 UV-A,CD38,activation
+FJComp-660_20 Violet-A,CD27,lineage
+FJComp-660_40 YG-A,CD69,activation
+FJComp-710_50 Violet-A,CD16,lineage
+FJComp-710_50 YG-A,CD34,lineage
+FJComp-730_45 Red-A,CD45,lineage
+FJComp-740_35 UV-A,CD25,activation
+FJComp-780_60 Blue-A,CD4,lineage
+FJComp-780_60 Red-A,CCR7,lineage
+FJComp-780_60 YG-A,CD21,lineage
+FJComp-800_30 Violet-A,CD19,lineage
+FJComp-820_60 UV-A,CD3,lineage
