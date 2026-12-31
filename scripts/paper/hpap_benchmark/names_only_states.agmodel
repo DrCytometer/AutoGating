@@ -1,0 +1,2300 @@
+{
+  "format_version": 2,
+  "metadata": {
+    "created": "2026-12-30T17:33:12",
+    "autogating_version": "0.5.1",
+    "n_gates": 93,
+    "n_populations": 108,
+    "species": "human",
+    "backgating": true
+  },
+  "gate_definitions": [
+    {
+      "gate_name": "Cells",
+      "gate_number": 1,
+      "gate_type": "free",
+      "gate_marker_x": "FSC-A",
+      "gate_marker_y": "SSC-A",
+      "parent_gate": null,
+      "parent_popul": "root",
+      "populations": {
+        "Cells": {
+          "label": "Cells",
+          "region": "inside"
+        }
+      },
+      "algorithm": "landmarks",
+      "gate_param": {
+        "landmarks": {
+          "markers": {
+            "CD3": "FJComp-820_60 UV-A",
+            "CD4": "FJComp-780_60 Blue-A",
+            "CD14": "FJComp-470_15 Violet-A",
+            "CD16": "FJComp-710_50 Violet-A",
+            "CD56": "FJComp-586_15 Violet-A"
+          },
+          "viability": "FJComp-515_20 Violet-A",
+          "cd45": "FJComp-730_45 Red-A"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Single cells",
+      "gate_number": 2,
+      "gate_type": "singlets",
+      "gate_marker_x": "FSC-A",
+      "gate_marker_y": "FSC-H",
+      "parent_gate": "Cells",
+      "parent_popul": "Cells",
+      "populations": {
+        "Single cells": {
+          "label": "Single cells",
+          "region": "inside"
+        }
+      },
+      "algorithm": "singlets_mixture",
+      "gate_param": {},
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Viable cells",
+      "gate_number": 3,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-515_20 Violet-A",
+      "gate_marker_y": "SSC-A",
+      "parent_gate": "Single cells",
+      "parent_popul": "Single cells",
+      "populations": {
+        "Viable cells": {
+          "label": "Viable cells",
+          "region": "below"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "boundary_shape": "sloped",
+        "slope_negatives": "main"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Leukocyte",
+      "gate_number": 4,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-730_45 Red-A",
+      "gate_marker_y": null,
+      "parent_gate": "Viable cells",
+      "parent_popul": "Viable cells",
+      "populations": {
+        "Leukocyte": {
+          "label": "Leukocyte",
+          "region": "above"
+        }
+      },
+      "algorithm": "mixture",
+      "gate_param": {
+        "negatives_may_lack": true
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Non-T non-B & T cell & B cell",
+      "gate_number": 5,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-800_30 Violet-A",
+      "gate_marker_y": "FJComp-820_60 UV-A",
+      "parent_gate": "Leukocyte",
+      "parent_popul": "Leukocyte",
+      "populations": {
+        "Non-T non-B": {
+          "label": "Non-T non-B",
+          "region": "x-y-"
+        },
+        "T cell": {
+          "label": "T cell",
+          "region": "x-y+"
+        },
+        "B cell": {
+          "label": "B cell",
+          "region": "x+y-"
+        }
+      },
+      "algorithm": "mixture",
+      "gate_param": {
+        "algorithm_x": "mixture",
+        "expected_x": "mixture",
+        "algorithm_y": "mixture",
+        "expected_y": "mixture",
+        "boundary_shape_x": "sloped",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "auto"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Non-granulocyte",
+      "gate_number": 6,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-515_20 Blue-A",
+      "gate_marker_y": null,
+      "parent_gate": "Non-T non-B & T cell & B cell",
+      "parent_popul": "Non-T non-B",
+      "populations": {
+        "Non-granulocyte": {
+          "label": "Non-granulocyte",
+          "region": "below"
+        }
+      },
+      "algorithm": "mixture",
+      "gate_param": {},
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD14 Monocyte & CD14+CD16+ Monocyte",
+      "gate_number": 7,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-470_15 Violet-A",
+      "gate_marker_y": "FJComp-710_50 Violet-A",
+      "parent_gate": "Non-T non-B & T cell & B cell",
+      "parent_popul": "Non-T non-B",
+      "populations": {
+        "CD14 Monocyte": {
+          "label": "CD14 Monocyte",
+          "region": "x+y-"
+        },
+        "CD14+CD16+ Monocyte": {
+          "label": "CD14+CD16+ Monocyte",
+          "region": "x+y+"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "algorithm_x": "robust_tail",
+        "expected_x": "robust_tail",
+        "algorithm_y": "mixture",
+        "expected_y": "mixture",
+        "boundary_shape_x": "sloped",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "auto"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Neutrophil & Eosinophil",
+      "gate_number": 8,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-515_20 Blue-A",
+      "gate_marker_y": "FJComp-710_50 Violet-A",
+      "parent_gate": "Non-T non-B & T cell & B cell",
+      "parent_popul": "Non-T non-B",
+      "populations": {
+        "Neutrophil": {
+          "label": "Neutrophil",
+          "region": "x+y+"
+        },
+        "Eosinophil": {
+          "label": "Eosinophil",
+          "region": "x+y-"
+        }
+      },
+      "algorithm": "mixture",
+      "gate_param": {
+        "algorithm_x": "mixture",
+        "algorithm_y": "mixture",
+        "expected_y": "mixture",
+        "boundary_shape_x": "sloped",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "auto"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 & CD8",
+      "gate_number": 9,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-780_60 Blue-A",
+      "gate_marker_y": "FJComp-515_30 UV-A",
+      "parent_gate": "Non-T non-B & T cell & B cell",
+      "parent_popul": "T cell",
+      "populations": {
+        "CD4": {
+          "label": "CD4",
+          "region": "x+y-"
+        },
+        "CD8": {
+          "label": "CD8",
+          "region": "x-y+"
+        }
+      },
+      "algorithm": "mixture",
+      "gate_param": {
+        "algorithm_x": "mixture",
+        "expected_x": "mixture",
+        "algorithm_y": "mixture",
+        "expected_y": "mixture",
+        "boundary_shape_x": "sloped",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "auto"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Activated memory B cell & Resting memory B cell",
+      "gate_number": 10,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-780_60 YG-A",
+      "gate_marker_y": "FJComp-660_20 Violet-A",
+      "parent_gate": "Non-T non-B & T cell & B cell",
+      "parent_popul": "B cell",
+      "populations": {
+        "Activated memory B cell": {
+          "label": "Activated memory B cell",
+          "region": "x-y+"
+        },
+        "Resting memory B cell": {
+          "label": "Resting memory B cell",
+          "region": "x+y+"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "algorithm_x": "replicate",
+        "replicate_x": {
+          "population": "Non-T non-B & T cell & B cell/T cell",
+          "algorithm": "robust_tail"
+        },
+        "algorithm_y": "replicate",
+        "replicate_y": {
+          "population": "NK/NK",
+          "algorithm": "robust_tail"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD27+CD38+ B cell",
+      "gate_number": 11,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-660_20 Violet-A",
+      "gate_marker_y": "FJComp-660_20 UV-A",
+      "parent_gate": "Non-T non-B & T cell & B cell",
+      "parent_popul": "B cell",
+      "populations": {
+        "CD27+CD38+ B cell": {
+          "label": "CD27+CD38+ B cell",
+          "region": "x+y+"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "algorithm_x": "replicate",
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "robust_tail"
+        },
+        "algorithm_y": "mixture",
+        "mixture_components_y": 3,
+        "mixture_cut_y": "upper",
+        "boundary_shape_x": "sloped",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "auto",
+        "outline": "bright",
+        "outline_bright": "y"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "B cell CXCR5+",
+      "gate_number": 12,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Red-A",
+      "gate_marker_y": null,
+      "parent_gate": "Non-T non-B & T cell & B cell",
+      "parent_popul": "B cell",
+      "populations": {
+        "B cell CXCR5+": {
+          "label": "B cell CXCR5+",
+          "region": "above"
+        }
+      },
+      "algorithm": "mixture",
+      "gate_param": {
+        "expected_x": "mixture"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "B cell CD69+",
+      "gate_number": 13,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_40 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "Non-T non-B & T cell & B cell",
+      "parent_popul": "B cell",
+      "populations": {
+        "B cell CD69+": {
+          "label": "B cell CD69+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "B cell CD11c+",
+      "gate_number": 14,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-379_28 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "Non-T non-B & T cell & B cell",
+      "parent_popul": "B cell",
+      "populations": {
+        "B cell CD11c+": {
+          "label": "B cell CD11c+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "Non-T non-B & T cell & B cell/T cell",
+          "algorithm": "robust_tail"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD3-negative cell",
+      "gate_number": 15,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-820_60 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "Non-granulocyte",
+      "parent_popul": "Non-granulocyte",
+      "populations": {
+        "CD3-negative cell": {
+          "label": "CD3-negative cell",
+          "region": "below"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "tail_fraction": 0.01,
+        "clean_up": true,
+        "boundary_shape": "straight",
+        "replicate_x": {
+          "population": "Non-T non-B & T cell & B cell/B cell",
+          "algorithm": "robust_tail"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "NK",
+      "gate_number": 16,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-470_15 Violet-A",
+      "gate_marker_y": "FJComp-586_15 Violet-A",
+      "parent_gate": "Non-granulocyte",
+      "parent_popul": "Non-granulocyte",
+      "populations": {
+        "NK": {
+          "label": "NK",
+          "region": "x-y+"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "algorithm_x": "robust_tail",
+        "expected_x": "robust_tail",
+        "algorithm_y": "blend",
+        "expected_y": "blend",
+        "tail_fraction": 0.01,
+        "boundary_shape_x": "sloped",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "auto"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "HLA-DR+CD14-",
+      "gate_number": 17,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-470_15 Violet-A",
+      "gate_marker_y": "FJComp-610_20 Violet-A",
+      "parent_gate": "Non-granulocyte",
+      "parent_popul": "Non-granulocyte",
+      "populations": {
+        "HLA-DR+CD14-": {
+          "label": "HLA-DR+CD14-",
+          "region": "x-y+"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "algorithm_x": "robust_tail",
+        "expected_x": "robust_tail",
+        "algorithm_y": "replicate",
+        "replicate_y": {
+          "population": "Non-T non-B & T cell & B cell/Non-T non-B",
+          "algorithm": "mixture"
+        },
+        "boundary_shape_x": "sloped",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "auto"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "DC",
+      "gate_number": 18,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-710_50 Violet-A",
+      "gate_marker_y": "FJComp-586_15 Violet-A",
+      "parent_gate": "HLA-DR+CD14-",
+      "parent_popul": "HLA-DR+CD14-",
+      "populations": {
+        "DC": {
+          "label": "DC",
+          "region": "x-y-"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "algorithm_x": "replicate",
+        "replicate_x": {
+          "population": "Non-T non-B & T cell & B cell/Non-T non-B",
+          "algorithm": "mixture"
+        },
+        "algorithm_y": "blend",
+        "expected_y": "blend",
+        "boundary_shape_x": "sloped",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "auto"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv & CD4 Treg",
+      "gate_number": 19,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-610_20 YG-A",
+      "gate_marker_y": "FJComp-740_35 UV-A",
+      "parent_gate": "CD4 & CD8",
+      "parent_popul": "CD4",
+      "populations": {
+        "CD4 Tconv": {
+          "label": "CD4 Tconv",
+          "region": "x-y-|x+y-|x+y+"
+        },
+        "CD4 Treg": {
+          "label": "CD4 Treg",
+          "region": "x-y+"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "algorithm_x": "blend",
+        "expected_x": "blend",
+        "algorithm_y": "blend",
+        "expected_y": "blend",
+        "tail_fraction": 0.01,
+        "boundary_shape_x": "sloped",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "auto"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "gate_number": 20,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-780_60 Red-A",
+      "gate_marker_y": "FJComp-586_15 UV-A",
+      "parent_gate": "CD4 & CD8",
+      "parent_popul": "CD8",
+      "populations": {
+        "CD8 Tconv EM": {
+          "label": "CD8 Tconv EM",
+          "region": "x-y-"
+        },
+        "Naïve CD8 Tconv": {
+          "label": "Naïve CD8 Tconv",
+          "region": "x+y+"
+        },
+        "CD8 Tconv CM": {
+          "label": "CD8 Tconv CM",
+          "region": "x+y-"
+        },
+        "CD8 Tconv TEMRA": {
+          "label": "CD8 Tconv TEMRA",
+          "region": "x-y+"
+        }
+      },
+      "algorithm": "mixture",
+      "gate_param": {
+        "algorithm_x": "mixture",
+        "algorithm_y": "mixture",
+        "within_x": "-",
+        "mixture_components_y": 3,
+        "mixture_cut_y": "lower",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "auto"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Plasmablast",
+      "gate_number": 21,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD27+CD38+ B cell",
+      "parent_popul": "CD27+CD38+ B cell",
+      "populations": {
+        "Plasmablast": {
+          "label": "Plasmablast",
+          "region": "above"
+        }
+      },
+      "algorithm": "mixture",
+      "gate_param": {},
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Lineage-negative cell",
+      "gate_number": 22,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-379_28 UV-A",
+      "gate_marker_y": "FJComp-470_15 Violet-A",
+      "parent_gate": "CD3-negative cell",
+      "parent_popul": "CD3-negative cell",
+      "populations": {
+        "Lineage-negative cell": {
+          "label": "Lineage-negative cell",
+          "region": "x-y-"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "tail_fraction": 0.01,
+        "clean_up": true,
+        "boundary_shape_x": "straight",
+        "algorithm_x": "replicate",
+        "replicate_x": {
+          "population": "Non-T non-B & T cell & B cell/T cell",
+          "algorithm": "robust_tail"
+        },
+        "boundary_shape_y": "straight",
+        "algorithm_y": "replicate",
+        "replicate_y": {
+          "population": "Non-T non-B & T cell & B cell/T cell",
+          "algorithm": "robust_tail"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD127+HLA-DR-",
+      "gate_number": 23,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-610_20 YG-A",
+      "gate_marker_y": "FJComp-610_20 Violet-A",
+      "parent_gate": "CD3-negative cell",
+      "parent_popul": "CD3-negative cell",
+      "populations": {
+        "CD127+HLA-DR-": {
+          "label": "CD127+HLA-DR-",
+          "region": "x+y-"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "algorithm_x": "blend",
+        "expected_x": "blend",
+        "algorithm_y": "replicate",
+        "replicate_y": {
+          "population": "Non-T non-B & T cell & B cell/Non-T non-B",
+          "algorithm": "mixture"
+        },
+        "boundary_shape_x": "sloped",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "auto"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "ILC",
+      "gate_number": 24,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-470_15 Violet-A",
+      "gate_marker_y": "FJComp-586_15 Violet-A",
+      "parent_gate": "CD127+HLA-DR-",
+      "parent_popul": "CD127+HLA-DR-",
+      "populations": {
+        "ILC": {
+          "label": "ILC",
+          "region": "x-y-"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "algorithm_x": "robust_tail",
+        "expected_x": "robust_tail",
+        "algorithm_y": "blend",
+        "expected_y": "blend",
+        "boundary_shape_x": "sloped",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "auto"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD56bright NK & CD56dim NK",
+      "gate_number": 25,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-710_50 Violet-A",
+      "gate_marker_y": "FJComp-586_15 Violet-A",
+      "parent_gate": "NK",
+      "parent_popul": "NK",
+      "populations": {
+        "CD56bright NK": {
+          "label": "CD56bright NK",
+          "region": "x-y+"
+        },
+        "CD56dim NK": {
+          "label": "CD56dim NK",
+          "region": "x+y-"
+        }
+      },
+      "algorithm": "mixture",
+      "gate_param": {
+        "algorithm_x": "mixture",
+        "expected_x": "mixture",
+        "boundary_shape_x": "straight",
+        "algorithm_y": "mixture",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "split"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "cDC & pDC",
+      "gate_number": 26,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-379_28 UV-A",
+      "gate_marker_y": "FJComp-586_15 YG-A",
+      "parent_gate": "DC",
+      "parent_popul": "DC",
+      "populations": {
+        "cDC": {
+          "label": "cDC",
+          "region": "x+y-"
+        },
+        "pDC": {
+          "label": "pDC",
+          "region": "x-y+"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "algorithm_x": "replicate",
+        "replicate_x": {
+          "population": "Non-T non-B & T cell & B cell/Non-T non-B",
+          "algorithm": "mixture"
+        },
+        "algorithm_y": "kde_min",
+        "boundary_shape_x": "sloped",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "auto"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "gate_number": 27,
+      "gate_type": "2dsep",
+      "gate_marker_x": "FJComp-780_60 Red-A",
+      "gate_marker_y": "FJComp-586_15 UV-A",
+      "parent_gate": "CD4 Tconv & CD4 Treg",
+      "parent_popul": "CD4 Tconv",
+      "populations": {
+        "CD4 Tconv EM": {
+          "label": "CD4 Tconv EM",
+          "region": "x-y-"
+        },
+        "Naïve CD4 Tconv": {
+          "label": "Naïve CD4 Tconv",
+          "region": "x+y+"
+        },
+        "CD4 Tconv CM": {
+          "label": "CD4 Tconv CM",
+          "region": "x+y-"
+        },
+        "CD4 Tconv TEMRA": {
+          "label": "CD4 Tconv TEMRA",
+          "region": "x-y+"
+        }
+      },
+      "algorithm": "mixture",
+      "gate_param": {
+        "algorithm_x": "mixture",
+        "algorithm_y": "mixture",
+        "expected_y": "mixture",
+        "mixture_components_x": 3,
+        "mixture_cut_x": "lower",
+        "within_x": "-",
+        "boundary_shape_y": "sloped",
+        "slope_negatives": "auto"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv EM CD127+",
+      "gate_number": 28,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv EM",
+      "populations": {
+        "CD8 Tconv EM CD127+": {
+          "label": "CD8 Tconv EM CD127+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv EM CD27+",
+      "gate_number": 29,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv EM",
+      "populations": {
+        "CD8 Tconv EM CD27+": {
+          "label": "CD8 Tconv EM CD27+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "CD4 & CD8/CD8",
+          "algorithm": "mixture"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv EM PD1+",
+      "gate_number": 30,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-450_50 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv EM",
+      "populations": {
+        "CD8 Tconv EM PD1+": {
+          "label": "CD8 Tconv EM PD1+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv EM CXCR5+",
+      "gate_number": 31,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Red-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv EM",
+      "populations": {
+        "CD8 Tconv EM CXCR5+": {
+          "label": "CD8 Tconv EM CXCR5+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "robust_tail"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv EM CD69+",
+      "gate_number": 32,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_40 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv EM",
+      "populations": {
+        "CD8 Tconv EM CD69+": {
+          "label": "CD8 Tconv EM CD69+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv EM CD25+",
+      "gate_number": 33,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-740_35 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv EM",
+      "populations": {
+        "CD8 Tconv EM CD25+": {
+          "label": "CD8 Tconv EM CD25+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv EM CD38+",
+      "gate_number": 34,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv EM",
+      "populations": {
+        "CD8 Tconv EM CD38+": {
+          "label": "CD8 Tconv EM CD38+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv EM HLA-DR+",
+      "gate_number": 35,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv EM",
+      "populations": {
+        "CD8 Tconv EM HLA-DR+": {
+          "label": "CD8 Tconv EM HLA-DR+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "blend"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD8 Tconv CD127+",
+      "gate_number": 36,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "Naïve CD8 Tconv",
+      "populations": {
+        "Naïve CD8 Tconv CD127+": {
+          "label": "Naïve CD8 Tconv CD127+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD8 Tconv CD27+",
+      "gate_number": 37,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "Naïve CD8 Tconv",
+      "populations": {
+        "Naïve CD8 Tconv CD27+": {
+          "label": "Naïve CD8 Tconv CD27+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "CD4 & CD8/CD8",
+          "algorithm": "mixture"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD8 Tconv PD1+",
+      "gate_number": 38,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-450_50 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "Naïve CD8 Tconv",
+      "populations": {
+        "Naïve CD8 Tconv PD1+": {
+          "label": "Naïve CD8 Tconv PD1+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD8 Tconv CXCR5+",
+      "gate_number": 39,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Red-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "Naïve CD8 Tconv",
+      "populations": {
+        "Naïve CD8 Tconv CXCR5+": {
+          "label": "Naïve CD8 Tconv CXCR5+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "robust_tail"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD8 Tconv CD69+",
+      "gate_number": 40,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_40 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "Naïve CD8 Tconv",
+      "populations": {
+        "Naïve CD8 Tconv CD69+": {
+          "label": "Naïve CD8 Tconv CD69+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD8 Tconv CD25+",
+      "gate_number": 41,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-740_35 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "Naïve CD8 Tconv",
+      "populations": {
+        "Naïve CD8 Tconv CD25+": {
+          "label": "Naïve CD8 Tconv CD25+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD8 Tconv CD38+",
+      "gate_number": 42,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "Naïve CD8 Tconv",
+      "populations": {
+        "Naïve CD8 Tconv CD38+": {
+          "label": "Naïve CD8 Tconv CD38+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD8 Tconv HLA-DR+",
+      "gate_number": 43,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "Naïve CD8 Tconv",
+      "populations": {
+        "Naïve CD8 Tconv HLA-DR+": {
+          "label": "Naïve CD8 Tconv HLA-DR+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "blend"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv CM CD127+",
+      "gate_number": 44,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv CM",
+      "populations": {
+        "CD8 Tconv CM CD127+": {
+          "label": "CD8 Tconv CM CD127+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv CM CD27+",
+      "gate_number": 45,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv CM",
+      "populations": {
+        "CD8 Tconv CM CD27+": {
+          "label": "CD8 Tconv CM CD27+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "CD4 & CD8/CD8",
+          "algorithm": "mixture"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv CM PD1+",
+      "gate_number": 46,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-450_50 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv CM",
+      "populations": {
+        "CD8 Tconv CM PD1+": {
+          "label": "CD8 Tconv CM PD1+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv CM CXCR5+",
+      "gate_number": 47,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Red-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv CM",
+      "populations": {
+        "CD8 Tconv CM CXCR5+": {
+          "label": "CD8 Tconv CM CXCR5+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "robust_tail"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv CM CD69+",
+      "gate_number": 48,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_40 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv CM",
+      "populations": {
+        "CD8 Tconv CM CD69+": {
+          "label": "CD8 Tconv CM CD69+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv CM CD25+",
+      "gate_number": 49,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-740_35 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv CM",
+      "populations": {
+        "CD8 Tconv CM CD25+": {
+          "label": "CD8 Tconv CM CD25+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv CM CD38+",
+      "gate_number": 50,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv CM",
+      "populations": {
+        "CD8 Tconv CM CD38+": {
+          "label": "CD8 Tconv CM CD38+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv CM HLA-DR+",
+      "gate_number": 51,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv CM",
+      "populations": {
+        "CD8 Tconv CM HLA-DR+": {
+          "label": "CD8 Tconv CM HLA-DR+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "blend"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv TEMRA CD127+",
+      "gate_number": 52,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv TEMRA",
+      "populations": {
+        "CD8 Tconv TEMRA CD127+": {
+          "label": "CD8 Tconv TEMRA CD127+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv TEMRA CD27+",
+      "gate_number": 53,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv TEMRA",
+      "populations": {
+        "CD8 Tconv TEMRA CD27+": {
+          "label": "CD8 Tconv TEMRA CD27+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "CD4 & CD8/CD8",
+          "algorithm": "mixture"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv TEMRA PD1+",
+      "gate_number": 54,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-450_50 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv TEMRA",
+      "populations": {
+        "CD8 Tconv TEMRA PD1+": {
+          "label": "CD8 Tconv TEMRA PD1+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv TEMRA CXCR5+",
+      "gate_number": 55,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Red-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv TEMRA",
+      "populations": {
+        "CD8 Tconv TEMRA CXCR5+": {
+          "label": "CD8 Tconv TEMRA CXCR5+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "robust_tail"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv TEMRA CD69+",
+      "gate_number": 56,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_40 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv TEMRA",
+      "populations": {
+        "CD8 Tconv TEMRA CD69+": {
+          "label": "CD8 Tconv TEMRA CD69+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv TEMRA CD25+",
+      "gate_number": 57,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-740_35 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv TEMRA",
+      "populations": {
+        "CD8 Tconv TEMRA CD25+": {
+          "label": "CD8 Tconv TEMRA CD25+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv TEMRA CD38+",
+      "gate_number": 58,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv TEMRA",
+      "populations": {
+        "CD8 Tconv TEMRA CD38+": {
+          "label": "CD8 Tconv TEMRA CD38+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD8 Tconv TEMRA HLA-DR+",
+      "gate_number": 59,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA",
+      "parent_popul": "CD8 Tconv TEMRA",
+      "populations": {
+        "CD8 Tconv TEMRA HLA-DR+": {
+          "label": "CD8 Tconv TEMRA HLA-DR+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "blend"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD34+ cell",
+      "gate_number": 60,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-710_50 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "Lineage-negative cell",
+      "parent_popul": "Lineage-negative cell",
+      "populations": {
+        "CD34+ cell": {
+          "label": "CD34+ cell",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv EM CD127+",
+      "gate_number": 61,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv EM",
+      "populations": {
+        "CD4 Tconv EM CD127+": {
+          "label": "CD4 Tconv EM CD127+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "CD4 Tconv & CD4 Treg/CD4 Tconv",
+          "algorithm": "blend"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv EM CD27+",
+      "gate_number": 62,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv EM",
+      "populations": {
+        "CD4 Tconv EM CD27+": {
+          "label": "CD4 Tconv EM CD27+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "CD4 & CD8/CD4",
+          "algorithm": "mixture"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv EM PD1+",
+      "gate_number": 63,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-450_50 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv EM",
+      "populations": {
+        "CD4 Tconv EM PD1+": {
+          "label": "CD4 Tconv EM PD1+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv EM CXCR5+",
+      "gate_number": 64,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Red-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv EM",
+      "populations": {
+        "CD4 Tconv EM CXCR5+": {
+          "label": "CD4 Tconv EM CXCR5+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "robust_tail"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv EM CD69+",
+      "gate_number": 65,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_40 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv EM",
+      "populations": {
+        "CD4 Tconv EM CD69+": {
+          "label": "CD4 Tconv EM CD69+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv EM CD25+",
+      "gate_number": 66,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-740_35 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv EM",
+      "populations": {
+        "CD4 Tconv EM CD25+": {
+          "label": "CD4 Tconv EM CD25+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv EM CD38+",
+      "gate_number": 67,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv EM",
+      "populations": {
+        "CD4 Tconv EM CD38+": {
+          "label": "CD4 Tconv EM CD38+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv EM HLA-DR+",
+      "gate_number": 68,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv EM",
+      "populations": {
+        "CD4 Tconv EM HLA-DR+": {
+          "label": "CD4 Tconv EM HLA-DR+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "blend"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD4 Tconv CD127+",
+      "gate_number": 69,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "Naïve CD4 Tconv",
+      "populations": {
+        "Naïve CD4 Tconv CD127+": {
+          "label": "Naïve CD4 Tconv CD127+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD4 Tconv CD27+",
+      "gate_number": 70,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "Naïve CD4 Tconv",
+      "populations": {
+        "Naïve CD4 Tconv CD27+": {
+          "label": "Naïve CD4 Tconv CD27+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "CD4 & CD8/CD4",
+          "algorithm": "mixture"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD4 Tconv PD1+",
+      "gate_number": 71,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-450_50 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "Naïve CD4 Tconv",
+      "populations": {
+        "Naïve CD4 Tconv PD1+": {
+          "label": "Naïve CD4 Tconv PD1+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD4 Tconv CXCR5+",
+      "gate_number": 72,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Red-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "Naïve CD4 Tconv",
+      "populations": {
+        "Naïve CD4 Tconv CXCR5+": {
+          "label": "Naïve CD4 Tconv CXCR5+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "robust_tail"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD4 Tconv CD69+",
+      "gate_number": 73,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_40 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "Naïve CD4 Tconv",
+      "populations": {
+        "Naïve CD4 Tconv CD69+": {
+          "label": "Naïve CD4 Tconv CD69+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD4 Tconv CD25+",
+      "gate_number": 74,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-740_35 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "Naïve CD4 Tconv",
+      "populations": {
+        "Naïve CD4 Tconv CD25+": {
+          "label": "Naïve CD4 Tconv CD25+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD4 Tconv CD38+",
+      "gate_number": 75,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "Naïve CD4 Tconv",
+      "populations": {
+        "Naïve CD4 Tconv CD38+": {
+          "label": "Naïve CD4 Tconv CD38+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "CD4 Tconv & CD4 Treg/CD4 Tconv",
+          "algorithm": "blend"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "Naïve CD4 Tconv HLA-DR+",
+      "gate_number": 76,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "Naïve CD4 Tconv",
+      "populations": {
+        "Naïve CD4 Tconv HLA-DR+": {
+          "label": "Naïve CD4 Tconv HLA-DR+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "blend"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv CM CD127+",
+      "gate_number": 77,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv CM",
+      "populations": {
+        "CD4 Tconv CM CD127+": {
+          "label": "CD4 Tconv CM CD127+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "CD4 Tconv & CD4 Treg/CD4 Tconv",
+          "algorithm": "blend"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv CM CD27+",
+      "gate_number": 78,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv CM",
+      "populations": {
+        "CD4 Tconv CM CD27+": {
+          "label": "CD4 Tconv CM CD27+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "CD4 & CD8/CD4",
+          "algorithm": "mixture"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv CM PD1+",
+      "gate_number": 79,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-450_50 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv CM",
+      "populations": {
+        "CD4 Tconv CM PD1+": {
+          "label": "CD4 Tconv CM PD1+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv CM CXCR5+",
+      "gate_number": 80,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Red-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv CM",
+      "populations": {
+        "CD4 Tconv CM CXCR5+": {
+          "label": "CD4 Tconv CM CXCR5+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "robust_tail"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv CM CD69+",
+      "gate_number": 81,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_40 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv CM",
+      "populations": {
+        "CD4 Tconv CM CD69+": {
+          "label": "CD4 Tconv CM CD69+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv CM CD25+",
+      "gate_number": 82,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-740_35 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv CM",
+      "populations": {
+        "CD4 Tconv CM CD25+": {
+          "label": "CD4 Tconv CM CD25+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv CM CD38+",
+      "gate_number": 83,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv CM",
+      "populations": {
+        "CD4 Tconv CM CD38+": {
+          "label": "CD4 Tconv CM CD38+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv CM HLA-DR+",
+      "gate_number": 84,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv CM",
+      "populations": {
+        "CD4 Tconv CM HLA-DR+": {
+          "label": "CD4 Tconv CM HLA-DR+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "blend"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv TEMRA CD127+",
+      "gate_number": 85,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv TEMRA",
+      "populations": {
+        "CD4 Tconv TEMRA CD127+": {
+          "label": "CD4 Tconv TEMRA CD127+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv TEMRA CD27+",
+      "gate_number": 86,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv TEMRA",
+      "populations": {
+        "CD4 Tconv TEMRA CD27+": {
+          "label": "CD4 Tconv TEMRA CD27+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "CD4 & CD8/CD4",
+          "algorithm": "mixture"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv TEMRA PD1+",
+      "gate_number": 87,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-450_50 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv TEMRA",
+      "populations": {
+        "CD4 Tconv TEMRA PD1+": {
+          "label": "CD4 Tconv TEMRA PD1+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv TEMRA CXCR5+",
+      "gate_number": 88,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 Red-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv TEMRA",
+      "populations": {
+        "CD4 Tconv TEMRA CXCR5+": {
+          "label": "CD4 Tconv TEMRA CXCR5+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "robust_tail"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv TEMRA CD69+",
+      "gate_number": 89,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_40 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv TEMRA",
+      "populations": {
+        "CD4 Tconv TEMRA CD69+": {
+          "label": "CD4 Tconv TEMRA CD69+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv TEMRA CD25+",
+      "gate_number": 90,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-740_35 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv TEMRA",
+      "populations": {
+        "CD4 Tconv TEMRA CD25+": {
+          "label": "CD4 Tconv TEMRA CD25+",
+          "region": "above"
+        }
+      },
+      "algorithm": "robust_tail",
+      "gate_param": {
+        "expected_x": "robust_tail"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv TEMRA CD38+",
+      "gate_number": 91,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-660_20 UV-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv TEMRA",
+      "populations": {
+        "CD4 Tconv TEMRA CD38+": {
+          "label": "CD4 Tconv TEMRA CD38+",
+          "region": "above"
+        }
+      },
+      "algorithm": "blend",
+      "gate_param": {
+        "expected_x": "blend"
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "CD4 Tconv TEMRA HLA-DR+",
+      "gate_number": 92,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-610_20 Violet-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA",
+      "parent_popul": "CD4 Tconv TEMRA",
+      "populations": {
+        "CD4 Tconv TEMRA HLA-DR+": {
+          "label": "CD4 Tconv TEMRA HLA-DR+",
+          "region": "above"
+        }
+      },
+      "algorithm": "replicate",
+      "gate_param": {
+        "replicate_x": {
+          "population": "NK/NK",
+          "algorithm": "blend"
+        }
+      },
+      "stats_parent": {}
+    },
+    {
+      "gate_name": "HSC",
+      "gate_number": 93,
+      "gate_type": "1dsep",
+      "gate_marker_x": "FJComp-710_50 YG-A",
+      "gate_marker_y": null,
+      "parent_gate": "CD34+ cell",
+      "parent_popul": "CD34+ cell",
+      "populations": {
+        "HSC": {
+          "label": "HSC",
+          "region": "above"
+        }
+      },
+      "algorithm": "mixture",
+      "gate_param": {
+        "mixture_components": 3,
+        "mixture_cut": "upper"
+      },
+      "stats_parent": {}
+    }
+  ],
+  "trained_boundaries": {},
+  "channel_map": {
+    "FSC-A": "FSC-A",
+    "FSC-H": "FSC-H",
+    "SSC-A": "SSC-A",
+    "Time": "Time",
+    "FJComp-379_28 UV-A": "CD11c",
+    "FJComp-470_15 Violet-A": "CD14",
+    "FJComp-515_20 Blue-A": "CD15",
+    "FJComp-515_20 Violet-A": "LiveDead",
+    "FJComp-515_30 UV-A": "CD8",
+    "FJComp-586_15 UV-A": "CD45RA",
+    "FJComp-586_15 Violet-A": "CD56",
+    "FJComp-586_15 YG-A": "CD123",
+    "FJComp-610_20 YG-A": "CD127",
+    "FJComp-660_20 Red-A": "CXCR5",
+    "FJComp-660_20 Violet-A": "CD27",
+    "FJComp-710_50 Violet-A": "CD16",
+    "FJComp-710_50 YG-A": "CD34",
+    "FJComp-730_45 Red-A": "CD45",
+    "FJComp-780_60 Blue-A": "CD4",
+    "FJComp-780_60 Red-A": "CCR7",
+    "FJComp-780_60 YG-A": "CD21",
+    "FJComp-800_30 Violet-A": "CD19",
+    "FJComp-820_60 UV-A": "CD3",
+    "FJComp-450_50 Violet-A": "PD1",
+    "FJComp-610_20 Violet-A": "HLA-DR",
+    "FJComp-660_20 UV-A": "CD38",
+    "FJComp-660_40 YG-A": "CD69",
+    "FJComp-740_35 UV-A": "CD25"
+  },
+  "transforms": {},
+  "training_summary": {},
+  "af": {
+    "sample_af_profiles": {}
+  },
+  "qc": {
+    "enabled": false,
+    "settings": {},
+    "fingerprints": {}
+  },
+  "application": {
+    "mode_per_gate": {
+      "Cells": "fixed",
+      "Single cells": "fixed",
+      "Viable cells": "fixed",
+      "Leukocyte": "fixed",
+      "Non-T non-B & T cell & B cell": "fixed",
+      "Non-granulocyte": "fixed",
+      "CD14 Monocyte & CD14+CD16+ Monocyte": "fixed",
+      "Neutrophil & Eosinophil": "fixed",
+      "CD4 & CD8": "fixed",
+      "Activated memory B cell & Resting memory B cell": "fixed",
+      "CD27+CD38+ B cell": "fixed",
+      "B cell CXCR5+": "fixed",
+      "B cell CD69+": "fixed",
+      "B cell CD11c+": "fixed",
+      "CD3-negative cell": "fixed",
+      "NK": "fixed",
+      "HLA-DR+CD14-": "fixed",
+      "DC": "fixed",
+      "CD4 Tconv & CD4 Treg": "fixed",
+      "CD8 Tconv EM & Naïve CD8 Tconv & CD8 Tconv CM & CD8 Tconv TEMRA": "fixed",
+      "Plasmablast": "fixed",
+      "Lineage-negative cell": "fixed",
+      "CD127+HLA-DR-": "fixed",
+      "ILC": "fixed",
+      "CD56bright NK & CD56dim NK": "fixed",
+      "cDC & pDC": "fixed",
+      "CD4 Tconv EM & Naïve CD4 Tconv & CD4 Tconv CM & CD4 Tconv TEMRA": "fixed",
+      "CD8 Tconv EM CD127+": "fixed",
+      "CD8 Tconv EM CD27+": "fixed",
+      "CD8 Tconv EM PD1+": "fixed",
+      "CD8 Tconv EM CXCR5+": "fixed",
+      "CD8 Tconv EM CD69+": "fixed",
+      "CD8 Tconv EM CD25+": "fixed",
+      "CD8 Tconv EM CD38+": "fixed",
+      "CD8 Tconv EM HLA-DR+": "fixed",
+      "Naïve CD8 Tconv CD127+": "fixed",
+      "Naïve CD8 Tconv CD27+": "fixed",
+      "Naïve CD8 Tconv PD1+": "fixed",
+      "Naïve CD8 Tconv CXCR5+": "fixed",
+      "Naïve CD8 Tconv CD69+": "fixed",
+      "Naïve CD8 Tconv CD25+": "fixed",
+      "Naïve CD8 Tconv CD38+": "fixed",
+      "Naïve CD8 Tconv HLA-DR+": "fixed",
+      "CD8 Tconv CM CD127+": "fixed",
+      "CD8 Tconv CM CD27+": "fixed",
+      "CD8 Tconv CM PD1+": "fixed",
+      "CD8 Tconv CM CXCR5+": "fixed",
+      "CD8 Tconv CM CD69+": "fixed",
+      "CD8 Tconv CM CD25+": "fixed",
+      "CD8 Tconv CM CD38+": "fixed",
+      "CD8 Tconv CM HLA-DR+": "fixed",
+      "CD8 Tconv TEMRA CD127+": "fixed",
+      "CD8 Tconv TEMRA CD27+": "fixed",
+      "CD8 Tconv TEMRA PD1+": "fixed",
+      "CD8 Tconv TEMRA CXCR5+": "fixed",
+      "CD8 Tconv TEMRA CD69+": "fixed",
+      "CD8 Tconv TEMRA CD25+": "fixed",
+      "CD8 Tconv TEMRA CD38+": "fixed",
+      "CD8 Tconv TEMRA HLA-DR+": "fixed",
+      "CD34+ cell": "fixed",
+      "CD4 Tconv EM CD127+": "fixed",
+      "CD4 Tconv EM CD27+": "fixed",
+      "CD4 Tconv EM PD1+": "fixed",
+      "CD4 Tconv EM CXCR5+": "fixed",
+      "CD4 Tconv EM CD69+": "fixed",
+      "CD4 Tconv EM CD25+": "fixed",
+      "CD4 Tconv EM CD38+": "fixed",
+      "CD4 Tconv EM HLA-DR+": "fixed",
+      "Naïve CD4 Tconv CD127+": "fixed",
+      "Naïve CD4 Tconv CD27+": "fixed",
+      "Naïve CD4 Tconv PD1+": "fixed",
+      "Naïve CD4 Tconv CXCR5+": "fixed",
+      "Naïve CD4 Tconv CD69+": "fixed",
+      "Naïve CD4 Tconv CD25+": "fixed",
+      "Naïve CD4 Tconv CD38+": "fixed",
+      "Naïve CD4 Tconv HLA-DR+": "fixed",
+      "CD4 Tconv CM CD127+": "fixed",
+      "CD4 Tconv CM CD27+": "fixed",
+      "CD4 Tconv CM PD1+": "fixed",
+      "CD4 Tconv CM CXCR5+": "fixed",
+      "CD4 Tconv CM CD69+": "fixed",
+      "CD4 Tconv CM CD25+": "fixed",
+      "CD4 Tconv CM CD38+": "fixed",
+      "CD4 Tconv CM HLA-DR+": "fixed",
+      "CD4 Tconv TEMRA CD127+": "fixed",
+      "CD4 Tconv TEMRA CD27+": "fixed",
+      "CD4 Tconv TEMRA PD1+": "fixed",
+      "CD4 Tconv TEMRA CXCR5+": "fixed",
+      "CD4 Tconv TEMRA CD69+": "fixed",
+      "CD4 Tconv TEMRA CD25+": "fixed",
+      "CD4 Tconv TEMRA CD38+": "fixed",
+      "CD4 Tconv TEMRA HLA-DR+": "fixed",
+      "HSC": "fixed"
+    },
+    "default_mode": "fixed",
+    "drift_limit": 0.050000000000000003,
+    "drift_action": "flag"
+  }
+}

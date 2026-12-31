@@ -21,7 +21,7 @@
 #                            names-only model also has
 #   stability.csv            share of cells whose label changes after retraining
 #
-# Started by run_automated.R.
+# Started by run_automated_models.R.
 
 source( "automated_functions.R" )
 cfg <- benchmark.config()

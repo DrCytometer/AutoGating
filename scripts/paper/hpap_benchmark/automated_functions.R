@@ -28,7 +28,7 @@ arm.settings <- function( cfg, arm ) c(
           model.file = file.path( "automated", paste0( arm, ".agmodel" ) ),
           population.map = file.path( "automated", paste0( arm, "_populations.csv" ) ) ),
     if ( arm == "converted" ) list( clustering.scores = file.path( main.dir( cfg ), "scores_populations.csv" ) ) else
-        list( levels.file = "levels_names_only.csv" ) )
+        list( levels.file = "levels_names_only.csv", activation.file = "activation_names_only.csv" ) )
 
 event.file <- function( dir, s ) file.path( dir, "events", paste0( gsub( "[^A-Za-z0-9._+-]+", "_", s ), ".rds" ) )
 

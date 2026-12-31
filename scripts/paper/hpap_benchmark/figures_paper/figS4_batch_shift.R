@@ -1,6 +1,6 @@
-# figS5_batch_shift.R
+# figS4_batch_shift.R
 #
-# Supplementary Figure 5: differences in frequency between the two main
+# Supplementary Figure 4: differences in frequency between the two main
 # instruments, on the same donors (12_batch_shift.R).
 #
 #   A  Absolute shift of the features of each method in spleen (difference
@@ -17,8 +17,8 @@
 #
 # Inputs in cfg$out.dir/batch: shift_permutations.rds, shift_features.csv,
 # shift_summary.csv.
-# Output: figures_paper/FigS5.png.
-# Run in R from the scripts folder: source( "figures_paper/figS5_batch_shift.R" )
+# Output: figures_paper/FigS4.png.
+# Run in R from the scripts folder: source( "figures_paper/figS4_batch_shift.R" )
 
 source( file.path( "figures_paper", "figure_theme.R" ) )
 
@@ -88,4 +88,4 @@ pC <- ggplot( s, aes( pool, excess, colour = labelling, shape = labelling ) ) +
     theme_paper() + theme( legend.position = "bottom" )
 
 fig <- ( wrap_elements( full = pA ) + theme( plot.tag = element_text( size = 9, face = "bold" ) ) ) / ( pB | pC ) + plot_layout( heights = c( 1.1, 1 ) ) + plot_annotation( tag_levels = "A" )
-save.figure( fig, "FigS5.png", height = 7 )
+save.figure( fig, "FigS4.png", height = 7 )

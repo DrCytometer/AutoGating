@@ -1,6 +1,6 @@
-# figS4_hpap_reliability.R
+# figS3_reliability.R
 #
-# Supplementary Figure 4: measures of the HPAP comparison that do not assume
+# Supplementary Figure 3: measures of the HPAP comparison that do not assume
 # the reference gating is right (04b_knn_consistency.R, 04c_separation.R,
 # 11_retraining_stability.R).
 #
@@ -18,8 +18,8 @@
 # Inputs in cfg$out.dir: knn_consistency.csv, knn_islands.csv,
 # separation/stability.csv, separation/stability_autogating.csv (AutoGating
 # is left out of C without it).
-# Output: figures_paper/FigS4.png.
-# Run in R from the scripts folder: source( "figures_paper/figS4_hpap_reliability.R" )
+# Output: figures_paper/FigS3.png.
+# Run in R from the scripts folder: source( "figures_paper/figS3_reliability.R" )
 
 source( file.path( "figures_paper", "figure_theme.R" ) )
 
@@ -88,5 +88,5 @@ pC <- ggplot( stb, aes( k, median.changed, colour = family, shape = family ) ) +
 # ---- Layout ----------------------------------------------------------------------------
 
 fig <- ( pA | ( pB / pC ) ) + plot_layout( widths = c( 1, 1.15 ) ) + plot_annotation( tag_levels = "A" )
-save.figure( fig, "FigS4.png", height = 5.6 )
+save.figure( fig, "FigS3.png", height = 5.6 )
 

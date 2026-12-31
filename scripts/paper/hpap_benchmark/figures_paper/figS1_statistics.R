@@ -1,6 +1,6 @@
-# fig5_hpap_statistics.R
+# figS1_statistics.R
 #
-# Figure 5: differential abundance on the HPAP cohort with the same model
+# Supplementary Figure 1: differential abundance on the HPAP cohort with the same model
 # for every method (07_statistics.R).
 #
 #   A  Tissue contrast pLN against spleen, within donor: effect (log odds
@@ -13,8 +13,8 @@
 #      and the authors' published difference in trimmed means.
 #   C  Published findings recovered, as consistency with the published
 #      analysis rather than accuracy (the authors' pLN p-values are inflated
-#      by treating each sample as a data point; Supplementary Table,
-#      tableS_pvalue_excess.R): populations of the authors' Fig. 2a set
+#      by treating each sample as a data point; Supplementary Table 4,
+#      tableS4_pvalue_excess.R): populations of the authors' Fig. 2a set
 #      with a contrast in the same direction at p <= 0.05.  Clusterings
 #      (seed 1, every configuration, both denominators) against their number
 #      of clusters; gating methods and the authors' table (their test, and
@@ -30,8 +30,8 @@
 # Inputs in cfg$out.dir: stats/autogating.csv, stats/flowjo.csv,
 # stats/authors_mixed.csv, stats_recovery.csv,
 # power/permutation_recovery.csv, power/subsampling_recovery.csv.
-# Output: figures_paper/Fig5.png.
-# Run in R from the scripts folder: source( "figures_paper/fig5_hpap_statistics.R" )
+# Output: figures_paper/FigS1.png.
+# Run in R from the scripts folder: source( "figures_paper/figS1_statistics.R" )
 
 source( file.path( "figures_paper", "figure_theme.R" ) )
 
@@ -48,7 +48,7 @@ auth <- st( "authors_mixed.csv" )[ design == tissue.design, .( feature, authors 
 a <- rbind( st( "flowjo.csv" ), st( "autogating.csv" ) )[ design == tissue.design, .( method, feature, estimate ) ]
 a <- merge( a, auth, by = "feature" )[ is.finite( estimate ) & is.finite( authors ) ]
 rho <- a[ , .( rho = stats::cor( estimate, authors, method = "spearman" ), n = .N ), by = method ]
-fwrite( rho, file.path( paper.dir, "Fig5A_correlation.csv" ) )
+fwrite( rho, file.path( paper.dir, "FigS1A_correlation.csv" ) )
 a[ , method := factor( method, c( "FlowJo", "AutoGating" ) ) ]
 rho[ , method := factor( method, levels( a$method ) ) ]
 lim <- range( c( a$estimate, a$authors ) )
@@ -74,7 +74,7 @@ rc <- fread( file.path( cfg$out.dir, "stats_recovery.csv" ) )[
     method %in% c( "Authors, mixed model", "FlowJo", "AutoGating" ) & pool %in% c( "pLN", "mLN", "Spleen" ) ]
 rc[ , method := factor( method, c( "Authors, mixed model", "FlowJo", "AutoGating" ) ) ]
 rc[ , pool := factor( pool, c( "pLN", "mLN", "Spleen" ) ) ]
-fwrite( rc[ , .( method, pool, effect.correlation ) ], file.path( paper.dir, "Fig5B_effect_correlation.csv" ) )
+fwrite( rc[ , .( method, pool, effect.correlation ) ], file.path( paper.dir, "FigS1B_effect_correlation.csv" ) )
 pB <- ggplot( rc, aes( pool, effect.correlation, fill = method ) ) +
     geom_col( position = position_dodge( width = 0.8 ), width = 0.75 ) +
     scale_fill_manual( values = method.colours, name = NULL,
@@ -92,7 +92,7 @@ rec <- rec[ order( match( pool, c( "pLN", "mLN" ) ) ) ]
 rec[ , pool := factor( sprintf( "%s (of %d)", pool, published ), unique( sprintf( "%s (of %d)", pool, published ) ) ) ]
 clus <- rec[ family %in% c( "FlowSOM metaclusters", "FlowSOM nodes", "PhenoGraph" ) ]
 gate <- rec[ family %in% c( "FlowJo", "AutoGating", "Authors, mixed model", "Authors, published test" ) ]
-fwrite( rec, file.path( paper.dir, "Fig5B_recovered.csv" ) )
+fwrite( rec, file.path( paper.dir, "FigS1B_recovered.csv" ) )
 # Labels of the gated lines, spread so that they do not overlap.
 spread <- function( y, gap ) { o <- order( y ); z <- y[ o ]
     for ( i in seq_along( z )[ -1 ] ) z[ i ] <- max( z[ i ], z[ i - 1 ] + gap ); y[ o ] <- z; y }
@@ -129,7 +129,7 @@ sr[ , method := factor( fifelse( method == "Authors", "Authors, mixed model", me
                         c( "Authors, mixed model", "FlowJo", "AutoGating" ) ) ]
 pe <- fread( file.path( cfg$out.dir, "power", "permutation_recovery.csv" ) )[
     method %in% c( "Authors", "FlowJo", "AutoGating" ) & pool == "pLN", max( q95.recovered ) ]
-fwrite( sr, file.path( paper.dir, "Fig5D_subsampling.csv" ) )
+fwrite( sr, file.path( paper.dir, "FigS1D_subsampling.csv" ) )
 pE <- ggplot( sr, aes( n, mean.recovered, colour = method ) ) +
     annotate( "rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = pe, fill = "grey90" ) +
     geom_linerange( aes( ymin = q25.recovered, ymax = q75.recovered ), position = position_dodge( width = 0.5 ),
@@ -149,4 +149,4 @@ pE <- ggplot( sr, aes( n, mean.recovered, colour = method ) ) +
 top <- ( pA | pB ) + plot_layout( widths = c( 1.5, 1 ) )
 fig <- top / ( ( pC | pE ) + plot_layout( widths = c( 1.4, 1 ) ) ) + plot_layout( heights = c( 1.1, 1 ) ) +
     plot_annotation( tag_levels = "A" )
-save.figure( fig, "Fig5.png", height = 6.0 )
+save.figure( fig, "FigS1.png", height = 6.0 )

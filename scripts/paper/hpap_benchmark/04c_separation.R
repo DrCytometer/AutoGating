@@ -129,7 +129,7 @@ batch.file <- file.path( cfg$out.dir, "sample_batch.csv" )
 if ( !file.exists( batch.file ) ) stop( "04c_separation.R needs sample_batch.csv, written by 07_statistics.R." )
 batch <- utils::read.csv( batch.file, stringsAsFactors = FALSE, colClasses = "character" )
 samples$batch <- batch$batch[ match( samples$sample, batch$sample ) ]
-activation <- utils::read.csv( file.path( cfg$compare.dir, "hpap_activation.csv" ),
+activation <- utils::read.csv( file.path( cfg$compare.dir, cfg$activation.file ),
                                stringsAsFactors = FALSE, check.names = FALSE )
 paths <- utils::read.csv( file.path( cfg$compare.dir, cfg$column.paths ), check.names = FALSE, stringsAsFactors = FALSE )
 paths[ is.na( paths ) ] <- ""

@@ -1,7 +1,7 @@
 # figure_theme.R
 #
 # Shared theme, palettes and file output for the manuscript figures of the
-# HPAP comparison (Figures 4 to 6 and Supplementary Figures 3 and 4).
+# HPAP comparison (Figure 4 and Supplementary Figures 1 to 6).
 # Sourced by each figure script; sources compare_config.R for the output
 # folder unless `cfg$out.dir` is already set.
 #
@@ -34,9 +34,8 @@ method.shapes <- c( "AutoGating" = 23, "FlowJo" = 22, "FlowSOM metaclusters" = 2
                     "FlowSOM nodes" = 24, "PhenoGraph" = 25,
                     "Authors, published test" = 4, "Authors, mixed model" = 3 )
 
-# Tissue pools (RColorBrewer Set2) and spike-in levels (Blues).
+# Tissue pools (RColorBrewer Set2).
 pool.colours  <- c( pLN = "#66C2A5", mLN = "#FC8D62", Spleen = "#8DA0CB", PBMC = "#E78AC3" )
-level.colours <- c( "100" = "#9ECAE1", "1000" = "#4292C6", "10000" = "#08519C" )
 
 theme_paper <- function( base = 8 ) {
     theme_classic( base_size = base ) +
@@ -61,6 +60,39 @@ save.figure <- function( p, name, height, width = page.width ) {
     grDevices::dev.off()
     message( "Written ", f )
     invisible( f )
+}
+
+# ---- Figure 4 and the power simulations (Supplementary Figures 5 and 6) ---------------
+
+#' Clustering method by its name in naming/ (13_name_clusters.R).
+family <- function( m ) fcase( m == "FlowSOM", "FlowSOM metaclusters", m == "FlowSOM nodes", "FlowSOM nodes", default = "PhenoGraph" )
+model.colour <- "#1B7F61"
+model.lines <- c( "AutoGating, marker names" = "solid", "AutoGating, converted" = "dotted", "AutoGating, converted and edited" = "longdash" )
+model.guide <- guide_legend( order = 2, keywidth = grid::unit( 0.8, "cm" ) )
+
+theme_clusters <- function() theme_paper() +
+    theme( legend.title = element_blank(), legend.key.height = grid::unit( 0.34, "cm" ), legend.spacing.y = grid::unit( 0, "cm" ),
+           axis.minor.ticks.length = rel( 0.6 ), panel.grid.major.y = element_line( colour = "grey92", linewidth = 0.3 ) )
+
+# Logarithmic axes have the ticks between the labels.
+log.ticks <- function( from, to ) { t <- as.vector( outer( 1:9, 10 ^ ( -3:4 ) ) ); t[ t >= from * 0.999 & t <= to * 1.001 ] }
+minor <- guide_axis( minor.ticks = TRUE )
+x.clusters <- function() scale_x_log10( "Number of clusters", breaks = c( 5, 20, 100, 500, 2500 ), labels = c( "5", "20", "100", "500", "2.5k" ),
+    limits = c( 4, 3200 ), minor_breaks = log.ticks( 4, 3200 ), guide = minor )
+
+#' Share of simulated changes found, against the number of clusters: `p` has n.clusters,
+#' found and way ("population" or "each cluster"), `models` has model and found.
+power.plot <- function( p, models, y ) {
+    series <- c( population = "Clusters with the same name, tested together", "each cluster" = "Each cluster tested alone, at least one detected" )
+    p <- p[ , .( n.clusters, found, test = factor( series[ way ], series ) ) ]
+    models <- models[ model %in% names( model.lines ), .( model = factor( model, names( model.lines ) ), found ) ]
+    ggplot( p, aes( n.clusters, found ) ) +
+        geom_hline( data = models, aes( yintercept = found, linetype = model ), colour = model.colour, linewidth = 0.6 ) +
+        geom_point( aes( fill = test, shape = test ), colour = "grey20", stroke = 0.3, size = 1.6 ) + x.clusters() + labs( y = y ) +
+        scale_fill_manual( values = c( "#2C5985", "white" ) ) + scale_shape_manual( values = c( 21, 23 ) ) + scale_linetype_manual( values = model.lines ) +
+        guides( fill = guide_legend( order = 1 ), shape = guide_legend( order = 1 ), linetype = model.guide ) + theme_clusters() +
+        theme( legend.position = "top", legend.direction = "vertical", legend.box = "vertical", legend.box.just = "left",
+               legend.justification = "left", legend.margin = margin( 0, 0, 0, 0 ) )
 }
 
 # Catch-all labels of the reference hierarchy, left out of the

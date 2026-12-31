@@ -13,7 +13,7 @@
 # The drawn labels and counts are those of the benchmark run.  Only the scoring cells
 # are kept, which is all that the later scripts read.  For the names-only model the
 # drawn labels are those of names_only_levels.csv, where some drawn populations are
-# taken together.
+# taken together, and so are the drawn activation states of activation_names_only.csv.
 #
 # The trained boundaries are the same for every sample, so gating all events once
 # gives both the labels and, on the events that pass the time QC, the counts.  The
@@ -46,13 +46,20 @@ models <- lapply( stats::setNames( nm = arms ), function( arm ) {
 setup <- models$converted$ctx[ c( "fcs.setup", "ap" ) ]
 markers <- c( setup$fcs.setup$fcs.marker.lineage, setup$fcs.setup$fcs.marker.activation )
 
-# Drawn labels at the levels of the names-only model.
+# Drawn labels and activation states at the levels of the names-only model.
 together <- utils::read.csv( "names_only_levels.csv", stringsAsFactors = FALSE )
 drawn.labels <- function( lab, level ) {
     tab <- together[ together$level == level, ]
     ref <- strsplit( tab$reference, ";", fixed = TRUE )
     out <- rep( tab$label, lengths( ref ) )[ match( lab, unlist( ref ) ) ]
     ifelse( lab == outside.label, outside.label, ifelse( is.na( out ), "Other", out ) )
+}
+
+drawn.states <- function( calls, activation ) {
+    joined <- lapply( strsplit( activation$reference, ";", fixed = TRUE ), function( s ) rowSums( calls[ , s, drop = FALSE ] ) > 0 )
+    names( joined ) <- activation$label
+    joined <- do.call( cbind, joined )
+    cbind( calls, joined[ , setdiff( colnames( joined ), colnames( calls ) ), drop = FALSE ] )
 }
 
 save.whole <- function( x, f ) {
@@ -108,7 +115,9 @@ gate.sample <- function( s ) {
             }
         }
         drawn <- old$labels[ old$score, c( "flowjo.L1", "flowjo.L2" ) ]
+        states <- old$act.flowjo
         if ( a == "names_only" ) {
+            states <- drawn.states( states, ctx$activation )
             for ( lv in c( "L1", "L2" ) ) drawn[[ paste0( "flowjo.", lv ) ]] <- drawn.labels( drawn[[ paste0( "flowjo.", lv ) ]], lv )
             # The benchmark run labelled the same cells with this model.
             before <- readRDS( file.path( main, "names_only", basename( event.file( main, s ) ) ) )
@@ -119,7 +128,7 @@ gate.sample <- function( s ) {
         summary$seconds.autogating <- own.seconds
         save.whole( list( sample = s, expr = old$expr[ old$score, , drop = FALSE ], rows = rows, score = rep( TRUE, length( rows ) ),
                           labels = data.frame( autogating.L1 = out$L1$production, autogating.L2 = out$L2$production, drawn, row.names = NULL, stringsAsFactors = FALSE ),
-                          act.autogating = out$calls$production, act.flowjo = old$act.flowjo, counts.autogating = counts,
+                          act.autogating = out$calls$production, act.flowjo = states, counts.autogating = counts,
                           counts.flowjo = old$counts.flowjo, summary = summary, labelled.with = stamps[[ a ]] ), event.file( m$dir, s ) )
         save.whole( out, gating.file( m ) )
     }
@@ -132,7 +141,7 @@ workers <- min( length( samples ), sessions.for( each.gb = 2.5, usual = cfg$rela
 message( length( samples ), " samples, ", sum( lengths( lapply( models, `[[`, "trained" ) ) ), " models, ", workers, " samples at a time (progress in gating.log)" )
 if ( workers > 1L ) {
     cl <- parallel::makeCluster( workers, outfile = file.path( automated.dir( cfg ), "gating.log" ) )
-    parallel::clusterExport( cl, c( "cfg", "setup", "models", "main", "markers", "together", "drawn.labels", "save.whole" ) )
+    parallel::clusterExport( cl, c( "cfg", "setup", "models", "main", "markers", "together", "drawn.labels", "drawn.states", "save.whole" ) )
     parallel::clusterEvalQ( cl, { library( AutoGating ); source( "automated_functions.R" ); source( "compare_functions.R" ) } )
     parallel::parLapplyLB( cl, samples, gate.sample, chunk.size = 1L )
     parallel::stopCluster( cl )

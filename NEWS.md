@@ -4,7 +4,8 @@
 
 * `citation( "AutoGating" )` gives the reference for the package. GitHub and Zenodo read the
   same details from `CITATION.cff`.
-* The scripts of the paper are in `scripts/paper`: Figures 1 to 3 and the HPAP benchmark.
+* The scripts of the paper are in `scripts/paper`: Figures 1 to 3, the HPAP benchmark and the
+  reproducibility test on mouse spleens.
 
 ## Changed
 

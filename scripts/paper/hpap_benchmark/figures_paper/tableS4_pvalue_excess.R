@@ -1,6 +1,6 @@
-# tableS_pvalue_excess.R
+# tableS4_pvalue_excess.R
 #
-# Supplementary Table: disease contrasts in the authors' table, under the
+# Supplementary Table 4: disease contrasts in the authors' table, under the
 # authors' own test (07a_published_tests.R: each sample a data point,
 # Hochberg adjustment across the three contrasts only) and under the
 # donor-level mixed model used for every method here (07_statistics.R).
@@ -12,7 +12,7 @@
 #
 # Inputs: hpap_published_tests.csv (scripts folder), stats/authors_mixed.csv
 # (cfg$out.dir).  Output: figures_paper/TableS_pvalue_excess.csv.
-# Run in R from the scripts folder: source( "figures_paper/tableS_pvalue_excess.R" )
+# Run in R from the scripts folder: source( "figures_paper/tableS4_pvalue_excess.R" )
 
 source( file.path( "figures_paper", "figure_theme.R" ) )
 

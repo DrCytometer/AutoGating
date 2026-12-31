@@ -38,7 +38,7 @@ cfg.defaults <- list(
     # ---- Parallel R sessions ---------------------------------------------------
     # Relabelling (01b): each session holds one sample.
     relabel.workers = 8L,
-    # Mixed models of 07_statistics.R and tests of 09 and 10: little memory each.
+    # Mixed models of 07_statistics.R: little memory each.
     test.workers = 14L,
 
     # ---- Gating --------------------------------------------------------------
@@ -47,6 +47,7 @@ cfg.defaults <- list(
     population.map = "hpap_flowjo_population_map.csv",
     # L1 and L2 populations, in compare.dir.
     levels.file = "hpap_levels.csv",
+    activation.file = "hpap_activation.csv",
     # Scores of the clusterings, from an earlier 04_score.R on the same labels;
     # NULL to score them.
     clustering.scores = NULL,
@@ -153,6 +154,27 @@ cfg.defaults <- list(
     extra.donor.share = 0.25,
     extra.batch.share = 0.25,
 
+    # ---- Clusters named from their markers (13 to 16) ---------------------------
+    # Clusterings are named without the drawn gates (naming_functions.R).
+    # Parallel R sessions; each holds the scoring cells (about 2 GB).
+    naming.workers = 3L,
+    # Clusterings shown in Figure 4D, with the version of the naming rule: the standard
+    # workflows and the best ones at the three levels.
+    naming.shown = data.frame(
+        method  = c( "FlowSOM", "PhenoGraph", "FlowSOM", "FlowSOM", "FlowSOM", "FlowSOM nodes", "FlowSOM nodes" ),
+        grid    = c( 10L, 0L, 50L, 50L, 15L, 30L, 50L ),
+        k       = c( 20L, 30L, 60L, 100L, 100L, 0L, 0L ),
+        version = c( "A", "A", "C", "A", "B", "C", "A" ),
+        label   = c( "FlowSOM, 20 (standard)", "PhenoGraph, 57 (standard)", "FlowSOM, 60", "FlowSOM, 100 (50 x 50)",
+                     "FlowSOM, 100 (15 x 15)", "FlowSOM nodes, 900", "FlowSOM nodes, 2.5k" ) ),
+    # Output folder of ../reproducibility (Figure 4C).
+    reproducibility.dir = "path/to/reproducibility_output",
+    # Power simulations: random halves of the donors, and the factors by which a
+    # population is multiplied in one half.
+    simulation.draws = 40L,
+    simulation.folds = c( 1.5, 2 ),
+    simulation.tissues = c( "Head_pLN", "Body_pLN", "Tail_pLN" ),
+
     # ---- Permutation null and donor subsampling (08_power.R) ------------------
     power.permutations = 200L,
     # Donors per group (disease designs) or per draw (tissue designs).
@@ -162,72 +184,6 @@ cfg.defaults <- list(
     # NULL for every clustering tested by 07.
     power.clusterings = NULL,
 
-    # ---- Spike-in sensitivity (09_spike_in.R) -----------------------------------
-    # Each donor's own source cells added to the same donor's recipient sample.
-    spike.folder    = "spike",                    # in out.dir
-    spike.recipient = "Head_pLN",
-    spike.source    = "Spleen",
-    spike.group     = "ND",
-    # Leave out donors of the model's training samples.
-    spike.exclude.training = TRUE,
-    # Donors (NULL: every eligible donor); first n of them only (NULL: all).
-    spike.donors    = NULL,
-    spike.n.donors  = NULL,
-    # Added events per recipient sample.
-    spike.levels    = c( 100L, 1000L, 10000L ),
-    # Populations added: a FlowJo path (selected in the source sample with the
-    # FlowJo gates), or list( parent, target, select ) for the target subset
-    # defined by a metacluster or a neighbourhood instead of the gates.
-    spike.arms      = list(
-        CD45 = "Single Cells/CD45+",
-        CD4  = "Single Cells/CD45+/PBMC/T cells/CD4+",
-        TemPD1.gate = "Single Cells/CD45+/PBMC/T cells/CD4+/Tem/PD1+",
-        TemPD1.metacluster = list( parent = "Single Cells/CD45+/PBMC/T cells/CD4+",
-                                   target = "Single Cells/CD45+/PBMC/T cells/CD4+/Tem/PD1+", select = "metacluster" ),
-        TemPD1.neighbourhood = list( parent = "Single Cells/CD45+/PBMC/T cells/CD4+",
-                                     target = "Single Cells/CD45+/PBMC/T cells/CD4+/Tem/PD1+", select = "neighbourhood" ) ),
-    # SOM that defines the metacluster arms (source parent events of every donor).
-    spike.bracket.grid = 10L,
-    spike.bracket.k    = 40L,
-    spike.seed      = 1L,
-    # Donors spiked in each split, and number of random splits.
-    spike.n.spiked  = 7L,
-    spike.splits    = 100L,
-    spike.flowsom.grid  = c( 10L, 14L, 20L ),
-    spike.flowsom.k     = c( 20L, 40L ),
-    spike.flowsom.seeds = 1:3,
-    # Parallel R sessions for gating the donors, and for the FlowSOM builds
-    # (one arm, level and seed per task); each holds one donor's events, or
-    # the build events (about 1 GB, 2 GB while they are put together).
-    spike.workers = 6L,
-    spike.som.workers = 8L,
-    # Fraction of splits a feature must be detected in (threshold table).
-    spike.power = 0.8,
-    # Small first run, written to its own folder.
-    spike.test = FALSE,
-    spike.test.settings = list( spike.folder = "spike_test", spike.n.donors = 4L, spike.n.spiked = 2L,
-                                spike.levels = c( 1000L, 10000L ), spike.flowsom.grid = 10L, spike.flowsom.seeds = 1L,
-                                spike.splits = 6L ),
-    # ---- Count-level spike (10_spike_counts.R) ------------------------------------
-    # A target population of the recipients multiplied by each fold in the
-    # spiked donors' counts; donors, splits and SOMs from spike.folder.
-    counts.folder  = "spike_counts",                # in out.dir
-    # Targets: FlowJo paths, or list( parent, select ) for the target named in
-    # counts.bracket defined by a metacluster or a neighbourhood instead.
-    counts.targets = list(
-        TemHLADR     = "Single Cells/CD45+/PBMC/T cells/CD4+/Tem/HLA-DR+",
-        MemHLADRCD38 = "Single Cells/CD45+/PBMC/T cells/CD4+/Memory-Exp/HLA-DR+ CD38+",
-        mTfh         = "Single Cells/CD45+/PBMC/T cells/CD4+/Memory-Exp/mTfh",
-        TemHLADR.metacluster   = list( parent = "Single Cells/CD45+/PBMC/T cells/CD4+", select = "metacluster" ),
-        TemHLADR.neighbourhood = list( parent = "Single Cells/CD45+/PBMC/T cells/CD4+", select = "neighbourhood" ) ),
-    counts.bracket = "TemHLADR",
-    counts.folds   = c( 1.25, 1.5, 2, 3, 5 ),
-    # Level of the spike.folder SOMs (arm CD45) whose clusterings are tested.
-    counts.som.level = 100L,
-    # Small first run (with spike.test = TRUE, after the spike.test run of 09).
-    counts.test.settings = list( counts.folder = "spike_counts_test", counts.folds = c( 2, 5 ),
-                                 counts.som.level = 1000L ),
-    
     # ---- Retraining stability (11_retraining_stability.R) ---------------------------
     # AutoGating models trained on other events or other donors.
     retrain.folder = "retraining",                  # in out.dir

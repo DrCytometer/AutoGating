@@ -30,7 +30,7 @@ source( "compare_config.R" )
 
 samples <- utils::read.csv( file.path( cfg$out.dir, "samples.csv" ), stringsAsFactors = FALSE )$sample
 score.set <- read.score.set( cfg, samples )
-activation <- utils::read.csv( file.path( cfg$compare.dir, "hpap_activation.csv" ),
+activation <- utils::read.csv( file.path( cfg$compare.dir, cfg$activation.file ),
                                stringsAsFactors = FALSE, check.names = FALSE )
 
 ref <- if ( "flowjo.L1" %in% names( score.set$labels ) ) "flowjo" else "autogating"

@@ -11,8 +11,8 @@
 # --list, in a second terminal, shows the steps and which are done.
 #
 # The models are trained and retrained side by side, every sample is then read once
-# and gated with all of them, and the scores, statistics and figures of the two
-# models are made at the same time.  The spike-in is made for the reviewed model only.
+# and gated with all of them, and the scores and statistics of the two models are
+# calculated at the same time.
 #
 # The results of the reviewed model are only read.  Reused from them: the FlowSOM and
 # PhenoGraph clusterings, the drawn labels and counts, the tests of the clusterings,
@@ -45,8 +45,7 @@ copy.shared <- function() {
     inside <- function( folder, pattern ) file.path( folder, list.files( file.path( main, folder ), pattern ) )
     files <- c( "samples.csv", "sample_batch.csv", "phenograph_knn.rds", inside( "flowsom", "\\.rds$" ), inside( "phenograph", "\\.rds$" ),
                 file.path( "stats", c( "authors_published.csv", "authors_mixed.csv", "flowjo.csv", "cluster_targets.csv" ) ),
-                inside( "stats", "^(flowsom|phenograph)_.*\\.csv$" ),
-                "umap.rds" )
+                inside( "stats", "^(flowsom|phenograph)_.*\\.csv$" ) )
     missing <- files[ !file.exists( file.path( main, files ) ) ]
     if ( length( missing ) ) stop.here( "Not found in ", main, ": ", paste( missing, collapse = ", " ) )
     for ( arm in arms ) for ( f in files ) copy( file.path( main, f ), file.path( arm.dir( cfg, arm ), f ) )
@@ -71,7 +70,7 @@ do.step <- function( step ) {
         file <- tempfile( fileext = ".R" ); messages <- tempfile()
         settings <- if ( is.null( step$arm ) ) given else utils::modifyList( given, arm.settings( cfg, step$arm ) )
         writeLines( c( paste( "cfg <-", paste( deparse( settings ), collapse = "\n" ) ),
-                       if ( startsWith( step$run, "figures_paper" ) ) "source( 'compare_config.R' )", sprintf( "source( %s )", deparse( step$run ) ) ), file )
+                       sprintf( "source( %s )", deparse( step$run ) ) ), file )
         # A port of its own for the parallel sessions of every step that runs at the same time.
         Sys.setenv( R_PARALLEL_PORT = 11200L + step$number )
         status <- suppressWarnings( system2( rscript, shQuote( normalizePath( file, "/" ) ), stdout = log.of( step$name ), stderr = messages ) )
@@ -85,17 +84,16 @@ do.steps <- function( lane ) { for ( step in lane ) if ( !do.step( step ) ) retu
 
 # ---- Steps in order: each row waits for the one before, the lanes of a row run side by side ----
 
-chain <- c( "04 score" = "04_score.R", "07 statistics" = "07_statistics.R", "04c separation" = "04c_separation.R", "05 figures" = "05_figures.R",
-            "11 stability" = "11_retraining_stability.R", "12 batch shift" = "12_batch_shift.R", "fig4" = "figures_paper/fig4_hpap_resolution.R",
-            "figS3" = "figures_paper/figS3_hpap_umap.R", "figS5" = "figures_paper/figS5_batch_shift.R" )
+chain <- c( "04 score" = "04_score.R", "07 statistics" = "07_statistics.R", "04c separation" = "04c_separation.R",
+            "11 stability" = "11_retraining_stability.R", "12 batch shift" = "12_batch_shift.R" )
 of.arm <- function( arm, scripts ) lapply( names( scripts ), function( s ) list( name = paste0( arm, ": ", s ), run = scripts[[ s ]], arm = arm ) )
 rows <- list(
     list( list( list( name = "copy shared results", run = copy.shared ),
                 list( name = "models", run = "train_automated_models.R" ), list( name = "gate samples", run = "gate_samples.R" ) ) ),
     c( lapply( arms, of.arm, chain ), lapply( arms, of.arm, c( "04b neighbours" = "04b_knn_consistency.R" ) ),
        list( of.arm( "converted", c( "donor groups" = "donor_groups.R" ) ) ) ),
-    lapply( arms, of.arm, c( "08 power" = "08_power.R", "fig5" = "figures_paper/fig5_hpap_statistics.R", "figS4" = "figures_paper/figS4_hpap_reliability.R" ) ),
-    list( list( list( name = "summary", run = "summary.R" ), list( name = "figure of the models", run = "figures_paper/fig_models.R" ) ) ) )
+    lapply( arms, of.arm, c( "08 power" = "08_power.R" ) ),
+    list( list( list( name = "summary", run = "summary.R" ) ) ) )
 number <- 0L
 rows <- lapply( rows, lapply, lapply, function( step ) { number <<- number + 1L; step$number <- number; step } )
 
@@ -119,4 +117,4 @@ for ( lanes in rows ) {
         paste( utils::tail( if ( file.exists( log.of( f ) ) ) readLines( log.of( f ), warn = FALSE ), 12L ), collapse = "\n  " ) )
     if ( any( failed != "" ) ) stop.here( "The same command goes on from here." )
 }
-say( "All steps are done. Tables and figure: ", file.path( out, "summary" ) )
+say( "All steps are done. Tables: ", file.path( out, "summary" ) )
