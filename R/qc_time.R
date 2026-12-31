@@ -28,13 +28,17 @@
 #   3. Flow rate, when the sample has a Time channel: the log of each bin's
 #      events per unit time, against its running median over
 #      `rate.window` bins, flagged when the difference lies more than `mad`
-#      MADs out.  A brief change (clog, bubble, surge) is flagged; a lasting
-#      one, such as the flow rate set differently part way through the
-#      acquisition, becomes the running median and is not.  A bin in which Time
-#      restarts (its duration is not positive, e.g. acquisitions joined in
-#      one file) is not checked for rate; small decreases between
-#      neighbouring events (time stamps slightly out of order) do not
-#      matter at the scale of a bin.
+#      MADs out and is larger than two ticks of the clock explain.  Some
+#      cytometers record Time in steps of 10 ms, and a bin then spans only a
+#      few ticks: rounding alone changes its duration by a tick or two,
+#      which is not a change in flow.  The tick is the smallest difference
+#      between neighbouring time stamps.  A brief change (clog, bubble,
+#      surge) is flagged; a lasting one, such as the flow rate set
+#      differently part way through the acquisition, becomes the running
+#      median and is not.  A bin in which Time restarts (its duration is
+#      not positive, e.g. acquisitions joined in one file) is not checked
+#      for rate; small decreases between neighbouring events (time stamps
+#      slightly out of order) do not matter at the scale of a bin.
 #   4. Runs of fewer than `consecutive.bins` unflagged bins lying between
 #      flagged bins are removed as well.
 #
@@ -52,9 +56,10 @@
 #' Finds the events acquired while the flow or the signal was disturbed
 #' (see the file header of \code{qc_time.R} for the method).  Run on every
 #' event of one sample, in acquisition order, on the display scale (e.g.
-#' \code{\link{read.sample.events}}).  With \code{ap$time.qc},
-#' \code{\link{setup.autogating}} and \code{\link{run.autogating}} apply it
-#' to every sample before gating.
+#' \code{\link{read.sample.events}}).  Differences in flow rate that the
+#' resolution of the Time channel explains are ignored.  With
+#' \code{ap$time.qc}, \code{\link{setup.autogating}} and
+#' \code{\link{run.autogating}} apply it to every sample before gating.
 #'
 #' @param data Event matrix of one sample, in acquisition order, columns
 #'   named by channel.
@@ -150,7 +155,10 @@ qc.time <- function( data, channels, time.channel = NULL,
             filled <- stats::approx( which( !restart ), log.rate[ !restart ], seq_len( n.bins ), rule = 2 )$y
             window <- min( as.integer( param$rate.window %||% 51L ), n.bins )
             window <- window - ( window %% 2L == 0L )
-            rate <- outlying( filled - stats::runmed( filled, window, endrule = "median" ) ) & !restart
+            step <- diff( t )
+            tick <- min( step[ is.finite( step ) & step > 0 ] )
+            rate.floor <- log1p( 2 * tick / stats::median( duration[ !restart ] ) )
+            rate <- outlying( filled - stats::runmed( filled, window, endrule = "median" ), rate.floor ) & !restart
         }
         if ( any( restart ) )
             summary$message <- sprintf( "Time restarts in %d bin(s); their flow rate is not checked.",

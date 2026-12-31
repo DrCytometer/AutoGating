@@ -57,3 +57,14 @@ test_that( "min.shift keeps a small lasting shift that the MAD alone removes", {
     expect_equal( q$summary$fraction.removed, 0 )
     expect_true( all( c( "shift", "shift.channel" ) %in% names( q$bins ) ) )
 } )
+
+test_that( "a coarse clock is not taken for a disturbance, and a clog is still found with one", {
+    coarse <- function( d ) { d[ , "Time" ] <- round( d[ , "Time" ] / 0.01 ) * 0.01; d }
+    q <- qc.time( coarse( qc.events( 90000, 7 ) ), qc.channels, "Time", qc.param )
+    expect_lt( q$summary$fraction.removed, 0.01 )
+    clog <- 45001:47700
+    q <- qc.time( coarse( qc.events( 90000, 7, slow = clog ) ), qc.channels[ -2L ], "Time", qc.param )
+    expect_true( all( !q$keep[ clog ] ) )
+    expect_lt( mean( !q$keep[ -clog ] ), 0.01 )
+    expect_gt( q$summary$fraction.rate, 0 )
+} )

@@ -50,9 +50,10 @@ rate, consecutive and removed.}
 Finds the events acquired while the flow or the signal was disturbed
 (see the file header of \code{qc_time.R} for the method).  Run on every
 event of one sample, in acquisition order, on the display scale (e.g.
-\code{\link{read.sample.events}}).  With \code{ap$time.qc},
-\code{\link{setup.autogating}} and \code{\link{run.autogating}} apply it
-to every sample before gating.
+\code{\link{read.sample.events}}).  Differences in flow rate that the
+resolution of the Time channel explains are ignored.  With
+\code{ap$time.qc}, \code{\link{setup.autogating}} and
+\code{\link{run.autogating}} apply it to every sample before gating.
 }
 \details{
 Remove disturbances in the flow over time
