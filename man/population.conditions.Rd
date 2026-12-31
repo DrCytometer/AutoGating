@@ -14,8 +14,10 @@ population.conditions(key, by.name)
 \value{
 List from the population's own gate up to the first one.  A
 condition has \code{gate}, \code{population}, \code{axis},
-\code{channel} and \code{side}; a polygon, and a region on both sides of
-a threshold, is one condition with an empty \code{axis} and \code{side}.
+\code{channel}, \code{side} and \code{stand.in} (the population is told
+only by a missing marker, see \code{\link{build.gating.model}}); a polygon,
+and a region on both sides of a threshold, is one condition with an empty
+\code{axis} and \code{side}.
 }
 \description{
 Every condition that defines a population

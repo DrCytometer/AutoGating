@@ -192,3 +192,58 @@ test_that( "a singlet gate that treats all cell types alike stays", {
     d <- make.sized( mono = 0.85 )
     expect_null( backgate( sized.model(), d$x )$moves )
 } )
+
+# CD4 T cells (A+ D+), CD8 T cells (A+ D-), B cells (A- D-) that are S+ like the
+# CD8 T cells, and other cells.  There are more B cells than T cells.
+make.stand.in <- function( n = 20000L ) {
+    set.seed( 1 )
+    kind <- sample( c( "CD4", "CD8", "B", "other" ), n, TRUE, c( 0.2, 0.1, 0.5, 0.2 ) )
+    at <- function( ... ) stats::rnorm( n, c( ... )[ kind ], 0.05 )
+    list( kind = kind, x = cbind( A = at( CD4 = 0.6, CD8 = 0.6, B = 0.42, other = 0.2 ), D = at( CD4 = 0.8, CD8 = 0.2, B = 0.2, other = 0.2 ),
+                                  S = at( CD4 = 0.2, CD8 = 0.8, B = 0.8, other = 0.2 ) ) )
+}
+stand.in.model <- function( stand.in ) {
+    m <- new.agmodel( list( gate( "t", "A", "mixture", c( T = "above" ) ), gate( "d", "D", "mixture", c( CD4 = "above", CD8 = "below" ), "t", "T" ),
+                            gate( "s", "S", "mixture", c( memory = "above" ), "d", "CD8" ) ), channel.map = list( A = "A", D = "D", S = "S" ) )
+    if ( stand.in ) m$gate.definitions[[ 2L ]]$populations$CD8$stand.in <- TRUE
+    m
+}
+
+test_that( "a cell type told only by a missing marker does not move the gate above it", {
+    d <- make.stand.in()
+    own <- train.boundaries( stand.in.model( TRUE )$gate.definitions, d$x )
+    checked <- function( stand.in ) backgate.checks( stand.in.model( stand.in )$gate.definitions, own, d$x, gates = "t" )
+    expect_equal( checked( FALSE )$population, c( "d/CD4", "s/memory" ) )
+    expect_equal( checked( TRUE )$population, "d/CD4" )
+    expect_true( "t" %in% backgate( stand.in.model( FALSE ), d$x )$moves$gate )
+    expect_equal( backgate( stand.in.model( TRUE ), d$x )$result$boundaries$t, own$boundaries$t )
+    # A gate above one whose marker is positive on the cell type is still checked.
+    m <- stand.in.model( TRUE )
+    m$gate.definitions <- c( list( gate( "live", "V", "robust_tail", c( viable = "below" ) ) ), m$gate.definitions )
+    m$gate.definitions[[ 2L ]][ c( "parent.gate", "parent.popul" ) ] <- list( "live", "viable" )
+    x <- cbind( d$x, V = stats::rnorm( nrow( d$x ), 0.2, 0.03 ) )
+    trained <- train.boundaries( m$gate.definitions, x )
+    expect_true( "s/memory" %in% backgate.checks( m$gate.definitions, trained, x, gates = "live" )$population )
+} )
+
+test_that( "a plan that names CD8 T cells by CD4- marks them as told by a missing marker", {
+    markers <- c( "FSC-A", "FSC-H", "SSC-A", "Viability", "CD3", "CD4", "CD8", "CD44", "CD62L" )
+    build <- function( antigens, cd8 ) {
+        map <- stats::setNames( as.list( antigens ), antigens )
+        panel <- data.frame( dye = antigens, antigen = antigens, type = ifelse( grepl( "SC-", antigens ), "scatter", "lineage" ) )
+        plan <- data.frame( path = c( "T cell", "T cell > CD4", "T cell > CD8" ), population = c( "T cell", "CD4", "CD8" ),
+                            gate_markers = c( "CD3+", "CD4+", cd8 ), cell_type = c( "T cell", "CD4", "CD8" ), note = "" )
+        defs <- suppressMessages( build.gating.model( plan, map, panel, species = "mouse" ) )$gate.definitions
+        unlist( lapply( defs, function( g ) names( Filter( function( p ) isTRUE( p$stand.in ), g$populations ) ) ) )
+    }
+    expect_equal( build( setdiff( markers, "CD8" ), "CD4-" ), "CD8" )
+    expect_length( build( markers, "CD8+" ), 0L )
+} )
+
+test_that( "a definition without the marker of the cell type is a stand-in", {
+    db <- gating.database( "human" )
+    expect_true( is.stand.in( "CD8", c( CD4 = "-" ), c( CD3 = "+" ), db ) )
+    expect_false( is.stand.in( "CD8", c( CD8 = "+", CD4 = "-" ), c( CD3 = "+" ), db ) )
+    expect_false( is.stand.in( "CD4 Tconv EM", c( CD45RA = "-", CCR7 = "-" ), c( CD3 = "+", CD4 = "+" ), db ) )
+    expect_false( is.stand.in( NA_character_, c( CD4 = "-" ), character( 0 ), db ) )
+} )

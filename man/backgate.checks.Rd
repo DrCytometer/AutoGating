@@ -38,7 +38,9 @@ threshold that the populations ask for.
 For every threshold and every population below the gate, the population is
 found again without the threshold's marker, and compared with the threshold
 (\code{\link{population.reach}}).  A population counts when a marker other
-than the threshold's, at or below the gate, is positive on it.
+than the threshold's, at or below the gate, is positive on it.  Where it is,
+or lies below, a cell type told only by a missing marker, that marker must
+be positive on this cell type already.
 }
 \details{
 Populations checked against the gates above them

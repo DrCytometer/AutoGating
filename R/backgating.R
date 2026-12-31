@@ -39,6 +39,13 @@
 # of the place that its algorithm found returns to that place: the populations on
 # its two sides pull in turn, and a few dozen cells can decide where it ends.
 #
+# A cell type whose own marker is not in the panel can still be gated as the cells
+# without the marker of another type, such as CD8 T cells as the CD4- T cells
+# (stand.in, set by build.gating.model()).  Without the marker of a gate above it,
+# it also holds every other cell that lacks that marker: CD4- cells found without
+# CD3 are mostly B cells.  It, and the populations below it, then count for the
+# gate only if a marker between the two is positive on them.
+#
 # A move is stored in gate.param$threshold.shift.x / .y, on the display scale (in
 # threshold.shift.ratio, as a log10 ratio, for a singlet gate), and added to whatever threshold the gate's algorithm finds, so the gate is
 # still calculated for each new data set.
@@ -146,8 +153,10 @@ population.side <- function( gate.def, population, axis ) {
 #'
 #' @return List from the population's own gate up to the first one.  A
 #'   condition has \code{gate}, \code{population}, \code{axis},
-#'   \code{channel} and \code{side}; a polygon, and a region on both sides of
-#'   a threshold, is one condition with an empty \code{axis} and \code{side}.
+#'   \code{channel}, \code{side} and \code{stand.in} (the population is told
+#'   only by a missing marker, see \code{\link{build.gating.model}}); a polygon,
+#'   and a region on both sides of a threshold, is one condition with an empty
+#'   \code{axis} and \code{side}.
 #'
 #' @keywords internal
 population.conditions <- function( key, by.name ) {
@@ -157,7 +166,8 @@ population.conditions <- function( key, by.name ) {
         g <- by.name[[ p[ 1L ] ]]
         if ( is.null( g ) ) break
         condition <- function( axis = "", channel = character( 0 ), side = "" )
-            list( gate = p[[ 1L ]], population = p[[ 2L ]], axis = axis, channel = channel, side = side )
+            list( gate = p[[ 1L ]], population = p[[ 2L ]], axis = axis, channel = channel, side = side,
+                  stand.in = isTRUE( g$populations[[ p[ 2L ] ]]$stand.in ) )
         axes <- if ( gate.type.of( g ) %in% ag.threshold.types ) threshold.axes( g )
         channels <- vapply( backgated.axes( g ), function( a ) axis.channel( g, a ), character( 1 ) )
         sides <- vapply( axes, function( a ) population.side( g, p[ 2L ], a ), character( 1 ) )
@@ -262,7 +272,9 @@ free.range <- function( v, wanted, settings = ag.backgate ) {
 #' For every threshold and every population below the gate, the population is
 #' found again without the threshold's marker, and compared with the threshold
 #' (\code{\link{population.reach}}).  A population counts when a marker other
-#' than the threshold's, at or below the gate, is positive on it.
+#' than the threshold's, at or below the gate, is positive on it.  Where it is,
+#' or lies below, a cell type told only by a missing marker, that marker must
+#' be positive on this cell type already.
 #'
 #' @param gate.defs Gate definitions.
 #' @param result Result of \code{\link{train.boundaries}}.
@@ -328,7 +340,9 @@ backgate.checks <- function( gate.defs, result, data, gates = NULL, settings = a
             if ( length( at ) == 0L || at[ 1L ] == 1L ) next
             here <- Filter( function( x ) x$axis == a, line[ at ] )
             if ( length( here ) == 0L ) next
-            shown <- any( vapply( line[ seq_len( max( at ) ) ], function( x )
+            stands.in <- which( vapply( line, `[[`, logical( 1 ), "stand.in" ) )
+            from <- max( 1L, stands.in[ stands.in < at[ 1L ] ] )
+            shown <- any( vapply( line[ from:max( at ) ], function( x )
                 x$side == "+" && x$channel != channel, logical( 1 ) ) )
             if ( !shown ) next
             up <- here[[ 1L ]]$side == "+"

@@ -261,6 +261,33 @@ usable.definition <- function( type, db, stained, known = character( 0 ), above 
 }
 
 
+#' Cell type told only by the missing marker of another type
+#'
+#' @title Stand-in Definition
+#'
+#' @description
+#' CD8 T cells gated as the CD4- T cells are an example.  Backgating uses such a
+#' population with care (see \code{backgating.R}).
+#'
+#' @param type Cell type, or \code{NA}.
+#' @param signs Signs that its gate adds.
+#' @param known Signs that the populations above guarantee, by plain marker.
+#' @param db Gating rows.
+#'
+#' @return \code{TRUE} when all \code{signs} are negative although the first
+#'   definition of the type in the database has a positive marker of its own.
+#'
+#' @keywords internal
+is.stand.in <- function( type, signs, known, db ) {
+    if ( !( type %in% db$cell_type ) || !all( signs == "-" ) ) return( FALSE )
+    first <- strsplit( db[ type, "gate_markers" ], "|", fixed = TRUE )[[ 1L ]][ 1L ]
+    if ( is.na( first ) || grepl( "^(scatter:|not |any |clean |same)", first ) ) return( FALSE )
+    own <- parse.signs( first )
+    own <- own[ own != "-" ]
+    any( !( plain.marker( names( own ) ) %in% names( known )[ known != "-" ] ) )
+}
+
+
 #' Add signs to those already known
 #'
 #' @title Extend Signs
@@ -990,6 +1017,8 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
             } else {
                 key <- by.signs( on, s$signs, plan$population[ i ], type )
                 if ( is.na( key ) ) note( i, "not built: two of its markers share a dye" )
+                else if ( is.stand.in( type, s$signs, known, db ) )
+                    gates[[ gate.of( key ) ]]$populations[[ name.of( key ) ]]$stand.in <- TRUE
                 known <- extend.signs( known, definition )
             }
         }
