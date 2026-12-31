@@ -241,3 +241,24 @@ test_that( "the viability threshold rises with side scatter, so granular cells s
     expect_gt( mean( kept[ !dead & side > 0.8 ] ), 0.97 )
     expect_lt( mean( kept[ dead ] ), 0.01 )
 } )
+
+test_that( "basophils come after natural killer cells when they share a dye", {
+    made <- function( ... ) {
+        markers <- c( "FSC-A", "FSC-H", "SSC-A", "Viability", "CD45", "CD3", "CD19", "CD56", "CD161", "CD16", "CD14",
+                      "HLA-DR", "CD11c", "CD141", "CD27", "IgD", "CD38", ... )
+        map <- stats::setNames( as.list( markers ), markers )
+        can <- gateable.populations( map )$cell_type
+        defs <- build.gating.model( plan.populations( can, map ), map )$gate.definitions
+        function( p ) Filter( function( g ) p %in% names( g$populations ), defs )[[ 1L ]]
+    }
+    alone <- made( "CD123", "T-bet" )
+    shared <- made( "T-bet_CD123" )( "Basophil" )
+    expect_equal( alone( "Basophil" )$parent.popul, "Non-T non-B" )
+    expect_equal( shared$parent.popul, "Neither NK nor ILC" )
+    expect_true( shared$populations$Basophil$stand.in )
+    expect_equal( shared$gate.param$replicate.x, list( population = "DC/DC", algorithm = "kde_min" ) )
+    expect_equal( shared$gate.param$bright.group.x, "kde_min" )
+    # cDC1 are the brightest cells for CD141.
+    expect_equal( alone( "cDC1" )$algorithm, "robust_tail" )
+    expect_equal( alone( "cDC1" )$gate.param$bright.group.x, "robust_tail" )
+} )

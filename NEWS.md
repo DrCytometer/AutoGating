@@ -15,6 +15,25 @@
   down to take them in. Such a cell type, and the populations below it, now count for a gate
   above it only if a marker between the two is positive on them. Models built before keep the
   old behaviour until they are built again.
+* Three thresholds of gates built from marker names. Models built before keep their
+  thresholds until they are built again.
+    * A threshold borrowed from other lymphocytes is compared with the cells it divides. If
+      they form two groups and the threshold lies above the middle of the brighter one, it is
+      calculated on the cells themselves. This happened to CD27 on B cells, borrowed from NK
+      cells, and left almost no memory B cells.
+    * Human basophils are gated after NK cells are taken out when CD123 shares a dye with an
+      NK cell marker, such as T-bet. Their CD123 threshold comes from dendritic cells, where
+      plasmacytoid cells are the bright group.
+    * Human cDC1 are the few cells brightest for CD141: the threshold is the dip below them,
+      where there is one.
+
+## Fixed
+
+* Marker rules that name no population to calculate on (CD123, TCRgd in mice) no longer take
+  one whose cell type was not recognised.
+* Time QC (`ap$time.qc`) no longer removes most of a steady acquisition when the cytometer
+  records time in coarse steps, such as 10 ms. Rounding of the time stamps was taken for an
+  uneven flow. Differences in flow rate that two steps of the clock explain are now ignored.
 
 # AutoGating 0.5.1
 

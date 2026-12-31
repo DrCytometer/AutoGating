@@ -326,6 +326,61 @@ database.line <- function( type, db ) {
 }
 
 
+# Cell types gated on a marker that may share its dye with one of natural killer
+# cells, such as CD123 with T-bet, and the population that is gated first in that
+# case.  Their marker alone cannot tell them from natural killer cells, so they do
+# not move the gates above them (is.stand.in()).
+ag.stacked.parents <- c( Basophil = "Neither NK nor ILC" )
+
+
+#' Whether a cell type is gated on the dye of a natural killer cell marker
+#'
+#' @title Shares Dye With NK Marker
+#'
+#' @param type Cell type.
+#' @param db Gating rows.
+#' @param stained Stained channels.
+#'
+#' @return \code{TRUE} when a positive marker of \code{type} is on the channel of
+#'   a marker that most natural killer cells are expected to carry.
+#'
+#' @keywords internal
+shares.dye.with.nk.marker <- function( type, db, stained ) {
+    definition <- usable.definition( type, db, stained )
+    if ( is.na( definition ) || grepl( "^(scatter:|not |any |clean |same)", definition ) ) return( FALSE )
+    signs <- parse.signs( definition )
+    own <- plain.marker( names( signs )[ signs != "-" ] )
+    beside <- names( stained )[ unlist( stained ) %in% unlist( stained[ own ] ) & !( names( stained ) %in% own ) ]
+    table <- marker.expression( species = "human" )
+    for ( marker in beside ) {
+        entry <- expression.entry( table, "NK", marker )
+        if ( !is.null( entry ) && entry$percent_positive > ag.expression$majority ) return( TRUE )
+    }
+    FALSE
+}
+
+
+#' Populations that a cell type is gated from on a panel
+#'
+#' @title Gating Line
+#'
+#' @param type Cell type.
+#' @param db Gating rows.
+#' @param stained Stained channels.
+#'
+#' @return As \code{\link{database.line}}, below the population of
+#'   \code{ag.stacked.parents} where \code{type} needs it.
+#'
+#' @keywords internal
+gating.line <- function( type, db, stained ) {
+    first <- ag.stacked.parents[ type ]
+    if ( first %in% db$cell_type && shares.dye.with.nk.marker( type, db, stained ) &&
+         !is.null( resolve.line( unname( first ), db, stained ) ) )
+        return( c( database.line( unname( first ), db ), type ) )
+    database.line( type, db )
+}
+
+
 #' Resolve a cell type and the populations above it on a panel
 #'
 #' @title Resolve Line
@@ -342,7 +397,7 @@ database.line <- function( type, db ) {
 resolve.line <- function( type, db, stained ) {
     known <- character( 0 )
     out <- character( 0 )
-    for ( t in database.line( type, db ) ) {
+    for ( t in gating.line( type, db, stained ) ) {
         d <- usable.definition( t, db, stained, known, names( out ) )
         if ( is.na( d ) ) {
             if ( t != type && db[ t, "gate_optional" ] == "yes" ) next
@@ -1017,7 +1072,7 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
             } else {
                 key <- by.signs( on, s$signs, plan$population[ i ], type )
                 if ( is.na( key ) ) note( i, "not built: two of its markers share a dye" )
-                else if ( is.stand.in( type, s$signs, known, db ) )
+                else if ( is.stand.in( type, s$signs, known, db ) || isTRUE( ag.stacked.parents[ type ] == on$type ) )
                     gates[[ gate.of( key ) ]]$populations[[ name.of( key ) ]]$stand.in <- TRUE
                 known <- extend.signs( known, definition )
             }
@@ -1067,7 +1122,7 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
             s <- if ( g$gate.type == "2dsep" ) paste0( ".", axis ) else ""
             g$gate.param[[ paste0( "mixture.components", s ) ]] <- 3L
             g$gate.param[[ paste0( "mixture.cut", s ) ]] <- "upper"
-            g$gate.param[ paste0( c( "replicate.", "expected." ), axis ) ] <- NULL
+            g$gate.param[ paste0( c( "replicate.", "expected.", "borrowed." ), axis ) ] <- NULL
             if ( g$gate.type == "2dsep" ) g$gate.param[[ paste0( "algorithm.", axis ) ]] <- "mixture"
             if ( axis == "x" ) g$algorithm <- "mixture"
             chosen$reason[[ axis ]] <- "the brighter part of the positive cells"
@@ -1081,7 +1136,7 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
         rule <- find.split.rule( g, above[ !is.na( above ) ][ 1L ], map )
         if ( !is.null( rule ) ) {
             for ( axis in if ( is.null( rule$other ) ) rule$axis else threshold.axes( g ) )
-                g$gate.param[ paste0( c( "algorithm.", "mixture.components.", "mixture.cut.", "replicate.", "expected." ), axis ) ] <- NULL
+                g$gate.param[ paste0( c( "algorithm.", "mixture.components.", "mixture.cut.", "replicate.", "expected.", "borrowed." ), axis ) ] <- NULL
             g$gate.param[ c( "mixture.components", "mixture.cut" ) ] <- NULL
             g <- give.split.boundary( g, rule )
             g$algorithm <- g$gate.param$algorithm.x %||% rule$algorithm

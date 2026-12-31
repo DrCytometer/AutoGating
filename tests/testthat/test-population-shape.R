@@ -125,3 +125,45 @@ test_that( "a population hidden by cells that the gate leaves out is seen", {
     expect_null( train( list( first, two( "x+y-" ) ), data )$status$pair$shape )
     expect_match( train( list( first, two( "x+y-|x+y+" ) ), data )$status$pair$message, "nearly all cells are negative" )
 } )
+
+# B cells with a CD27+ group at `positive`, and as many natural killer cells, whose
+# CD27 threshold lies near 0.7.
+two.populations <- function( positive = 0.6, share = 0.4, n = 6000L ) {
+    set.seed( 3 )
+    own <- stats::rnorm( n, ifelse( stats::runif( n ) < share, positive, 0.25 ), 0.05 )
+    nk <- stats::rnorm( n, ifelse( stats::runif( n ) < 0.5, 0.55, 0.85 ), 0.04 )
+    cbind( CD27 = c( own, nk ), L = rep( c( 0.8, 0.2 ), each = n ) )
+}
+memory <- function( data, ... ) {
+    borrowing <- list( replicate.x = list( population = "lineage/neg", algorithm = "kde_min" ), ... )
+    train.boundaries( list( gate( "lineage", "L", "mixture", param = list() ),
+                            gate( "memory", "CD27", "replicate", "lineage", borrowing ) ), data )
+}
+
+test_that( "a borrowed threshold above the positive cells is not used", {
+    data <- two.populations()
+    expect_equal( threshold.of( memory( data ), "memory" ), 0.7, tolerance = 0.05 )
+    checked <- memory( data, borrowed.x = "kde_min" )
+    expect_equal( threshold.of( checked, "memory" ), 0.43, tolerance = 0.1 )
+    expect_match( checked$status$memory$message, "beyond the positive cells" )
+    # With another algorithm chosen by hand, it is not compared.
+    expect_equal( threshold.of( memory( data, borrowed.x = "mixture" ), "memory" ), threshold.of( memory( data ), "memory" ) )
+} )
+
+test_that( "a borrowed threshold stays without a group of cells below it", {
+    for ( data in list( two.populations( positive = 0.85 ), two.populations( share = 0 ), two.populations( share = 0.01 ) ) )
+        expect_equal( threshold.of( memory( data, borrowed.x = "kde_min" ), "memory" ), threshold.of( memory( data ), "memory" ) )
+} )
+
+test_that( "the few brightest cells are cut at the dip below them", {
+    set.seed( 4 )
+    dim <- stats::rnorm( 6000, 0.35, 0.1 )
+    all <- c( dim, stats::rnorm( 200, 0.8, 0.03 ) )
+    cut <- function( x, ... ) threshold.of( train.boundaries( list( gate( "top", "A", "mixture", param = list() ),
+        gate( "bright", "M", "robust_tail", "top", list( ... ) ) ),
+        cbind( A = c( rep( 0.8, length( x ) ), rep( 0.2, 2000 ) ) + stats::rnorm( length( x ) + 2000, 0, 0.01 ), M = c( x, rep( 0.1, 2000 ) ) ) ), "bright" )
+    found <- cut( all, bright.group.x = "robust_tail" )
+    expect_gt( found, 0.65 )
+    expect_lt( found, 0.76 )
+    expect_equal( cut( dim, bright.group.x = "robust_tail" ), cut( dim ), tolerance = 1e-3 )
+} )

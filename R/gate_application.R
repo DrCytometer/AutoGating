@@ -652,8 +652,11 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
             above <- tryCatch( thresholds.from.above( eff, data, result, by.name, ctx ),
                                error = function( e ) list( gate.def = eff, axes = character( 0 ) ) )
             if ( length( above$axes ) ) status$from.above <- above$axes
-            shaped <- tryCatch( thresholds.by.shape( above$gate.def, data, result, by.name, ctx ),
-                                error = function( e ) list( gate.def = above$gate.def, text = character( 0 ) ) )
+            checked <- tryCatch( checked.on.parent( above$gate.def, data, result, by.name, ctx ),
+                                 error = function( e ) list( gate.def = above$gate.def, text = character( 0 ) ) )
+            shaped <- tryCatch( thresholds.by.shape( checked$gate.def, data, result, by.name, ctx ),
+                                error = function( e ) list( gate.def = checked$gate.def, text = character( 0 ) ) )
+            shaped$text <- c( checked$text, shaped$text )
             borrowed <- borrow.thresholds( shaped$gate.def, by.name, length( parent.idx ),
                 function( g, p ) length( result$events[[ g ]][[ p ]] ), borrow.below,
                 function( channel, g, p ) if ( channel %in% colnames( data ) )

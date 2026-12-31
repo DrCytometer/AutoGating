@@ -53,13 +53,23 @@
 # varies between donors (rule 5 in marker_expression.R): the shape is then read from
 # that population.  Manual thresholds, algorithms set by the user or by
 # a rule for one marker, and mixtures of three components stay as they are.
+#
+# A threshold borrowed from other lymphocytes (gate.param$borrowed.x/y holds the
+# algorithm used on them) is compared with the parent as well: it is given up for
+# the mixture of the parent when that mixture has two groups with a dip between them
+# and the threshold lies above the mean of the upper one (CD27 on B cells, borrowed
+# from natural killer cells).  For a small bright group (gate.param$bright.group.x/y,
+# the algorithm used without one) the threshold is the dip above the main peak.
 
 # min.events: fewest events of the population and of the anchor; fit.events:
 # most events the mixture is fitted on (a seeded subsample); shift, height,
 # unclear: see above; mirrored: largest mirrored share of two populations;
 # dip.rise: height of the further peak as a multiple of the density in the dip;
 # dip.above: smallest share of cells above the dip; bright: largest share of the
-# cells of a mostly positive population that counts as a brighter group.
+# cells of a mostly positive population that counts as a brighter group;
+# borrowed.dip: highest density between the two groups of the parent, as a share of
+# that at the mean of the lower one of them; borrowed.minor: smallest share of the
+# cells in one of these groups.
 ag.shape <- list(
     min.events = 200L,
     fit.events = 20000L,
@@ -69,7 +79,9 @@ ag.shape <- list(
     mirrored   = 0.5,
     dip.rise   = 1.25,
     dip.above  = 0.005,
-    bright     = 0.25
+    bright     = 0.25,
+    borrowed.dip   = 0.9,
+    borrowed.minor = 0.05
 )
 
 
@@ -158,10 +170,8 @@ population.shape <- function( x, anchor, zero = NA_real_, usual.spread = NA_real
     anchor.peak <- negative.peak( anchor )
     shift <- ( peak - anchor.peak ) / negative.spread( anchor, anchor.peak )
     height <- ( peak - zero ) / usual.spread
-    fitted <- if ( length( x ) > ag.shape$fit.events )
-        x[ seeded.call( 0L, function() sample.int( length( x ), ag.shape$fit.events ) ) ] else x
     out <- list( shape = "negative", threshold = NA_real_, shift = shift, height = height,
-                 mirrored = mirrored.share( x, peak, mixture.crossing( fit.mixture( fitted, 2L ) ) ),
+                 mirrored = mirrored.share( x, peak, mixture.crossing( fit.mixture( fitted.sample( x ), 2L ) ) ),
                  mirrored.edge = mirrored.share( x, peak, peak + 2 * negative.spread( x, peak ) ) )
     if ( isTRUE( shift >= ag.shape$shift ) ) out$shape <- "positive"
     else if ( out$mirrored <= ag.shape$mirrored ) out$shape <- "two"
@@ -256,6 +266,120 @@ cells.on.kept.side <- function( gate.def, axis, data, events, tail.fraction = ag
     values <- data[ events, channel ]
     beyond <- values >= threshold.blend( shape.values( values ), tail.fraction )
     events[ if ( endsWith( sides, "+" ) ) beyond else !beyond ]
+}
+
+
+#' Seeded sample that a mixture is fitted on
+#'
+#' @title Fitted Sample
+#'
+#' @param x Numeric vector.
+#'
+#' @return \code{x}, or \code{ag.shape$fit.events} of its values.
+#'
+#' @keywords internal
+fitted.sample <- function( x ) {
+    if ( length( x ) <= ag.shape$fit.events ) return( x )
+    x[ seeded.call( 0L, function() sample.int( length( x ), ag.shape$fit.events ) ) ]
+}
+
+
+#' Whether a threshold lies beyond the positive cells
+#'
+#' @title Beyond Positive Cells
+#'
+#' @description
+#' Fits two normal distributions to the cells.  They count as two groups when each
+#' holds enough cells and the density of the fit falls between their means.
+#'
+#' @param x Values of a population.
+#' @param threshold Threshold taken from another population.
+#'
+#' @return \code{TRUE} when \code{x} has two groups and \code{threshold} is above
+#'   the mean of the brighter one.
+#'
+#' @keywords internal
+beyond.positive.cells <- function( x, threshold ) {
+    fit <- fit.mixture( fitted.sample( x ), 2L )
+    if ( min( fit$weight ) < ag.shape$borrowed.minor || threshold <= max( fit$mean ) || min( fit$sd ) <= 0 )
+        return( FALSE )
+    at <- seq( min( fit$mean ), max( fit$mean ), length.out = 101L )
+    density <- fit$weight[ 1L ] * stats::dnorm( at, fit$mean[ 1L ], fit$sd[ 1L ] ) +
+        fit$weight[ 2L ] * stats::dnorm( at, fit$mean[ 2L ], fit$sd[ 2L ] )
+    min( density ) <= ag.shape$borrowed.dip * min( density[ c( 1L, 101L ) ] )
+}
+
+
+#' Compare thresholds from elsewhere with the cells they divide
+#'
+#' @title Checked on Parent
+#'
+#' @description
+#' Gives up a borrowed threshold that lies beyond the positive cells of the parent,
+#' and places the threshold of a small bright group (see the header of
+#' \code{population_shape.R}).
+#'
+#' @inheritParams thresholds.by.shape
+#'
+#' @return List with \code{gate.def}, the definition to calculate, and
+#'   \code{text}, a named character vector with what was changed on each axis.
+#'
+#' @keywords internal
+checked.on.parent <- function( gate.def, data, result, by.name, ctx ) {
+    out <- list( gate.def = gate.def, text = character( 0 ) )
+    if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) || !has.value( gate.def$parent.gate ) )
+        return( out )
+    gp <- gate.def$gate.param
+    two <- identical( gate.def$gate.type, "2dsep" )
+    parent <- result$events[[ gate.def$parent.gate ]][[ gate.def$parent.popul %||% "" ]]
+    on.the.cells <- function( g, axis, algorithm ) {
+        g$gate.param[[ paste0( "replicate.", axis ) ]] <- NULL
+        if ( two ) g$gate.param[[ paste0( "algorithm.", axis ) ]] <- algorithm
+        if ( axis == "x" ) g$algorithm <- algorithm
+        g
+    }
+    for ( axis in threshold.axes( gate.def ) ) {
+        channel <- axis.channel( gate.def, axis )
+        borrowed <- gp[[ paste0( "borrowed.", axis ) ]]
+        bright <- gp[[ paste0( "bright.group.", axis ) ]]
+        if ( is.null( borrowed ) && is.null( bright ) || !( channel %in% colnames( data ) ) ||
+             has.value( gp[[ paste0( "fixed.threshold.", axis ) ]] ) || is.matrix( gp[[ paste0( "fixed.curve.", axis ) ]] ) )
+            next
+        source <- gp[[ paste0( "replicate.", axis ) ]]
+        elsewhere <- identical( axis.algorithm( gate.def, axis ), "replicate" ) && has.value( source$population )
+        algorithm <- if ( elsewhere ) source$algorithm else axis.algorithm( gate.def, axis )
+        there <- parent
+        if ( elsewhere ) {
+            key <- parse.population.key( source$population, by.name )
+            there <- result$events[[ key[ 1L ] ]][[ key[ 2L ] ]]
+        }
+        values <- shape.values( data[ there, channel ] )
+        if ( length( values ) < ag.shape$min.events ) next
+        suffix <- if ( two ) paste0( ".", axis ) else ""
+        if ( !is.null( bright ) ) {
+            dip <- if ( identical( bright, algorithm ) ) dip.above.peak( values, negative.peak( values ) ) else NA_real_
+            if ( !is.finite( dip ) ) next
+            if ( elsewhere ) out$gate.def <- on.the.cells( out$gate.def, axis, algorithm )
+            out$gate.def$gate.param[[ paste0( "fixed.threshold.", axis ) ]] <-
+                nudge.threshold( dip, threshold.factor( gp, suffix ), ctx$transforms[[ channel ]] )$threshold
+            out$gate.def$gate.param[[ boundary.shape.key( gate.def, axis ) ]] <- "straight"
+            out$text[[ axis ]] <- sprintf( "%s: threshold at the dip below the brightest cells", channel )
+            next
+        }
+        x <- shape.values( data[ parent, channel ] )
+        if ( !elsewhere || !identical( borrowed, algorithm ) || length( x ) < ag.shape$min.events ) next
+        # As the gate would take it, on one line and before any move by backgating.
+        alone <- gate.def
+        alone$gate.param[[ boundary.shape.key( gate.def, axis ) ]] <- "straight"
+        alone$gate.param[[ paste0( "threshold.shift.", axis ) ]] <- NULL
+        threshold <- resolve.replicates( alone, data, result, by.name, ctx )$gate.def$gate.param[[ paste0( "fixed.threshold.", axis ) ]]
+        if ( is.null( threshold ) || !beyond.positive.cells( x, threshold ) ) next
+        out$gate.def <- on.the.cells( out$gate.def, axis, "mixture" )
+        out$text[[ axis ]] <- sprintf(
+            "%s: the threshold of %s lies beyond the positive cells; calculated on the cells themselves",
+            channel, source$population )
+    }
+    out
 }
 
 

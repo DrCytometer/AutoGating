@@ -562,6 +562,7 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
         if ( two ) gp[[ paste0( "algorithm.", axis ) ]] <- chosen$algorithm
         else gate.def$algorithm <- chosen$algorithm
         gp[[ paste0( "expected.", axis ) ]] <- if ( is.null( chosen$population ) && !( channel %in% viability ) ) chosen$algorithm
+        gp[[ paste0( "borrowed.", axis ) ]] <- if ( isTRUE( chosen$population %in% names( others ) ) ) chosen$algorithm
         gate.def$gate.param <- gp
         if ( !is.null( chosen$population ) )
             gate.def <- threshold.on.population( gate.def, axis, chosen$population )
@@ -590,6 +591,9 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 #   lower.on   the first of these markers that is stained is shown beside the
 #              marker, and its positive cells get a lower threshold where they
 #              are dimmer (stepped.threshold())
+#   bright     the population is a small group brighter than cells that carry some
+#              of the marker themselves: the threshold is the dip below it, and
+#              algorithm is used where there is no dip (checked.on.parent())
 # CD45 divides the viable cells by a mixture: debris, erythrocytes and tissue
 # cells can outnumber the leukocytes.  Without a viability gate above it, it is
 # cut at the edge of the negative events, so that cells with little CD45
@@ -616,6 +620,11 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 # the mirror image of their lower half ends beyond nearly all positive cells.
 # The blend is cut where the shoulder begins.  Follicular regulatory cells are few
 # and get the thresholds of the follicular helper cells.
+# CD123 is often on the dye of a marker of natural killer cells
+# (ag.stacked.parents).  Basophils are then gated once these are out, at the
+# threshold found on dendritic cells, whose plasmacytoid ones are a clear CD123+
+# group.  Most conventional dendritic cells carry some CD141, and cDC1 are the few
+# bright ones.
 # The share of CD45+ cells in mouse tissues runs from a few percent (brain, gut)
 # to nearly all (spleen, lymph node, blood).
 ag.marker.rules <- list(
@@ -638,6 +647,9 @@ ag.marker.rules <- list(
     list( marker = "CD15", on = "Non-T non-B", species = "human", algorithm = "mixture" ),
     list( marker = "CD66b", on = "Non-T non-B", species = "human", algorithm = "mixture" ),
     list( marker = "CD123", on = c( "Non-T non-B", "Non-granulocyte", "DC" ), algorithm = "kde_min" ),
+    list( marker = "CD123", on = "Neither NK nor ILC", species = "human", algorithm = "kde_min", from = "DC",
+          bright = TRUE ),
+    list( marker = "CD141", on = "cDC", species = "human", algorithm = "robust_tail", bright = TRUE ),
     list( marker = "CD20", on = "CD27+CD38+ B cell", algorithm = "mixture" ),
     list( marker = "CD38", on = "CD27+CD38+ B cell", algorithm = "mixture" ),
     list( marker = "CD38", on = "B cell", species = "human", algorithm = "mixture", components = 3L, cut = "upper" ),
@@ -763,7 +775,8 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
         }
         s <- if ( two ) paste0( ".", axis ) else ""
         gp <- gate.def$gate.param %||% list()
-        gp[ paste0( c( "replicate.", "expected." ), axis ) ] <- NULL
+        gp[ paste0( c( "replicate.", "expected.", "borrowed." ), axis ) ] <- NULL
+        gp[[ paste0( "bright.group.", axis ) ]] <- if ( isTRUE( rule$bright ) ) rule$algorithm
         gp[[ paste0( "mixture.components", s ) ]] <- rule$components
         gp[[ paste0( "mixture.cut", s ) ]] <- rule$cut
         if ( !is.null( side ) ) gp[[ paste0( "within.", axis ) ]] <- unname( side )
@@ -777,7 +790,10 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
         if ( two ) gp[[ paste0( "algorithm.", axis ) ]] <- rule$algorithm else gate.def$algorithm <- rule$algorithm
         gate.def$gate.param <- gp
         candidates <- c( line, types )
-        from <- names( candidates )[ match( rule$from %||% NA, candidates ) ]
+        from <- if ( !is.null( rule$from ) ) names( candidates )[ candidates %in% rule$from ]
+        # A part of a gate that leads to a cell type also has its type.
+        named <- plain.marker( sub( "^.*/", "", from ) ) %in% plain.marker( rule$from )
+        from <- c( from[ named ], from[ !named ] )[ 1L ]
         if ( length( from ) && !is.na( from ) && nzchar( from ) ) gate.def <- threshold.on.population( gate.def, axis, from )
         out$reason[[ axis ]] <- sprintf( "rule for %s on %s", rule$marker, type )
         break
