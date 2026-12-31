@@ -21,6 +21,8 @@ population.conditions(key, by.name)
 ## Value
 
 List from the population's own gate up to the first one. A condition has
-`gate`, `population`, `axis`, `channel` and `side`; a polygon, and a
-region on both sides of a threshold, is one condition with an empty
-`axis` and `side`.
+`gate`, `population`, `axis`, `channel`, `side` and `stand.in` (the
+population is told only by a missing marker, see
+[`build.gating.model`](https://drcytometer.github.io/AutoGating/reference/build.gating.model.md));
+a polygon, and a region on both sides of a threshold, is one condition
+with an empty `axis` and `side`.

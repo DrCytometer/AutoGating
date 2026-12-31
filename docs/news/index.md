@@ -6,8 +6,19 @@
 
 - `citation( "AutoGating" )` gives the reference for the package. GitHub
   and Zenodo read the same details from `CITATION.cff`.
-- The scripts of the paper are in `scripts/paper`: Figures 1 to 3 and the
-  HPAP benchmark.
+- The scripts of the paper are in `scripts/paper`: Figures 1 to 3 and
+  the HPAP benchmark.
+
+### Changed
+
+- Backgating no longer moves a gate for cells told only by a missing
+  marker. In a panel without CD8, CD8 T cells can be named as the CD4- T
+  cells (`gate_markers` “CD4-” in a gating plan). Found again without
+  CD3, these also include B cells, and the CD3 threshold could move down
+  to take them in. Such a cell type, and the populations below it, now
+  count for a gate above it only if a marker between the two is positive
+  on them. Models built before keep the old behaviour until they are
+  built again.
 
 ## AutoGating 0.5.1
 

@@ -69,6 +69,10 @@
 <code>citation( "AutoGating" )</code> gives the reference for the package. GitHub and Zenodo read the same details from <code>CITATION.cff</code>.</li>
 <li>The scripts of the paper are in <code>scripts/paper</code>: Figures 1 to 3 and the HPAP benchmark.</li>
 </ul></div>
+<div class="section level3">
+<h3 id="changed-0-5-2">Changed<a class="anchor" aria-label="anchor" href="#changed-0-5-2"></a></h3>
+<ul><li>Backgating no longer moves a gate for cells told only by a missing marker. In a panel without CD8, CD8 T cells can be named as the CD4- T cells (<code>gate_markers</code> “CD4-” in a gating plan). Found again without CD3, these also include B cells, and the CD3 threshold could move down to take them in. Such a cell type, and the populations below it, now count for a gate above it only if a marker between the two is positive on them. Models built before keep the old behaviour until they are built again.</li>
+</ul></div>
 </div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.5.1" id="autogating-051">AutoGating 0.5.1<a class="anchor" aria-label="anchor" href="#autogating-051"></a></h2>

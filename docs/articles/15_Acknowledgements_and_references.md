@@ -3,9 +3,9 @@
 ## Acknowledgements
 
 AutoGating is developed together with
-[Honeychrome](https://github.com/Cytkit/honeychrome), with which
-it shares the model format, the cell type database and the statistics.
-Many of the statistical methods are those of
+[Honeychrome](https://github.com/Cytkit/honeychrome), with which it
+shares the model format, the cell type database and the statistics. Many
+of the statistical methods are those of
 [limma](https://bioconductor.org/packages/limma/) and
 [edgeR](https://bioconductor.org/packages/edgeR/).
 

@@ -5,7 +5,9 @@ is found again without the threshold's marker, and compared with the
 threshold
 ([`population.reach`](https://drcytometer.github.io/AutoGating/reference/population.reach.md)).
 A population counts when a marker other than the threshold's, at or
-below the gate, is positive on it.
+below the gate, is positive on it. Where it is, or lies below, a cell
+type told only by a missing marker, that marker must be positive on this
+cell type already.
 
 ## Usage
 

@@ -1,4 +1,10 @@
-# AutoGating (development version)
+# AutoGating 0.5.2
+
+## New
+
+* `citation( "AutoGating" )` gives the reference for the package. GitHub and Zenodo read the
+  same details from `CITATION.cff`.
+* The scripts of the paper are in `scripts/paper`: Figures 1 to 3 and the HPAP benchmark.
 
 ## Changed
 
@@ -8,14 +14,6 @@
   down to take them in. Such a cell type, and the populations below it, now count for a gate
   above it only if a marker between the two is positive on them. Models built before keep the
   old behaviour until they are built again.
-
-# AutoGating 0.5.2
-
-## New
-
-* `citation( "AutoGating" )` gives the reference for the package. GitHub and Zenodo read the
-  same details from `CITATION.cff`.
-* The scripts of the paper are in `scripts/paper`: Figures 1 to 3 and the HPAP benchmark.
 
 # AutoGating 0.5.1
 
