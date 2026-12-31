@@ -107,6 +107,7 @@ reference:
   - population.table
   - population.medians
   - qc.time
+  - review.time.qc
   - sample.qc
 - title: Threshold algorithms
   contents:

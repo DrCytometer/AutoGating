@@ -28,6 +28,7 @@ get.autogating.param(
   status.filename = "gating_status.csv",
   time.qc = FALSE,
   time.qc.filename = "time_qc.csv",
+  time.qc.second.cut = character(0),
   sample.qc.filename = "sample_qc.csv",
   seed = 20180101L,
   worker.n = 1L
@@ -132,6 +133,9 @@ then of the events kept.  Default \code{FALSE}.}
 \code{statistics.dir}) for the time QC of each sample, written by
 \code{\link{run.autogating}} when \code{time.qc} is on.  Default
 \code{"time_qc.csv"}.}
+
+\item{time.qc.second.cut}{Character.  Samples whose second cut you approved
+(see \code{\link{review.time.qc}}).  Default none.}
 
 \item{sample.qc.filename}{Character.  Filename (within
 \code{statistics.dir}) for the QC of each sample written by

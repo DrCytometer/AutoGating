@@ -51,6 +51,7 @@ export(read.flowjo.workspace)
 export(read.sample.events)
 export(recommend.algorithm)
 export(remap.model)
+export(review.time.qc)
 export(run.autogating)
 export(run.gating)
 export(sample.features)
@@ -156,6 +157,7 @@ importFrom(graphics,
   strwidth,
   text
 )
+importFrom(rlang,.data)
 importFrom(utils,
   read.csv,
   write.csv

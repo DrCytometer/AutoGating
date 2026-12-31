@@ -280,7 +280,8 @@ setup.autogating <- function( ap ) {
         n <- nrow( ed )
         qc <- NULL
         if ( isTRUE( ap$time.qc ) ) {
-            q <- qc.time( ed, qc.channels, qc.time.channel, ap$time.qc.param )
+            q <- qc.time( ed, qc.channels, qc.time.channel, ap$time.qc.param,
+                          second.cut = s %in% ap$time.qc.second.cut )
             ed <- ed[ q$keep, , drop = FALSE ]
             qc <- cbind( sample = s, q$summary, stringsAsFactors = FALSE )
         }

@@ -31,6 +31,8 @@ the usable fraction, (1 - removed) x viable.  Flags:
 \describe{
 \item{\code{time.qc}}{more than \code{ap$time.qc.param$flag.removed}
 removed;}
+\item{\code{time.qc.review}}{the signal still shifts and a second cut is
+proposed (\code{\link{review.time.qc}});}
 \item{\code{viability}}{fewer than \code{ap$sample.qc.param$flag.viable}
 viable;}
 \item{\code{<measure>.outlier}}{with at least

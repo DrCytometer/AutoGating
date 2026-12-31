@@ -8,7 +8,8 @@ qc.time(
   data,
   channels,
   time.channel = NULL,
-  param = get.autogating.param.minimal()$time.qc.param
+  param = get.autogating.param.minimal()$time.qc.param,
+  second.cut = FALSE
 )
 }
 \arguments{
@@ -25,9 +26,15 @@ flow-rate check.}
 \code{min.bins} (fewer bins: no events removed), \code{signal}
 ("quantiles" or "median"), \code{mad}, \code{min.shift},
 \code{rate.window},
-\code{consecutive.bins} and \code{flag.removed} (fraction removed above
-which the sample is flagged); default \code{ap$time.qc.param} of
+\code{consecutive.bins}, \code{flag.removed} (fraction removed above
+which the sample is flagged), \code{review.shift} and
+\code{review.events} (shift above which bins that were kept are proposed
+for a second cut, and the smallest fraction of events worth proposing);
+default \code{ap$time.qc.param} of
 \code{\link{get.autogating.param}}.}
+
+\item{second.cut}{Logical.  Make the second cut, if one is proposed (see
+\code{\link{review.time.qc}}).}
 }
 \value{
 List with
@@ -39,11 +46,15 @@ by each check (fraction.signal, fraction.rate,
 fraction.consecutive; a bin can be flagged by more than one),
 n.bins, events.per.bin, time.monotonic (Time never decreases;
 \code{NA} without a Time channel), flag ("time.qc" when more than \code{flag.removed} is
-removed, else \code{NA}) and message.}
+removed, else \code{NA}), message, second.cut ("proposed" or "made";
+\code{NA} when the signal does not call for one), fraction.proposed
+(events in the second cut) and proposed.channel (the channel that
+shifts in most of it).}
 \item{\code{bins}}{\code{data.frame}, one row per bin: first.event,
 last.event, shift (largest difference of a signal statistic from
 its median over all bins) and shift.channel (its channel), signal,
-rate, consecutive and removed.}
+rate, consecutive, removed, flow (events per unit time, \code{NA}
+where unknown) and proposed (in the second cut, made or not).}
 }
 }
 \description{

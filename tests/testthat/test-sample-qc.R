@@ -16,4 +16,7 @@ test_that( "sample QC combines time QC and viability and flags outlying samples"
     expect_equal( q$flag[ 6 ], "viability;viability.outlier;usable.outlier" )
     expect_true( all( is.na( q$flag[ 1:4 ] ) ) )
     expect_true( file.exists( file.path( ap$statistics.dir, "sample_qc.csv" ) ) )
+    gating$time.qc$second.cut <- c( "proposed", "made", rep( NA, 4 ) )
+    q <- suppressMessages( sample.qc( gating, ap, viable = "live/live" ) )
+    expect_equal( q$flag[ 1:2 ], c( "time.qc.review", NA ) )
 } )

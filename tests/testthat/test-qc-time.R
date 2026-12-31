@@ -68,3 +68,46 @@ test_that( "a coarse clock is not taken for a disturbance, and a clog is still f
     expect_lt( mean( !q$keep[ -clog ] ), 0.01 )
     expect_gt( q$summary$fraction.rate, 0 )
 } )
+
+# The signal of CD3 is brighter in four stretches that hold 45 % of the events.
+qc.jumping <- function( n = 30000, seed = 8 ) {
+    d <- qc.events( n, seed )
+    d[ , "CD3" ] <- stats::rnorm( n, 0.3, 0.05 )
+    jumped <- ( ( seq_len( n ) - 1 ) * 4 / n ) %% 1 >= 0.55
+    d[ jumped, "CD3" ] <- d[ jumped, "CD3" ] + 0.06
+    list( data = d, jumped = jumped )
+}
+
+test_that( "a signal that keeps jumping is kept, and a second cut proposed that is made on request", {
+    d <- qc.jumping()
+    q <- qc.time( d$data, qc.channels, "Time", qc.param )
+    expect_equal( q$summary$second.cut, "proposed" )
+    expect_equal( q$summary$proposed.channel, "CD3" )
+    expect_equal( q$summary$fraction.proposed, 0.45, tolerance = 0.1 )
+    expect_lt( q$summary$fraction.removed, 0.05 )
+    made <- qc.time( d$data, qc.channels, "Time", qc.param, second.cut = TRUE )
+    expect_equal( made$summary$second.cut, "made" )
+    expect_gt( mean( made$keep == !d$jumped ), 0.95 )
+    expect_equal( made$summary$fraction.removed, q$summary$fraction.removed + q$summary$fraction.proposed )
+    expect_equal( made$summary$flag, "time.qc" )
+    expect_s3_class( time.qc.figure( q, "s" ), "ggplot" )
+} )
+
+test_that( "a clog that time QC removes leaves nothing to review", {
+    q <- qc.time( qc.events( 300000, 1, slow = 100001:103000 ), qc.channels, "Time", qc.param, second.cut = TRUE )
+    expect_true( is.na( q$summary$second.cut ) )
+    expect_false( any( q$bins$proposed ) )
+} )
+
+test_that( "review.time.qc draws the samples to review and makes no decision by itself", {
+    events <- list( jumping = qc.jumping()$data, steady = qc.events( 30000, 9 ) )
+    local_mocked_bindings( read.sample.events = function( fcs.setup, s ) events[[ s ]] )
+    setup <- list( fcs.sample = names( events ), fcs.panel = data.frame( antigen = "Time" ), fcs.panel.time.idx = 1L,
+                   fcs.marker.scatter = c( "FSC-A", "SSC-A" ), fcs.marker.lineage = "CD3" )
+    ap <- list( statistics.dir = tempfile(), time.qc.param = qc.param )
+    review <- suppressMessages( review.time.qc( setup, ap, ask = FALSE ) )
+    expect_equal( review$sample, "jumping" )
+    expect_true( is.na( review$approved ) && file.exists( review$figure ) )
+    setup$fcs.sample <- "steady"
+    expect_equal( nrow( suppressMessages( review.time.qc( setup, ap, ask = FALSE ) ) ), 0L )
+} )

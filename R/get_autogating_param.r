@@ -91,6 +91,8 @@
 #'   \code{statistics.dir}) for the time QC of each sample, written by
 #'   \code{\link{run.autogating}} when \code{time.qc} is on.  Default
 #'   \code{"time_qc.csv"}.
+#' @param time.qc.second.cut Character.  Samples whose second cut you approved
+#'   (see \code{\link{review.time.qc}}).  Default none.
 #' @param sample.qc.filename Character.  Filename (within
 #'   \code{statistics.dir}) for the QC of each sample written by
 #'   \code{\link{sample.qc}}.  Default \code{"sample_qc.csv"}.
@@ -135,6 +137,7 @@ get.autogating.param <- function(
     status.filename                = "gating_status.csv",
     time.qc                        = FALSE,
     time.qc.filename               = "time_qc.csv",
+    time.qc.second.cut             = character( 0 ),
     sample.qc.filename             = "sample_qc.csv",
     seed                           = 20180101L,
     worker.n                       = 1L
@@ -165,6 +168,7 @@ get.autogating.param <- function(
     ap$status.filename                 <- status.filename
     ap$time.qc                         <- isTRUE( time.qc )
     ap$time.qc.filename                <- time.qc.filename
+    ap$time.qc.second.cut              <- as.character( time.qc.second.cut )
     ap$sample.qc.filename              <- sample.qc.filename
 
     # ---- execution ------------------------------------------------------------
@@ -253,7 +257,9 @@ get.autogating.param.minimal <- function() {
             min.shift          = 0,     # and at least this far from the median of all bins (signal)
             rate.window        = 51L,   # bins in the running median of the flow rate
             consecutive.bins   = 5L,    # shorter unflagged runs between flagged bins are removed
-            flag.removed       = 0.2    # flag the sample above this fraction removed
+            flag.removed       = 0.2,   # flag the sample above this fraction removed
+            review.shift       = 0.3,   # kept bins shifted further are proposed for a second cut
+            review.events      = 0.05   # when they hold at least this fraction of the events
         ),
 
         # ---- sample QC (see sample_qc.R) --------------------------------------

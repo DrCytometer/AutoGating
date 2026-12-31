@@ -100,9 +100,7 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
     inverse <- fcs.setup$ap$transform.inv
     figures <- isTRUE( ap$figure.samples )
     qc.on <- isTRUE( ap$time.qc )
-    qc.channels <- c( fcs.setup$fcs.marker.scatter, marker.channels )
-    qc.time.channel <- fcs.setup$fcs.panel$antigen[ fcs.setup$fcs.panel.time.idx ][ 1L ]
-    if ( is.na( qc.time.channel ) ) qc.time.channel <- NULL
+    qc.channels <- time.qc.channels( fcs.setup )
     figure.dir <- ap$figure.dir %||% "figures"
     display.n <- as.integer( ap$display.events %||% 0L )
     display <- NULL
@@ -129,7 +127,8 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
         d <- read.sample.events( fcs.setup, s )
         qc <- NULL
         if ( qc.on ) {
-            q <- qc.time( d, qc.channels, qc.time.channel, ap$time.qc.param )
+            q <- qc.time( d, qc.channels$signal, qc.channels$time, ap$time.qc.param,
+                          second.cut = s %in% ap$time.qc.second.cut )
             d <- d[ q$keep, , drop = FALSE ]
             qc <- cbind( sample = s, q$summary, stringsAsFactors = FALSE )
         }
@@ -214,6 +213,9 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
         message( sprintf( "Time QC removed %.1f%% of all events; %d sample(s) flagged; see %s.",
                           100 * sum( time.qc.tbl$n.removed ) / sum( time.qc.tbl$n.events ),
                           sum( !is.na( time.qc.tbl$flag ) ), ap$time.qc.filename ) )
+        to.review <- sum( time.qc.tbl$second.cut %in% "proposed" )
+        if ( to.review )
+            message( sprintf( "In %d sample(s) the signal still shifts after time QC; see review.time.qc().", to.review ) )
     }
     message( sprintf( "Statistics written to %s.", ap$statistics.dir ) )
     if ( figures )

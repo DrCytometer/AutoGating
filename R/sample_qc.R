@@ -20,6 +20,8 @@
 #' \describe{
 #'   \item{\code{time.qc}}{more than \code{ap$time.qc.param$flag.removed}
 #'     removed;}
+#'   \item{\code{time.qc.review}}{the signal still shifts and a second cut is
+#'     proposed (\code{\link{review.time.qc}});}
 #'   \item{\code{viability}}{fewer than \code{ap$sample.qc.param$flag.viable}
 #'     viable;}
 #'   \item{\code{<measure>.outlier}}{with at least
@@ -79,6 +81,8 @@ sample.qc <- function( gating, ap, panel = NULL, viable = NULL ) {
         flags[[ name ]] <<- hit
     }
     add( "time.qc", out$fraction.removed > ap$time.qc.param$flag.removed )
+    add( "time.qc.review", if ( is.null( qc$second.cut ) ) rep( FALSE, nrow( out ) )
+                           else qc$second.cut[ match( samples, qc$sample ) ] %in% "proposed" )
     add( "viability", out$fraction.viable < param$flag.viable )
     outlier <- function( x, sign ) {
         ok <- is.finite( x )
