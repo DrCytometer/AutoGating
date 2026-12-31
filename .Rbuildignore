@@ -9,3 +9,5 @@
 ^docs$
 ^pkgdown$
 ^CITATION\.cff$
+^\.claude$
+^\.github$
