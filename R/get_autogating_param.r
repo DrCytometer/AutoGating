@@ -57,6 +57,10 @@
 #'   pooled training events than this are calculated on the nearest population
 #'   above it with at least 10,000 (\code{\link{borrow.thresholds}}); 0 always
 #'   uses the population itself.  Default \code{1000L}.
+#' @param stacked.separator Character.  The sign written between the markers of
+#'   a channel that carries several, in the \code{antigen} column of the panel:
+#'   \code{"_"} (default) for CD4_IgM, \code{"/"} for CD4/IgM.  See
+#'   \code{\link{stacked.markers}}.
 #' @param figure.dir Character.  Directory of the gate figures.  Default
 #'   \code{"figures"}.
 #' @param figure.training Logical.  Draw each gate on the pooled training
@@ -120,6 +124,7 @@ get.autogating.param <- function(
     events.per.sample              = 50000L,
     stability.splits               = 10L,
     borrow.below                   = 1000L,
+    stacked.separator              = "_",
     figure.dir                     = "figures",
     figure.training                = TRUE,
     figure.samples                 = FALSE,
@@ -149,6 +154,7 @@ get.autogating.param <- function(
     ap$events.per.sample               <- as.integer( events.per.sample )
     ap$stability.splits                <- as.integer( stability.splits )
     ap$borrow.below                    <- as.integer( borrow.below )
+    ap$stacked.separator               <- check.separator( stacked.separator )
     ap$figure.dir                      <- figure.dir
     ap$figure.training                 <- isTRUE( figure.training )
     ap$figure.samples                  <- isTRUE( figure.samples )

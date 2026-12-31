@@ -5,7 +5,8 @@
 # (ts), the gating model, the gating result of the model on the training
 # events, the gate selected and the proposed conversions of drawn or
 # imported gates, the species of the samples, with the marker list it was
-# set for and what the markers say of it, and their tissues, with the files they
+# set for and what the markers say of it, the sign written between the markers of
+# a channel that carries several, and their tissues, with the files they
 # were set for and what the file names say of them.  Every change to the model
 # calculates the gates without a stored boundary on the training events; the
 # previous models are kept for Undo.
@@ -17,7 +18,7 @@ gating.engine <- function( note, saved = list() ) {
                           history = list(), selected = NULL, proposals = NULL,
                           species = saved$setup$species %||% "human", species.for = saved$setup$species.for,
                           detected = NULL, tissue = unlist( saved$setup$tissue ), tissue.for = unlist( saved$setup$tissue.for ),
-                          named.tissues = NULL )
+                          named.tissues = NULL, separator = saved$setup$separator %||% "_" )
     pending <- list( model = saved$model, transforms = saved$transforms )
 
     # Runs `expr`; its messages and warnings go to the notes and an error stops
@@ -116,11 +117,39 @@ gating.engine <- function( note, saved = list() ) {
         message( sprintf( "%s training events from %d sample(s).", format( length( ts$rows ), big.mark = "," ), length( ts$samples ) ) )
     }
 
+    # The markers of each channel; several on one channel are joined by "_".
+    channel.map <- function() rv$fcs.setup$fcs.channel.map %||% rv$fcs.setup$fcs.marker
+
+    # Reads the panel with `separator` between the markers of a channel that
+    # carries several.  The gates stay; those made next use the new reading.
+    # The species follows the markers read, unless none of them tells it.
+    use.separator <- function( separator ) {
+        check.separator( separator )
+        rv$separator <- separator
+        if ( is.null( rv$fcs.setup ) ) return( invisible() )
+        fs <- rv$fcs.setup
+        fs$ap$stacked.separator <- separator
+        fs$fcs.channel.map <- panel.channel.map( fs$fcs.marker, fs$fcs.panel, separator )
+        ap <- rv$ap
+        ap$stacked.separator <- separator
+        rv$ap <- ap
+        rv$fcs.setup <- fs
+        if ( !is.null( rv$model ) ) {
+            model <- rv$model
+            for ( ch in names( fs$fcs.channel.map ) ) model$channel.map[[ ch ]] <- fs$fcs.channel.map[[ ch ]]
+            rv$model <- model
+        }
+        before <- rv$detected$species
+        rv$detected <- detect.species( channel.map(), fs$fcs.panel )
+        found <- rv$detected$species
+        if ( !is.na( found ) && !identical( found, before ) ) rv$species <- found
+    }
+
     # The species of a panel not seen before: that of the model in use, else the
     # one its markers point to.  With the same markers a choice made stays.
     start.species <- function( model ) {
         markers <- sort( unique( as.character( unlist( rv$fcs.setup$fcs.marker ) ) ) )
-        rv$detected <- detect.species( rv$fcs.setup$fcs.marker, rv$fcs.setup$fcs.panel )
+        rv$detected <- detect.species( channel.map(), rv$fcs.setup$fcs.panel )
         if ( identical( markers, rv$species.for ) ) return()
         known <- if ( length( model$gate.definitions ) ) model$metadata$species
         found <- if ( isTRUE( known %in% names( species.choices ) ) ) known else rv$detected$species
@@ -150,6 +179,7 @@ gating.engine <- function( note, saved = list() ) {
         pending <<- list()
         rv$fcs.setup <- fcs.setup
         rv$ap <- ap
+        rv$separator <- ap$stacked.separator %||% rv$separator
         sample.training()
         rv$history <- list()
         rv$proposals <- NULL
@@ -298,7 +328,7 @@ gating.engine <- function( note, saved = list() ) {
 
     self <- list( rv = rv, note = note, run.step = run.step, need.experiment = need.experiment, defs = defs, by.name = by.name,
                   data.transforms = data.transforms, with.flags = with.flags, recompute = recompute, set.model = set.model,
-                  replace.gates = replace.gates, change.strictness = change.strictness,
+                  channel.map = channel.map, use.separator = use.separator, replace.gates = replace.gates, change.strictness = change.strictness,
                   sample.training = sample.training, install.data = install.data, undo = undo, change.transform = change.transform, take.scales = take.scales, fit.scales = fit.scales,
                   propose = propose, accept = accept, without.calculated = without.calculated, population.rows = population.rows,
                   channels = channels, gated.channels = gated.channels, axes = axes, figure = figure, figure.as.drawn = figure.as.drawn )

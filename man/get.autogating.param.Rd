@@ -17,6 +17,7 @@ get.autogating.param(
   events.per.sample = 50000L,
   stability.splits = 10L,
   borrow.below = 1000L,
+  stacked.separator = "_",
   figure.dir = "figures",
   figure.training = TRUE,
   figure.samples = FALSE,
@@ -86,6 +87,11 @@ split into halves to test whether each gate depends on them
 pooled training events than this are calculated on the nearest population
 above it with at least 10,000 (\code{\link{borrow.thresholds}}); 0 always
 uses the population itself.  Default \code{1000L}.}
+
+\item{stacked.separator}{Character.  The sign written between the markers of
+a channel that carries several, in the \code{antigen} column of the panel:
+\code{"_"} (default) for CD4_IgM, \code{"/"} for CD4/IgM.  See
+\code{\link{stacked.markers}}.}
 
 \item{figure.dir}{Character.  Directory of the gate figures.  Default
 \code{"figures"}.}

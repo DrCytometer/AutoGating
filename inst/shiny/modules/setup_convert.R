@@ -116,7 +116,7 @@ setup.convert.server <- function( id, engine, put, use.plan ) {
 
         observeEvent( input$plan, engine$run.step( "FlowJo workspace", {
             engine$need.experiment()
-            plan <- plan.flowjo.hierarchy( file(), rv$fcs.setup$fcs.marker, rv$fcs.setup$fcs.panel, source = source()$name,
+            plan <- plan.flowjo.hierarchy( file(), engine$channel.map(), rv$fcs.setup$fcs.panel, source = source()$name,
                                            keep.hierarchy = input$use == "hierarchy", species = rv$species )
             use.plan( plan.tree.order( plan ) )
             unknown <- sum( is.na( plan$gate_markers ) )

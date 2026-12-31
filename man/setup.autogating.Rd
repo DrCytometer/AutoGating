@@ -53,6 +53,12 @@ activation channels.}
 time channel (raw values, not rescaled).}
 \item{\code{fcs.marker}}{Character vector.  All antigen names in
 pipeline column order (scatter, time, lineage, activation).}
+\item{\code{fcs.channel.map}}{Named character vector, channel to the
+markers it carries, those of a channel with several joined by "_"
+whichever \code{ap$stacked.separator} the panel uses
+(\code{\link{stacked.markers}}).  Give it to
+\code{\link{plan.populations}}, \code{\link{build.gating.model}} and
+the other functions that work from marker names.}
 \item{\code{fcs.marker.scatter}}{Character vector.  Scatter antigen
 names.}
 \item{\code{fcs.marker.lineage}}{Character vector.  Lineage antigen

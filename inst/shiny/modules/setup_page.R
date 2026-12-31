@@ -25,7 +25,7 @@ setup.page.ui <- function( id, saved = NULL ) {
               radioButtons( ns( "mode" ), NULL, inline = TRUE, selected = saved$mode %||% "auto",
                             choiceValues = names( setup.modes ),
                             choiceNames = unname( lapply( setup.modes, function( m ) tagList( tags$b( m[ 1L ] ), tags$small( m[ 2L ] ) ) ) ) ) ),
-         panel( "auto", setup.auto.ui( ns( "auto" ), saved$species, saved$sample, saved$tissue ) ),
+         panel( "auto", setup.auto.ui( ns( "auto" ), saved$species, saved$sample, saved$tissue, saved$separator ) ),
          panel( "draw", setup.draw.ui( ns( "draw" ), saved$species ) ),
          panel( "convert", setup.convert.ui( ns( "convert" ), saved$convert, saved$species ) ),
          panel( "load", setup.load.ui( ns( "load" ), saved$load ) ),
@@ -77,6 +77,7 @@ setup.page.server <- function( id, engine, saved = NULL, kept = NULL ) {
         } )
         load <- setup.load.server( "load", engine )
         observe( kept$setup <- list( mode = input$mode, species = rv$species, species.for = rv$species.for, tissue = rv$tissue, tissue.for = rv$tissue.for,
+                                     separator = rv$separator,
                                      plan = auto$plans(), sample = auto$sample(), convert = convert(), load = load() ) )
 
         # ---- Gates ----

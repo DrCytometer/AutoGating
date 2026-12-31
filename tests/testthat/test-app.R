@@ -96,3 +96,27 @@ test_that( "an experiment starts on scales fitted to its events, unless a file g
     setup$ap$transformation.filename <- "transformation.csv"
     expect_identical( env$starting.scales( setup ), setup )
 } )
+
+test_that( "another sign between stacked markers is used for the panel", {
+    env <- app.functions()
+    env$training.set <- function( ... ) list( messages = NULL, data = matrix( 0, 0, 5 ), rows = 1:3, samples = "a" )
+    antigens <- c( "Viability", "CD45", "CD3", "CD19", "CD8/CD14", "CD4/CD20" )
+    panel <- data.frame( dye = paste0( "D", 1:6, "-A" ), antigen = antigens, type = "lineage" )
+    setup <- list( fcs.sample.filename = "a.fcs", fcs.sample = "a", fcs.marker = antigens, fcs.panel = panel,
+                   fcs.channel.map = panel.channel.map( antigens, panel ),
+                   fcs.expr.data = matrix( 0, 1, 6, dimnames = list( NULL, antigens ) ) )
+    testServer( function( input, output, session ) {
+        engine <- env$gating.engine( function( source, text, kind ) if ( identical( kind, "error" ) ) stop( text ), list() )
+        auto <- env$setup.auto.server( "auto", engine )
+    }, {
+        engine$install.data( setup, get.autogating.param( "aurora", data.dir = ".", panel.filename = "p.csv", experiment.filename = "e.csv" ) )
+        session$flushReact()
+        expect_false( "CD8" %in% gateable.populations( engine$channel.map(), panel )$cell_type )
+        engine$use.separator( "/" )
+        session$flushReact()
+        expect_true( all( c( "CD4", "CD8" ) %in% gateable.populations( engine$channel.map(), panel )$cell_type ) )
+        expect_equal( engine$rv$ap$stacked.separator, "/" )
+        expect_equal( engine$rv$model$channel.map[[ "CD8/CD14" ]], "CD8_CD14" )
+    } )
+    expect_equal( env$stacked.text( c( a = "CD8 and CD14" ) ), "1 channel with several markers: CD8 and CD14." )
+} )

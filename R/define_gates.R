@@ -127,8 +127,11 @@ prepare.model <- function( model, fcs.setup ) {
     remapped <- remap.model( model, transforms )
     model <- remapped$model
     model$transforms <- transforms
-    for ( ch in setdiff( names( transforms ), names( model$channel.map ) ) )
-        model$channel.map[[ ch ]] <- ch
+    map <- as.list( fcs.setup$fcs.channel.map )
+    for ( ch in names( transforms ) ) {
+        markers <- map[[ ch ]] %||% ch
+        if ( markers != ch || is.null( model$channel.map[[ ch ]] ) ) model$channel.map[[ ch ]] <- markers
+    }
     gate.defs <- model$gate.definitions
     missing <- missing.gate.channels( gate.defs, colnames( fcs.setup$fcs.expr.data ) )
     if ( length( missing ) )

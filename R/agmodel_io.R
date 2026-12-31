@@ -548,7 +548,10 @@ read.agmodel <- function( path, panel = NULL ) {
             ant <- model$channel.map[[ ch ]]
             if ( has.value( ant ) && ant %in% panel$antigen )
                 return( ant )
-            ch
+            # The same markers with another sign between them.
+            same <- if ( has.value( ant ) && grepl( ag.stacked.separator, ant, fixed = TRUE ) )
+                match( plain.label( ant ), plain.label( panel$antigen ) ) else NA_integer_
+            if ( !is.na( same ) ) panel$antigen[ same ] else ch
         }, character( 1 ) )
         model <- rename.model.channels( model, to )
         gate.chans <- unique( unlist( lapply( model$gate.definitions, referenced.channels ) ) )

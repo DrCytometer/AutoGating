@@ -6,19 +6,27 @@
 # them, and the plan is built into gates with the algorithm each marker's
 # expected expression calls for.
 
+# Signs offered between the markers of a channel that carries several.
+separator.choices <- c( "_", "/", "+", ",", ";", "|", "-" )
+names( separator.choices ) <- sprintf( "%s   (CD4%sIgM)", separator.choices, separator.choices )
+
 # Each species has a plan of its own, so changing the species and back loses
 # nothing.
 
-setup.auto.ui <- function( id, species = NULL, sample = NULL, tissue = NULL ) {
+setup.auto.ui <- function( id, species = NULL, sample = NULL, tissue = NULL, separator = NULL ) {
     ns <- NS( id )
     tagList(
-        page.card( "Species and tissues", species.field( ns, species ),
+        page.card( "Species, tissues and stacked markers", species.field( ns, species ),
                    hint( textOutput( ns( "species_reason" ), inline = TRUE ) ),
                    hint( "Chooses the cell type definitions and the marker expression expected of them. The two species have separate plans." ),
                    selectizeInput( ns( "tissue" ), "Tissues of the samples", tissue.choices(), selected = tissue, multiple = TRUE,
                                    width = "100%", options = list( placeholder = "None chosen" ) ),
                    hint( textOutput( ns( "tissue_reason" ), inline = TRUE ) ),
                    hint( "Cell types that live in one tissue, such as microglia in the brain, are listed only when it is chosen." ),
+                   selectInput( ns( "separator" ), "Stacked markers written with", choices = separator.choices, selected = separator %||% "_",
+                                width = "220px", selectize = FALSE ),
+                   hint( textOutput( ns( "stacked" ), inline = TRUE ) ),
+                   hint( "For panels with several markers on one fluorophore, told apart by the cells they are on. Choose the sign between them in the antigen names. Names such as PD-1 and F4/80 stay whole." ),
                    conditionalPanel( "input.species == 'human'", ns = ns,
                        radioButtons( ns( "sample" ), "Sample type", inline = TRUE, selected = sample %||% "default",
                                      choiceValues = c( "default", "whole blood" ), choiceNames = c( "PBMC or other", "Whole blood" ) ),
@@ -52,6 +60,12 @@ setup.auto.ui <- function( id, species = NULL, sample = NULL, tissue = NULL ) {
     )
 }
 
+# The channels read as carrying several markers, in a sentence.
+stacked.text <- function( stacked ) {
+    if ( length( stacked ) == 0L ) return( "No channel with several markers." )
+    sprintf( "%d channel%s with several markers: %s.", length( stacked ), if ( length( stacked ) == 1L ) "" else "s", paste( stacked, collapse = ", " ) )
+}
+
 setup.auto.server <- function( id, engine, saved = NULL ) {
     moduleServer( id, function( input, output, session ) {
         rv <- engine$rv
@@ -68,8 +82,14 @@ setup.auto.server <- function( id, engine, saved = NULL ) {
         observeEvent( rv$tissue, if ( !setequal( isolate( input$tissue ), rv$tissue ) )
             updateSelectizeInput( session, "tissue", selected = rv$tissue %||% character( 0 ) ), ignoreNULL = FALSE )
         output$tissue_reason <- renderText( if ( !is.null( rv$fcs.setup ) ) tissue.reason( rv$named.tissues ) )
-        map <- function() rv$fcs.setup$fcs.marker
+        map <- engine$channel.map
         panel <- function() rv$fcs.setup$fcs.panel
+
+        observeEvent( input$separator, if ( !identical( input$separator, rv$separator ) )
+            engine$run.step( "Stacked markers", engine$use.separator( input$separator ) ), ignoreInit = TRUE )
+        observeEvent( rv$separator, if ( !identical( isolate( input$separator ), rv$separator ) )
+            updateSelectInput( session, "separator", choices = c( separator.choices, setdiff( rv$separator, separator.choices ) ), selected = rv$separator ) )
+        output$stacked <- renderText( if ( !is.null( rv$fcs.setup ) ) stacked.text( several.markers( map(), panel() ) ) )
 
         can <- reactive( {
             req( rv$fcs.setup )
@@ -138,7 +158,8 @@ setup.auto.server <- function( id, engine, saved = NULL ) {
                 if ( isTRUE( at %in% choices ) ) at else utils::tail( choices, 1L ) )
         } )
         observeEvent( rv$fcs.setup, {
-            markers <- panel()$antigen[ panel()$type %in% c( "lineage", "activation" ) ]
+            markers <- map()[ panel()$antigen[ panel()$type %in% c( "lineage", "activation" ) ] ]
+            markers <- unique( unlist( strsplit( markers, "_", fixed = TRUE ), use.names = FALSE ) )
             for ( f in c( "positive", "negative", "high", "dim" ) ) updateSelectizeInput( session, f, choices = markers, selected = character( 0 ) )
         } )
         observeEvent( input$add_own, {

@@ -31,7 +31,7 @@ align.model.channels <- function( model, panel ) {
     } ) ) )
     used <- used[ !is.na( used ) & nzchar( used ) ]
     db <- autospectral.database( "marker_database.csv" )
-    plain <- function( x ) tolower( gsub( "[[:space:]_.-]+", "", x ) )
+    plain <- function( x ) tolower( gsub( "[[:space:]_./|,;+-]+", "", x ) )
     key <- function( x ) {
         m <- if ( is.null( db ) ) "" else unname( unlist( match.markers( x, db, verbose = FALSE ) ) )[ 1L ]
         plain( if ( is.null( m ) || is.na( m ) || !nzchar( m ) ) x else m )

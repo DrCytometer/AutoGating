@@ -54,6 +54,7 @@ reference:
   - setup.autogating
   - read.sample.events
   - read.compensation.csv
+  - stacked.markers
   - detect.species
   - detect.tissue
 - title: Display scales

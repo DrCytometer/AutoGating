@@ -91,6 +91,12 @@
 #'       time channel (raw values, not rescaled).}
 #'     \item{\code{fcs.marker}}{Character vector.  All antigen names in
 #'       pipeline column order (scatter, time, lineage, activation).}
+#'     \item{\code{fcs.channel.map}}{Named character vector, channel to the
+#'       markers it carries, those of a channel with several joined by "_"
+#'       whichever \code{ap$stacked.separator} the panel uses
+#'       (\code{\link{stacked.markers}}).  Give it to
+#'       \code{\link{plan.populations}}, \code{\link{build.gating.model}} and
+#'       the other functions that work from marker names.}
 #'     \item{\code{fcs.marker.scatter}}{Character vector.  Scatter antigen
 #'       names.}
 #'     \item{\code{fcs.marker.lineage}}{Character vector.  Lineage antigen
@@ -190,6 +196,12 @@ setup.autogating <- function( ap ) {
     fcs.marker <- c( fcs.marker.scatter, fcs.marker.time,
                      fcs.marker.lineage, fcs.marker.activation )
 
+    # The markers of each channel, for the functions that work from their names
+    fcs.channel.map <- panel.channel.map( fcs.marker, fcs.panel, ap$stacked.separator %||% ag.stacked.separator )
+    stacked <- several.markers( fcs.channel.map, fcs.panel )
+    if ( length( stacked ) )
+        message( sprintf( "Channels with several markers: %s.", paste( stacked, collapse = ", " ) ) )
+
     # Figure axis labels: fluorescence channels prefixed with dye name
     fcs.marker.label <- c(
         fcs.marker.scatter,
@@ -243,6 +255,7 @@ setup.autogating <- function( ap ) {
         fcs.panel.activation.idx = fcs.panel.activation.idx,
         fcs.panel.time.idx       = fcs.panel.time.idx,
         fcs.marker               = fcs.marker,
+        fcs.channel.map          = fcs.channel.map,
         fcs.marker.scatter       = fcs.marker.scatter,
         fcs.marker.lineage       = fcs.marker.lineage,
         fcs.marker.activation    = fcs.marker.activation,

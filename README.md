@@ -70,7 +70,7 @@ fcs.setup <- auto.transform( fcs.setup )
 ap        <- fcs.setup$ap
 
 # make gates from the names of the populations, and train them
-markers <- fcs.setup$fcs.marker
+markers <- fcs.setup$fcs.channel.map
 panel   <- fcs.setup$fcs.panel
 plan    <- plan.populations( c( "CD4 Treg", "CD8 Tconv EM", "Plasmablast" ),
                              markers, panel )

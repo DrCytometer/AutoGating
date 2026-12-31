@@ -13,7 +13,7 @@ A model is a tree of gates. Each gate says **how** its boundary should be found 
 With only a panel, ask what it can gate:
 
 ```{r}
-markers <- fcs.setup$fcs.marker
+markers <- fcs.setup$fcs.channel.map
 panel   <- fcs.setup$fcs.panel
 gateable.populations( markers, panel )
 ```
@@ -38,6 +38,7 @@ The definitions come from a table of cell types shared with Honeychrome. The cho
 
 ### Details worth knowing
 
+- **Several markers on one fluorophore**: write them in one antigen name, such as `CD4_IgM`. For another sign, set `stacked.separator` in the parameters ([Input Files and Scales](03_Inputs_and_scales.html)).
 - **Mouse**: give `species = "mouse"`. `detect.species( markers )$species` tells the species from the marker names.
 - **Whole blood**: give `sample = "whole blood"` to `build.gating.model()`, so that the Cells gate keeps small granulocytes. Do not use it for isolated mononuclear cells, where it lets in debris.
 - **Tissues**: some cells are listed only for their tissue, such as microglia with `tissue = "Brain"`.

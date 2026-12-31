@@ -176,7 +176,7 @@ define each; edit it, for example to separate CD8 T cell subsets by CD27 instead
 of CCR7, before building the model:
 
 ```{r}
-markers <- fcs.setup$fcs.marker
+markers <- fcs.setup$fcs.channel.map
 gateable.populations( markers, fcs.setup$fcs.panel )
 plan <- plan.populations( c( "CD4 Treg", "CD8 Tconv EM" ), markers, fcs.setup$fcs.panel )
 plan[ , c( "path", "gate_markers" ) ]
@@ -187,7 +187,7 @@ from.names <- define.gates( fcs.setup, ap, from.names )
 `plan.hierarchy()` starts from names in a hierarchy of your own, and
 `plan.flowjo.hierarchy()` from the names in a FlowJo workspace. Names that it
 does not understand stay in the plan with a note, to be filled in or removed.
-For mouse samples, give these functions `species = "mouse"`. `detect.species( fcs.setup$fcs.marker )$species`
+For mouse samples, give these functions `species = "mouse"`. `detect.species( markers )$species`
 tells the species from the marker names. For human whole blood, give `build.gating.model()`
 `sample = "whole blood"`, so that the Cells gate keeps small granulocytes.
 

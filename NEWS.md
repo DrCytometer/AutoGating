@@ -2,6 +2,11 @@
 
 ## New
 
+* The sign between the markers of a channel that carries several can be chosen. "_" (CD4_IgM)
+  stays the default. In a script, set `stacked.separator = "/"` in `get.autogating.param()`
+  and give `fcs.setup$fcs.channel.map` to the functions that work from marker names. In the
+  app, it is **Stacked markers written with** on the Setup page. `stacked.markers()` reads a list
+  of antigens. Names that contain the sign, such as PD-1 and F4/80, stay whole.
 * `citation( "AutoGating" )` gives the reference for the package. GitHub and Zenodo read the
   same details from `CITATION.cff`.
 * The scripts of the paper are in `scripts/paper`: Figures 1 to 3, the HPAP benchmark and the

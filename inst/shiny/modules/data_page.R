@@ -257,7 +257,8 @@ data.page.server <- function( id, engine, cytometer, saved = NULL, kept = NULL )
             ap <- get.autogating.param( cytometer(), data.dir = dir, panel.filename = panel.file, experiment.filename = experiment.file,
                                         compensation.filename = optional( input$compensation_file, "Compensation CSV" ),
                                         transformation.filename = optional( input$transformation_file, "Transformation CSV" ),
-                                        events.per.sample = events, time.qc = isTRUE( input$time_qc ) )
+                                        events.per.sample = events, time.qc = isTRUE( input$time_qc ),
+                                        stacked.separator = rv$separator )
             fcs.setup <- withProgress( message = "Reading the training samples", value = 0.5, setup.autogating( ap ) )
             engine$install.data( starting.scales( fcs.setup ), ap )
             showNotification( "Experiment loaded.", type = "message" )
@@ -285,7 +286,7 @@ data.page.server <- function( id, engine, cytometer, saved = NULL, kept = NULL )
                 sprintf( "Training events:  %s", format( length( rv$ts$rows ), big.mark = "," ) ),
                 sprintf( "Channels:         %d", ncol( fs$fcs.expr.data ) ),
                 sprintf( "Populations of the cell type database this panel can gate: %s", paste( vapply( names( species.choices ), function( s )
-                    sprintf( "%d %s", nrow( gateable.populations( fs$fcs.marker, fs$fcs.panel, species = s, tissue = rv$tissue ) ), s ), "" ), collapse = ", " ) ),
+                    sprintf( "%d %s", nrow( gateable.populations( engine$channel.map(), fs$fcs.panel, species = s, tissue = rv$tissue ) ), s ), "" ), collapse = ", " ) ),
                 if ( tables$changed.experiment || tables$changed.panel ) "The tables were changed: load the experiment again to use them." )
             paste( c( lines, if ( length( p ) ) c( "", "To check:", paste( "  -", p ) ) ), collapse = "\n" )
         } )

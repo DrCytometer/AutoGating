@@ -36,6 +36,7 @@ It is a CSV with three columns:
 Check the draft before you use it:
 
 - **Give each marker a name that is recognised.** Making gates from population names depends on it. Common spellings work (`HLADR`, `HLA-DR`), but a channel without a marker name does not.
+- **Name every marker of a channel that carries several**, such as CD4 on T cells and IgM on B cells: `CD4_IgM`. If you write another sign between them, set it: `stacked.separator = "/"` in `get.autogating.param()` for `CD4/IgM`, or **Stacked markers written with** on the Setup page of the app. Names with the sign inside them, such as `F4/80` or `PD-1`, stay whole. In a script, give `fcs.setup$fcs.channel.map` to the functions that make gates from names.
 - **Name the viability dye** with a word such as `Live_Dead` or `Viability`, or leave the name of the dye.
 - **Remove channels you do not gate**, such as an event number or autofluorescence.
 - **Keep FSC-A, FSC-H and SSC-A.** The singlet gate uses the area and height of the forward scatter.
