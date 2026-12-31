@@ -35,6 +35,7 @@ The pages run from left to right in the order of the work. The black panel on th
 2. In **Samples**, say which samples to train on, and fill in donor, batch and group. Select several rows to change them together. Double-click a cell to change one value.
 3. In **Panel**, check the marker of each channel and its type: `lineage` for markers that define populations, `activation` for markers you want to measure on them.
 4. Press **Load the experiment**.
+5. If you ticked **time QC**, a card appears for samples whose signal keeps jumping. Time QC keeps such jumps because they look usual for the file. Press **Check every sample** to list them, each with a proposed second cut in amber. Choose **Make the second cut** or **Keep these events** for each, then press **Use the decisions**.
 
 Which samples to train on is discussed in [Training Samples and Batches](07_Training_and_batches.html). For a first try, use them all.
 

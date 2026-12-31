@@ -260,7 +260,7 @@ app.server <- function( input, output, session ) {
     keep <- reactiveVal( is.null( app.start()$fcs.setup ) )
     state <- debounce( reactive( list(
         cytometer = input$cytometer, data = kept$data, setup = kept$setup, run = kept$run,
-        enrichment = kept$enrichment,
+        enrichment = kept$enrichment, second.cuts = engine$rv$second.cuts,
         model = engine$rv$model %||% saved$model,
         transforms = engine$rv$fcs.setup$ap$transform.params %||% saved$transforms ) ), 1000 )
     observe( {

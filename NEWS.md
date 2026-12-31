@@ -6,6 +6,7 @@
   because the jumps look usual for that file. `review.time.qc()` draws them with a proposed
   second cut and asks about each one. Only the cuts you approve, listed in
   `ap$time.qc.second.cut`, are made. `sample.qc()` flags the samples as `time.qc.review`.
+  In the app, the review is on the Data page.
 * The sign between the markers of a channel that carries several can be chosen. "_" (CD4_IgM)
   stays the default. In a script, set `stacked.separator = "/"` in `get.autogating.param()`
   and give `fcs.setup$fcs.channel.map` to the functions that work from marker names. In the

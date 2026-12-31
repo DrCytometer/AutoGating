@@ -126,7 +126,7 @@ To find the right values, look at the largest value of each scatter channel in F
 
 With `time.qc = TRUE`, events recorded during a clog, a bubble or a jump in signal are removed from each sample before gating. The method follows the ideas of PeacoQC (Emmaneel et al. 2022) and flowAI (Monaco et al. 2016) in a simplified form. A slow, lasting change in the flow rate is accepted. Leave it off if you have already cleaned the files.
 
-When the signal jumps through much of a file, the jumps look usual for that file and are kept. `review.time.qc()` draws these samples with a proposed second cut and asks about each one. Only the cuts you approve are made:
+When the signal jumps through much of a file, the jumps look usual for that file and are kept. `review.time.qc()` draws these samples with a proposed second cut and asks about each one. Only the cuts you approve are made. In the app, the review is on the Data page. In a script:
 
 ```{r eval = FALSE}
 review <- review.time.qc( fcs.setup, ap )

@@ -259,11 +259,10 @@ qc.time <- function( data, channels, time.channel = NULL,
 #'
 #' @export
 review.time.qc <- function( fcs.setup, ap, ask = interactive() ) {
-    channels <- time.qc.channels( fcs.setup )
     folder <- file.path( ap$statistics.dir, "time_qc_review" )
-    review <- lapply( fcs.setup$fcs.sample, function( s ) {
-        q <- qc.time( read.sample.events( fcs.setup, s ), channels$signal, channels$time, ap$time.qc.param )
-        if ( is.na( q$summary$second.cut ) ) return( NULL )
+    proposals <- time.qc.proposals( fcs.setup, ap )
+    review <- lapply( names( proposals ), function( s ) {
+        q <- proposals[[ s ]]
         dir.create( folder, recursive = TRUE, showWarnings = FALSE )
         file <- file.path( folder, paste0( gsub( "[^A-Za-z0-9._+-]+", "_", s ), ".png" ) )
         fig <- time.qc.figure( q, s )
@@ -290,6 +289,31 @@ review.time.qc <- function( fcs.setup, ap, ask = interactive() ) {
 }
 
 
+#' Samples with a proposed second cut
+#'
+#' @title Time QC Proposals
+#'
+#' @param fcs.setup List returned by \code{\link{setup.autogating}}.
+#' @param ap Autogating parameter object.
+#' @param progress Optional function, called with the number and the name of
+#'   each sample before it is checked.
+#'
+#' @return List named by sample: summary and bins of \code{\link{qc.time}},
+#'   without the second cut made, for the samples it is proposed for.
+#'
+#' @keywords internal
+time.qc.proposals <- function( fcs.setup, ap, progress = NULL ) {
+    channels <- time.qc.channels( fcs.setup )
+    samples <- as.character( fcs.setup$fcs.sample )
+    checked <- lapply( seq_along( samples ), function( i ) {
+        if ( !is.null( progress ) ) progress( i, samples[ i ] )
+        q <- qc.time( read.sample.events( fcs.setup, samples[ i ] ), channels$signal, channels$time, ap$time.qc.param )
+        if ( !is.na( q$summary$second.cut ) ) q[ c( "summary", "bins" ) ]
+    } )
+    Filter( Negate( is.null ), stats::setNames( checked, samples ) )
+}
+
+
 #' Flow rate and signal shift over one acquisition
 #'
 #' @title Time QC Figure
@@ -306,7 +330,7 @@ review.time.qc <- function( fcs.setup, ap, ask = interactive() ) {
 #' @keywords internal
 time.qc.figure <- function( q, title = NULL ) {
     b <- q$bins
-    panels <- c( "Flow rate (% of median)", "Signal shift (%)" )
+    panels <- c( "Flow (% of median)", "Signal shift (%)" )
     x <- ( b$first.event + b$last.event ) / 2
     lines <- data.frame( x = x, y = c( 100 * b$flow / stats::median( b$flow, na.rm = TRUE ), 100 * b$shift ),
                          panel = factor( rep( panels, each = nrow( b ) ), panels ) )

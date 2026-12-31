@@ -7,7 +7,8 @@
 # imported gates, the species of the samples, with the marker list it was
 # set for and what the markers say of it, the sign written between the markers of
 # a channel that carries several, and their tissues, with the files they
-# were set for and what the file names say of them.  Every change to the model
+# were set for and what the file names say of them, and the decisions on second
+# cuts of time QC, with the folder they were made for.  Every change to the model
 # calculates the gates without a stored boundary on the training events; the
 # previous models are kept for Undo.
 
@@ -18,7 +19,7 @@ gating.engine <- function( note, saved = list() ) {
                           history = list(), selected = NULL, proposals = NULL,
                           species = saved$setup$species %||% "human", species.for = saved$setup$species.for,
                           detected = NULL, tissue = unlist( saved$setup$tissue ), tissue.for = unlist( saved$setup$tissue.for ),
-                          named.tissues = NULL, separator = saved$setup$separator %||% "_" )
+                          named.tissues = NULL, second.cuts = saved$second.cuts, separator = saved$setup$separator %||% "_" )
     pending <- list( model = saved$model, transforms = saved$transforms )
 
     # Runs `expr`; its messages and warnings go to the notes and an error stops
@@ -193,6 +194,19 @@ gating.engine <- function( note, saved = list() ) {
         set.model( model %||% new.agmodel( list() ), history = FALSE )
     }
 
+    # Reads the training events again with the second cut of time QC made for
+    # `samples`; the scales in use stay.
+    use.second.cuts <- function( samples ) {
+        ap <- rv$ap
+        ap$time.qc.second.cut <- samples
+        fs <- setup.autogating( ap )
+        params <- rv$fcs.setup$ap$transform.params
+        for ( ch in names( params ) )
+            if ( length( params[[ ch ]] ) && !identical( params[[ ch ]], fs$ap$transform.params[[ ch ]] ) )
+                fs <- retransform.channel( fs, ch, params[[ ch ]] )
+        install.data( fs, ap )
+    }
+
     undo <- function() {
         if ( length( rv$history ) == 0L ) stop( "Nothing to undo.", call. = FALSE )
         previous <- rv$history[[ length( rv$history ) ]]
@@ -329,7 +343,7 @@ gating.engine <- function( note, saved = list() ) {
     self <- list( rv = rv, note = note, run.step = run.step, need.experiment = need.experiment, defs = defs, by.name = by.name,
                   data.transforms = data.transforms, with.flags = with.flags, recompute = recompute, set.model = set.model,
                   channel.map = channel.map, use.separator = use.separator, replace.gates = replace.gates, change.strictness = change.strictness,
-                  sample.training = sample.training, install.data = install.data, undo = undo, change.transform = change.transform, take.scales = take.scales, fit.scales = fit.scales,
+                  sample.training = sample.training, install.data = install.data, use.second.cuts = use.second.cuts, undo = undo, change.transform = change.transform, take.scales = take.scales, fit.scales = fit.scales,
                   propose = propose, accept = accept, without.calculated = without.calculated, population.rows = population.rows,
                   channels = channels, gated.channels = gated.channels, axes = axes, figure = figure, figure.as.drawn = figure.as.drawn )
 

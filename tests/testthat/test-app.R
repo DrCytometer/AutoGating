@@ -120,3 +120,35 @@ test_that( "another sign between stacked markers is used for the panel", {
     } )
     expect_equal( env$stacked.text( c( a = "CD8 and CD14" ) ), "1 channel with several markers: CD8 and CD14." )
 } )
+
+test_that( "second cuts are made for the samples approved in the review", {
+    env <- app.functions()
+    proposal <- list( summary = data.frame( fraction.removed = 0.1, fraction.proposed = 0.25, proposed.channel = "SSC-A" ) )
+    local_mocked_bindings( time.qc.proposals = function( ... ) list( b = proposal, c = proposal ) )
+    engine <- list( rv = reactiveValues( fcs.setup = list( fcs.sample = c( "a", "b", "c" ), fcs.sample.n = 3L ),
+                                         ap = list( data.dir = tempdir(), time.qc = TRUE, time.qc.second.cut = character( 0 ) ) ),
+                    need.experiment = function() NULL, run.step = function( source, expr ) expr )
+    engine$use.second.cuts <- function( samples ) engine$rv$ap$time.qc.second.cut <- samples
+    used <- function() engine$rv$ap$time.qc.second.cut
+    testServer( env$time.qc.review.server, args = list( engine = engine ), {
+        session$setInputs( find = 1 )
+        expect_equal( shown(), "b" )
+        expect_match( output$status, "2 to review" )
+        session$setInputs( cut = 1 )
+        expect_equal( shown(), "c" )
+        expect_equal( used(), character( 0 ) )
+        expect_true( unused() )
+        session$setInputs( keep = 1 )
+        expect_match( output$status, "all reviewed" )
+        suppressMessages( session$setInputs( use = 1 ) )
+        expect_equal( used(), "b" )
+        expect_false( unused() )
+        expect_equal( env$review.table( proposals(), decided() )$decision, c( "second cut", "keep the events" ) )
+        expect_equal( env$approved.cuts( engine$rv$second.cuts, tempdir() ), "b" )
+        expect_equal( env$approved.cuts( engine$rv$second.cuts, tempfile() ), character( 0 ) )
+    } )
+    ap <- get.autogating.param( "symphony", data.dir = tempdir(), panel.filename = "p.csv", experiment.filename = "e.csv",
+                                time.qc.second.cut = "b" )
+    p <- env$run.parameters( ap, list( panel.filename = "p.csv", experiment.filename = "e.csv" ), list( time.qc = TRUE ) )
+    expect_equal( p$args$time.qc.second.cut, "b" )
+} )
