@@ -1017,7 +1017,7 @@ not.debris.cut <- function( s, gap = ag.defaults$debris.gap, seed = 0L, majority
 #' Forward-scatter value separating debris and dead cells from the cells,
 #' before any threshold factor.  Off-scale events and a saturated pile are
 #' left out (\code{\link{saturation.cut}}) and the rest quantile-trimmed;
-#' the density used below leaves out the top 1\% of the values (off-scale
+#' the density used below leaves out the top 1% of the values (off-scale
 #' events would otherwise stretch its grid).  Then, in order:
 #' \enumerate{
 #'   \item the density minimum between the two highest density peaks, when
@@ -1116,7 +1116,7 @@ kde.extent <- function( x, rel.density = ag.defaults$edge.density ) {
 #' @description
 #' Events above the top of scale (\code{ag.defaults$scale.top}, 1 on the
 #' display scale: the instrument's top of range T) are off scale; a pile of
-#' events within 0.1\% of the top of scale of the maximum on-scale value is
+#' events within 0.1% of the top of scale of the maximum on-scale value is
 #' saturated.  Both are left
 #' out of scatter gate calculations.
 #'

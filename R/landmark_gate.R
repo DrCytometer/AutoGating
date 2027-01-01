@@ -291,7 +291,7 @@ landmark.debris.cut <- function( forward, side, cells, mouse = FALSE ) {
 #' @param limits Range of the grid, \code{c(x.lo, x.hi, y.lo, y.hi)}.
 #' @param keep Share of the events inside the outline.
 #'
-#' @return Two-column matrix of outline points; pieces smaller than 5\% of the
+#' @return Two-column matrix of outline points; pieces smaller than 5% of the
 #'   largest are left out.
 #'
 #' @keywords internal

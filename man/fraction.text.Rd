@@ -10,7 +10,7 @@ fraction.text(rows)
 \item{rows}{Rows of one gate from \code{\link{gate.tail.fractions}}.}
 }
 \value{
-Text such as "0.01\\%" or "1\\% (own) / -", with a dash for a threshold
+Text such as "0.01\%" or "1\% (own) / -", with a dash for a threshold
 that does not depend on it; empty when none does.
 }
 \description{

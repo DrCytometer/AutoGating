@@ -11,7 +11,7 @@ fj.histogram.algorithm(positive.fraction)
 \code{NULL}.}
 }
 \value{
-"mixture" above 25\\%, else "tail".
+"mixture" above 25\%, else "tail".
 }
 \description{
 Algorithm proposed for a histogram gate

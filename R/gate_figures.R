@@ -119,7 +119,7 @@ ag.axis.room <- 0.1
 #' Title, display limits and ticks of every channel, from the panel type
 #' and transform of each channel (see the file header of
 #' \code{gate_figures.R}).  A fluorescence axis starts below \code{expr.min}
-#' when more than 0.5\% of the events lie below it.  On a logicle scale it
+#' when more than 0.5% of the events lie below it.  On a logicle scale it
 #' starts no lower than 0 on the display, or 0.1 below that with such events:
 #' a raw value can lie far to the left on a narrow scale.
 #'

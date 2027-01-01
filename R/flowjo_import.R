@@ -707,7 +707,7 @@ fj.distinct.groups <- function( ps ) {
 #' @title Histogram Algorithm
 #' @param positive.fraction Fraction of the parent on the positive side, or
 #'   \code{NULL}.
-#' @return "mixture" above 25\%, else "tail".
+#' @return "mixture" above 25%, else "tail".
 #' @keywords internal
 fj.histogram.algorithm <- function( positive.fraction ) {
     if ( length( positive.fraction ) == 1L && !is.na( positive.fraction ) &&

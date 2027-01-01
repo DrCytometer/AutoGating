@@ -782,7 +782,7 @@ scaling.events <- function( fcs.setup, rows, model = NULL, fit = function( fcs.s
 #' cells spread far below zero and widen W: the scatter gates, then the
 #' viability gate on the dye's own fitted scale, then every other channel
 #' fitted on the viable cells.  A message names the population used.
-#' A channel with no negative population in any sample (under 1\% of the
+#' A channel with no negative population in any sample (under 1% of the
 #' events below zero) is left unchanged, with a message naming it.
 #' \code{\link{define.gates}} and \code{\link{run.autogating}} convert a
 #' model's boundaries to these transforms (\code{\link{remap.model}}).

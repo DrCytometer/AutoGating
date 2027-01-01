@@ -279,7 +279,7 @@ find.peaks <- function( d ) {
 #' @description
 #' The tallest density peak in the lower \code{tail.peak.window} (half) of
 #' the range of \code{x}, counting only peaks that reach
-#' \code{tail.peak.min} (5\%) of the highest density, so that a positive
+#' \code{tail.peak.min} (5%) of the highest density, so that a positive
 #' population larger than the negatives (CD4 T cells outnumbering CD8 and
 #' DN cells on CD4) is not mirrored instead.  With no such peak, the highest
 #' density (as \code{\link{kde.mode}}).
@@ -340,7 +340,7 @@ threshold.tail <- function( x, tail.fraction = ag.defaults$tail.fraction ) {
 #'
 #' @description
 #' Standard deviation of the negative population, taken as symmetric about
-#' \code{peak}, from the events below the peak alone.  The 2\% to 50\%
+#' \code{peak}, from the events below the peak alone.  The 2% to 50%
 #' quantiles of their distances from the peak are regressed through the
 #' origin on those of a half-normal distribution, by M-estimation with
 #' bisquare weights (\code{MASS::rlm}), so neither the lowest events nor a
@@ -441,7 +441,7 @@ threshold.positive.tail <- function( x, tail.fraction = ag.defaults$tail.fractio
 #' (Ashman's D): \eqn{w = 1 / (1 + e^{-(D - D_0) / s})}, with \eqn{D_0}
 #' \code{ag.defaults$blend.separation} (1.25) and \eqn{s}
 #' \code{ag.defaults$blend.width} (0.25).  It is 0 when a component holds less
-#' than \code{ag.defaults$blend.min.weight} (5\%) of the events.  Two clear
+#' than \code{ag.defaults$blend.min.weight} (5%) of the events.  Two clear
 #' populations are thus divided by the mixture and a rare or absent positive
 #' population by the tail, without a jump between the two.
 #'

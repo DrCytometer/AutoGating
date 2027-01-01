@@ -20,7 +20,7 @@ Numeric threshold.
 (Ashman's D): \eqn{w = 1 / (1 + e^{-(D - D_0) / s})}, with \eqn{D_0}
 \code{ag.defaults$blend.separation} (1.25) and \eqn{s}
 \code{ag.defaults$blend.width} (0.25).  It is 0 when a component holds less
-than \code{ag.defaults$blend.min.weight} (5\\%) of the events.  Two clear
+than \code{ag.defaults$blend.min.weight} (5\%) of the events.  Two clear
 populations are thus divided by the mixture and a rare or absent positive
 population by the tail, without a jump between the two.
 }

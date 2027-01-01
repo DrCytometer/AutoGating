@@ -15,7 +15,7 @@ Numeric.
 \description{
 The tallest density peak in the lower \code{tail.peak.window} (half) of
 the range of \code{x}, counting only peaks that reach
-\code{tail.peak.min} (5\\%) of the highest density, so that a positive
+\code{tail.peak.min} (5\%) of the highest density, so that a positive
 population larger than the negatives (CD4 T cells outnumbering CD8 and
 DN cells on CD4) is not mirrored instead.  With no such peak, the highest
 density (as \code{\link{kde.mode}}).

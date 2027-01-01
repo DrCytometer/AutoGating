@@ -14,7 +14,7 @@ outline.densest.part(xy, limits, keep = ag.landmark$keep)
 \item{keep}{Share of the events inside the outline.}
 }
 \value{
-Two-column matrix of outline points; pieces smaller than 5\\% of the
+Two-column matrix of outline points; pieces smaller than 5\% of the
 largest are left out.
 }
 \description{

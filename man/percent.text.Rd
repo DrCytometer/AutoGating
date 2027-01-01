@@ -10,7 +10,7 @@ percent.text(tail.fraction)
 \item{tail.fraction}{Tail fraction.}
 }
 \value{
-Text such as "0.01\\%".
+Text such as "0.01\%".
 }
 \description{
 A tail fraction in percent

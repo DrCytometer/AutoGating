@@ -240,7 +240,7 @@ qc.time <- function( data, channels, time.channel = NULL,
 #'
 #' Give the approved samples to the parameters, then set up and gate again:
 #' \preformatted{review <- review.time.qc( fcs.setup, ap )
-#' ap$time.qc.second.cut <- review$sample[ review$approved %in% TRUE ]
+#' ap$time.qc.second.cut <- review$sample[ review$approved \%in\% TRUE ]
 #' fcs.setup <- setup.autogating( ap )}
 #'
 #' Without a person to ask, look at the figures and name the samples in

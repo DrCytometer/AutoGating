@@ -16,7 +16,7 @@ Numeric.
 }
 \description{
 Standard deviation of the negative population, taken as symmetric about
-\code{peak}, from the events below the peak alone.  The 2\\% to 50\\%
+\code{peak}, from the events below the peak alone.  The 2\% to 50\%
 quantiles of their distances from the peak are regressed through the
 origin on those of a half-normal distribution, by M-estimation with
 bisquare weights (\code{MASS::rlm}), so neither the lowest events nor a

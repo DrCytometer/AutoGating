@@ -92,8 +92,8 @@ axes.with.tail <- function( gate.def, boundary = NULL ) {
 #' @description
 #' Sets the fraction of the negative population that a tail threshold leaves
 #' above it, for every gate of the model at once.  A smaller fraction is
-#' stricter: 0.0001 (0.01\%, the default) keeps nearly all negative cells out,
-#' and 0.001 (0.1\%), 0.01 (1\%) or 0.05 (5\%) keep more of the dim positive
+#' stricter: 0.0001 (0.01%, the default) keeps nearly all negative cells out,
+#' and 0.001 (0.1%), 0.01 (1%) or 0.05 (5%) keep more of the dim positive
 #' cells.
 #'
 #' The fraction applies to \code{tail}, \code{robust_tail},
@@ -184,7 +184,7 @@ gate.tail.fractions <- function( model ) {
 #'
 #' @param tail.fraction Tail fraction.
 #'
-#' @return Text such as "0.01\%".
+#' @return Text such as "0.01%".
 #'
 #' @keywords internal
 percent.text <- function( tail.fraction )
@@ -197,7 +197,7 @@ percent.text <- function( tail.fraction )
 #'
 #' @param rows Rows of one gate from \code{\link{gate.tail.fractions}}.
 #'
-#' @return Text such as "0.01\%" or "1\% (own) / -", with a dash for a threshold
+#' @return Text such as "0.01%" or "1% (own) / -", with a dash for a threshold
 #'   that does not depend on it; empty when none does.
 #'
 #' @keywords internal

@@ -68,7 +68,7 @@ In all cases, the line is lower beside the cells negative for both markers
 
 With \code{slope.negatives = "split"} the brightest and dimmest events are not left out unless
 \code{quantile.trim}, \code{axis.lo} or \code{axis.hi} is set: the positive cells of
-a fraction can be so few that they are a good part of the brightest 0.1\\%.
+a fraction can be so few that they are a good part of the brightest 0.1\%.
 }
 \details{
 Fit a boundary on the two sides of another marker

@@ -30,7 +30,7 @@ fj.overlapping.populations(
 Pairs of populations that gates are drawn on and that hold largely the
 same events (intersection over union at least \code{limit}) although
 neither lies below the other, as Honeychrome reports them.  A population
-sharing at least 90\\% of its events with a population above it is
+sharing at least 90\% of its events with a population above it is
 represented by that one.  Populations of one gate, and populations with
 fewer than \code{min.events} events, are not compared.
 }

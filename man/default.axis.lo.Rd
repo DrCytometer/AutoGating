@@ -15,7 +15,7 @@ Numeric fraction of the range.
 \description{
 \code{tail}, \code{robust_tail}, \code{blend} and \code{upper_edge} use the whole
 negative population, so they start uncropped; other algorithms drop
-the lowest 1\\% of the range.
+the lowest 1\% of the range.
 }
 \details{
 Default lower crop of a threshold calculation

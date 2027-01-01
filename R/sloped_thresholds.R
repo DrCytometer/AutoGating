@@ -650,7 +650,7 @@ traced.line <- function( v, cond, limit, edge, params, min.events, rising = FALS
 #'   \item The negatives are taken again as the events below this line, and
 #'     the line is traced again (three passes in all), so positive cells
 #'     found at one end only do not lift it.
-#'   \item It is extended past each end of the main body by 5\% of its width
+#'   \item It is extended past each end of the main body by 5% of its width
 #'     along its end slope, and flat beyond that.
 #'   \item With \code{algorithm = "mixture"}, \code{"robust_tail"},
 #'     \code{"positive_tail"} or \code{"blend"} the line is shifted so that,
@@ -809,7 +809,7 @@ fit.sloped.threshold <- function( values, cond, algorithm, params = list() ) {
 #'
 #' With \code{slope.negatives = "split"} the brightest and dimmest events are not left out unless
 #' \code{quantile.trim}, \code{axis.lo} or \code{axis.hi} is set: the positive cells of
-#' a fraction can be so few that they are a good part of the brightest 0.1\%.
+#' a fraction can be so few that they are a good part of the brightest 0.1%.
 #'
 #' @param values Separation channel values.
 #' @param cond Other channel values.

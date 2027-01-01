@@ -381,7 +381,7 @@ fj.drawn.side <- function( gate.def, parent, zeros ) {
 #' @param k Column of the separation channel.
 #' @param sign \code{"+"} (a population above the threshold: the lowest
 #'   crossing) or \code{"-"} (the highest).
-#' @return List with \code{c} (rows across the middle 80\% of the shape's
+#' @return List with \code{c} (rows across the middle 80% of the shape's
 #'   extent on the other column) and \code{edge} (the edge's position at
 #'   each).
 #' @keywords internal
@@ -1545,7 +1545,7 @@ fj.proposed.definition <- function( gate.def, ev ) {
 #' Pairs of populations that gates are drawn on and that hold largely the
 #' same events (intersection over union at least \code{limit}) although
 #' neither lies below the other, as Honeychrome reports them.  A population
-#' sharing at least 90\% of its events with a population above it is
+#' sharing at least 90% of its events with a population above it is
 #' represented by that one.  Populations of one gate, and populations with
 #' fewer than \code{min.events} events, are not compared.
 #'
@@ -1744,7 +1744,7 @@ fj.lost.populations <- function( converted, gate.def, data, result, by.name, ctx
 #'   converted gate: type before and after, algorithm per axis, reason,
 #'   share below zero, share drawn positive, best agreement and, per axis,
 #'   the agreement with tail and with the best mixture (NA when less than
-#'   2\% of the parent or fewer than 50 events are drawn positive on an
+#'   2% of the parent or fewer than 50 events are drawn positive on an
 #'   axis), and repeats, the gate above it whose thresholds it repeats) and
 #'   overlaps
 #'   (see \code{fj.overlapping.populations}, on the hierarchy as imported).

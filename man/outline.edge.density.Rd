@@ -16,7 +16,7 @@ outline.edge.density(xy, centre, cov, bright = 2L)
 \value{
 Density at the edge divided by the density in the centre: well below 1
 for a population that lies apart, about 1 or more where there is none.  The
-edge is that of an ellipse holding 95\\% of the population, whatever the width
+edge is that of an ellipse holding 95\% of the population, whatever the width
 of the gate.
 }
 \description{

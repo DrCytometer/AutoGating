@@ -15,7 +15,7 @@ fj.separating.edge(coords, k, sign)
 crossing) or \code{"-"} (the highest).}
 }
 \value{
-List with \code{c} (rows across the middle 80\\% of the shape's
+List with \code{c} (rows across the middle 80\% of the shape's
 extent on the other column) and \code{edge} (the edge's position at
 each).
 }

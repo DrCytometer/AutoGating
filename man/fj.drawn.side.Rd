@@ -30,4 +30,7 @@ tell stays as it is.  A region of three quadrants, the more elaborate
 reading, is kept only when it scores that much higher than every single
 quadrant.
 }
+\details{
+Side of its thresholds a drawn shape lies on
+}
 \keyword{internal}
