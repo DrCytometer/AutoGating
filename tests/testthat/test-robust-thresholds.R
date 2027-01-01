@@ -31,6 +31,18 @@ test_that( "blend is the mixture for clear populations and the tail for rare pos
     expect_lt( threshold.blend( middle ), max( both ) )
 } )
 
+test_that( "a blend stopped at the valley does not run past a few dead cells", {
+    set.seed( 4 )
+    living <- c( stats::rnorm( 9000L, 0.35, 0.05 ), stats::rnorm( 700L, 0.5, 0.06 ) )
+    x <- c( living, stats::rnorm( 300L, 0.75, 0.03 ) )
+    expect_equal( below.valley( x, 0.9 ), 0.66, tolerance = 0.05 )
+    expect_equal( below.valley( x, 0.4 ), 0.4 )
+    expect_equal( compute.threshold( x, "blend", list( stop.at.valley = TRUE ) ), min( threshold.blend( x ), below.valley( x, Inf ) ) )
+    expect_equal( below.valley( living, 0.9 ), 0.9 )
+    expect_equal( below.valley( c( living, stats::rnorm( 20L, 0.75, 0.01 ) ), 0.9 ), 0.9 )
+    expect_equal( below.valley( rep( 1, 50L ), 0.9 ), 0.9 )
+} )
+
 test_that( "positive_tail is the lower edge of a population that nearly all events belong to", {
     set.seed( 5 )
     x <- c( stats::rnorm( 9700L, 0.65, 0.03 ), stats::runif( 300L, 0.1, 0.5 ) )

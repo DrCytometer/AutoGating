@@ -101,6 +101,10 @@
   hardly any effector memory, or naive, T cells were left, mostly in models trained on few samples.
   The gates of the cell types are now the same with and without them. Build and train such models
   again.
+* The viability gate no longer runs past a small population of dead cells. In samples with a few
+  percent of dead cells the threshold could fall beyond them, and dead cells counted among the
+  populations below could move it further up. It now stops at the low point between the living and
+  the dead cells, for human and mouse models. Build and train such models again.
 * Converting a FlowJo gate that leans and dips below zero, such as CD19+CD20+ B cells, no longer
   selects the cells on the other side. The side came from the lowest corner of the shape. Where
   the shape reaches zero or below, it now comes from the cells inside it. Gates converted before

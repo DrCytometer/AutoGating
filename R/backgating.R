@@ -26,7 +26,9 @@
 # are mostly of another type, such as neutrophils beside natural killer cells.
 # A clean-up gate (ag.clean.up) moves by ag.backgate$max.clean.up at most, and
 # stops there: its threshold differs between samples and no cell type lies beyond
-# it, but dead cells and debris do.
+# it, but dead cells and debris do.  The viability threshold never moves up past the
+# low point between the living and the dead cells (below.valley()): dead cells are
+# bright in many channels, so some are counted among the populations below.
 #
 # The singlet gate is checked in the same way on the ratio of height to area.
 # Its lower edge moves down when a population loses more cells there than the
@@ -386,6 +388,8 @@ backgate.checks <- function( gate.defs, result, data, gates = NULL, settings = a
         move <- backgate.move( rows[ !rows$foreign, ], d, function( key ) without( key, channel ), parent, settings )
         if ( length( distance[[ g ]] ) == 1L && both.sides( g, a ) )
             move <- limit.move( move, d[ which( parent ) ], threshold.shift( a, by.name[[ g ]]$gate.param ), settings )
+        if ( move > 0 && isTRUE( by.name[[ g ]]$gate.param$stop.at.valley ) )
+            move <- min( move, max( 0, below.valley( d[ which( parent ) ], Inf ) ) )
         rows$move <- move
         found <- rbind( found, rows )
     }

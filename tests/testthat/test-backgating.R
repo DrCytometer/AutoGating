@@ -39,6 +39,19 @@ test_that( "a threshold that may only be lowered is not raised", {
     expect_null( backgate( three( param = list( never.raised.x = TRUE ) ), d$x )$moves )
 } )
 
+test_that( "a viability threshold is not raised past the low point below the dead cells", {
+    local_mocked_bindings( backgate.move = function( ... ) 0.6 )
+    d <- make.cells( mono = 0.31 )
+    move <- function( ... ) {
+        model <- three( param = list( ... ) )
+        fit <- train.boundaries( model$gate.definitions, d$x )
+        checks <- backgate.checks( model$gate.definitions, fit, d$x )
+        c( fit$boundaries$live[[ 1L ]]$threshold.x, checks$move[ checks$gate == "live" ][ 1L ] )
+    }
+    expect_equal( move()[ 2L ], 0.6 )
+    expect_equal( sum( move( stop.at.valley = TRUE ) ), below.valley( d$x[ , "V" ], Inf ), tolerance = 0.01 )
+} )
+
 test_that( "gates that cut into nothing, and gates set by hand, stay", {
     d <- make.cells( mono = 0.21 )
     out <- backgate( three(), d$x )
@@ -301,6 +314,8 @@ test_that( "a plan marks the parts of a cell type", {
     plan <- plan.add.own( plan, "CD8 CD38+PD1+", cd8, "CD38+;PD1+" )
     defs <- suppressMessages( build.gating.model( plan, map, panel ) )$gate.definitions
     marked <- unlist( lapply( defs, function( g ) names( Filter( function( p ) isTRUE( p$subset ), g$populations ) ) ) )
+    viability <- Filter( function( g ) "Viable cells" %in% names( g$populations ), defs )[[ 1L ]]
+    expect_true( viability$gate.param$stop.at.valley )
     expect_setequal( marked, c( "CD8 PD1+", "CD8 PD1+CCR7+", "CD8 CD38+PD1+" ) )
     expect_false( is.part.of.type( "T > own", 2L, data.frame( path = c( "T", "T > CD8", "T > own" ), cell_type = c( "T cell", "CD8", NA ) ) ) )
 } )

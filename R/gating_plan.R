@@ -1232,8 +1232,11 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
         above <- parent.line( g, defs, types )
         chosen <- apply.marker.rules( g, above, map, chosen$reason, species, types )
         chosen <- apply.origin.rules( chosen$gate.def, origin, chosen$reason )
-        if ( species == "human" && "Viable cells" %in% planned[ population.key( g$gate.name, names( g$populations ) ) ] )
-            chosen$gate.def <- slope.along.scatter( chosen$gate.def, side.scatter )
+        # A few dead cells lie beyond the tail of the living ones.
+        if ( "Viable cells" %in% planned[ population.key( g$gate.name, names( g$populations ) ) ] ) {
+            chosen$gate.def$gate.param$stop.at.valley <- TRUE
+            if ( species == "human" ) chosen$gate.def <- slope.along.scatter( chosen$gate.def, side.scatter )
+        }
         g <- apply.tail.fractions( chosen$gate.def, planned, species )
         rule <- find.split.rule( g, above[ !is.na( above ) ][ 1L ], map )
         if ( !is.null( rule ) ) {

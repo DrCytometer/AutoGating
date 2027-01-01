@@ -122,7 +122,7 @@ A population is defined by several markers. Leave out the marker of one gate, an
 - the point where the density has fallen to 3% of the peak,
 - three times the spread from the peak.
 
-When several populations pull at one threshold, it goes where the mean fraction lost is smallest. Each population counts the same, whatever its size. A threshold that would have to move by 0.3 of the axis or more goes back to where it was, because so large a move mostly means another cell type. The viability and CD45 gates move by at most 0.15. Parts of a cell type, such as PD-1+ central memory cells, have no say: the cell type itself does. Checking and training are repeated up to four times. The shift is stored in the model and is added to whatever threshold is calculated in the next data set.
+When several populations pull at one threshold, it goes where the mean fraction lost is smallest. Each population counts the same, whatever its size. A threshold that would have to move by 0.3 of the axis or more goes back to where it was, because so large a move mostly means another cell type. The viability and CD45 gates move by at most 0.15. The viability gate also stays at or below the lowest point between the living and the dead cells. There is such a point if the density climbs again by more than two thirds above its living peak, with at least 1% of the cells beyond. Parts of a cell type, such as PD-1+ central memory cells, have no say: the cell type itself does. Checking and training are repeated up to four times. The shift is stored in the model and is added to whatever threshold is calculated in the next data set.
 
 Only gates made from population names are treated in this way. Converted and drawn gates are not.
 

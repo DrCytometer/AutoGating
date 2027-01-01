@@ -462,6 +462,45 @@ threshold.blend <- function( x, tail.fraction = ag.defaults$tail.fraction ) {
 }
 
 
+# depth      a low point in the density counts below this fraction of the next peak
+# min.share  smallest fraction of the events beyond it
+ag.valley <- list( depth = 0.6, min.share = 0.01 )
+
+
+#' Keep a threshold below a rare positive population
+#'
+#' @title Threshold Below a Valley
+#'
+#' @description
+#' Dead cells can be too few for a mixture, and the tail of the living cells can then
+#' run on past them.  Where the density climbs again above its largest peak, by more
+#' than a factor of 1 / \code{ag.valley$depth} over the lowest point before, and
+#' the fraction \code{ag.valley$min.share} of the events lies beyond that
+#' point, the threshold is at most that point.
+#'
+#' @param x Numeric vector.
+#' @param threshold Threshold.
+#'
+#' @return The threshold, or the lowest point between the two populations where this is
+#'   lower.
+#'
+#' @keywords internal
+below.valley <- function( x, threshold ) {
+    if ( length( x ) < 20L || max( x ) == min( x ) ) return( threshold )
+    k <- kde.grid( x )
+    top <- which.max( k$density )
+    on <- top:length( k$grid )
+    d <- k$density[ on ]
+    lowest <- cummin( d )
+    climb <- which( d > lowest / ag.valley$depth )
+    for ( i in climb[ !duplicated( lowest[ climb ] ) ] ) {
+        valley <- k$grid[ on[ match( lowest[ i ], d ) ] ]
+        if ( mean( x > valley ) >= ag.valley$min.share ) return( min( threshold, valley ) )
+    }
+    threshold
+}
+
+
 #' Weight of the mixture threshold in a blend
 #'
 #' @title Mixture Weight
@@ -888,7 +927,10 @@ compute.threshold <- function( x, algorithm, params = list() ) {
         robust_tail = threshold.robust.tail( x, tf ),
         positive_tail = threshold.positive.tail( x, tf ),
         upper_edge = threshold.upper.edge( x, tf ),
-        blend   = threshold.blend( x, tf ),
+        blend   = {
+            t <- threshold.blend( x, tf )
+            if ( isTRUE( params[[ "stop.at.valley" ]] ) ) below.valley( x, t ) else t
+        },
         threshold.tail( x, tf ) )
 }
 

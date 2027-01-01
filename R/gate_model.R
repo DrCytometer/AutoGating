@@ -31,6 +31,9 @@
 # is first trained: channels, the markers to choose from, population, the cells they
 # are compared on, and marker, the chosen one (see lead_marker.R).
 #
+# gate.param stop.at.valley keeps the threshold of a blend below the low point between
+# the living and the dead cells (see below.valley()).
+#
 # gate.param threshold.shift.x and .y, on the display scale, are added to the
 # calculated threshold (see backgating.R).
 #
