@@ -50,13 +50,19 @@ ag.split.markers <- list(
 # B cells (CD27+) are dimmer for IgD than naive ones, so a threshold that rises
 # with CD27 counts IgM+ memory cells as class-switched.  B cell subsets change
 # CD24 together with CD38, and CD21 together with CD27, so the edge of the
-# negatives along one of the pair is not the edge along the other.
+# negatives along one of the pair is not the edge along the other.  CD303+
+# plasmacytoid dendritic cells stand clear of the other dendritic cells, and differ
+# from them in CD11c and CD123 as well, so a line that follows the negative cells
+# leaves the gap.
 ag.straight.markers <- list(
     list( marker = "IgD",  against = "CD27" ),
     list( marker = "CD38", against = "CD24" ),
     list( marker = "CD24", against = "CD38" ),
     list( marker = "CD21", against = "CD27" ),
-    list( marker = "CD27", against = "CD21" ) )
+    list( marker = "CD27", against = "CD21" ),
+    list( marker = "CD303", against = "CD11c" ),
+    list( marker = "CD303", against = "CD123" ),
+    list( marker = "CD123", against = "CD303" ) )
 
 # Pairs of markers whose thresholds both bend along the gap between the
 # populations (slope.negatives "gap").  T cells lose CD62L as they gain CD44, so

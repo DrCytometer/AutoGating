@@ -20,7 +20,8 @@ The gate definition.
 The first cuts on lineage markers lie between the negative and the positive
 cells, so dim T cells or monocytes remain among the cells that lack them.
 They are few beside the common cell types but outnumber innate lymphoid
-cells and stem cells.  Here each marker is cut at the upper end of the cells
+cells and stem cells.  B cells with little CD19 outnumber human dendritic cells
+in the same way, and carry IgD or IgM.  Here each marker is cut at the upper end of the cells
 that certainly lack it (\code{ag.clean.up.reference}), or of the negative
 cells of the parent when the model does not gate those.
 }

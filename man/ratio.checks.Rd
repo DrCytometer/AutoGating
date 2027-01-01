@@ -4,7 +4,16 @@
 \alias{ratio.checks}
 \title{Check a Singlet Gate}
 \usage{
-ratio.checks(gate.def, boundary, data, keys, events, settings = ag.backgate)
+ratio.checks(
+  gate.def,
+  boundary,
+  data,
+  keys,
+  events,
+  settings = ag.backgate,
+  landmarks = character(0),
+  compare = character(0)
+)
 }
 \arguments{
 \item{gate.def, boundary}{Singlet gate definition and its boundary entries.}
@@ -18,6 +27,11 @@ marker.}
 without the singlet gate.}
 
 \item{settings}{Settings, as \code{ag.backgate}.}
+
+\item{landmarks}{Keys of large cells that are compared with \code{compare}
+directly, by the stricter \code{settings$lost}.}
+
+\item{compare}{Keys of the lymphocytes.}
 }
 \value{
 Rows as in \code{\link{backgate.checks}}, with axis \code{"ratio"} and

@@ -188,6 +188,30 @@ test_that( "a singlet gate that loses one cell type more than the others is lowe
     expect_equal( train.boundaries( out$model$gate.definitions, d$x )$boundaries, out$result$boundaries )
 } )
 
+test_that( "a smaller loss of monocytes or granulocytes than of other cells lowers a singlet gate", {
+    set.seed( 1 )
+    n <- 1000L
+    lymphocytes <- rep( c( TRUE, FALSE ), each = n )
+    ratio <- 0.85 * exp( stats::rnorm( 2L * n, ifelse( lymphocytes, 0, -0.08 ), 0.03 ) )
+    x <- cbind( `FSC-A` = rep( 0.4, 2L * n ), `FSC-H` = 0.4 * ratio )
+    edge <- unname( stats::quantile( ratio[ !lymphocytes ], 0.06 ) )
+    boundary <- list( list( boundary = cbind( c( 0, 1, 1, 0 ), c( 0, edge, 1, 1 ) ) ) )
+    check <- function( ... ) ratio.checks( sized.model()$gate.definitions[[ 1L ]], boundary, x, c( "T", "large" ),
+                                           function( key ) lymphocytes == ( key == "T" ), ... )
+    expect_true( all( check()$move == 0 ) )
+    expect_true( all( check( landmarks = "large", compare = "T" )$move < 0 ) )
+    expect_true( all( check( landmarks = "T", compare = "large" )$move == 0 ) )
+    # CD66b is enough to find granulocytes, as the cells that the clean-up gate takes out.
+    d <- make.sized()
+    m <- sized.model()
+    names( m$gate.definitions[[ 2L ]]$populations )[ 1L ] <- "T cell"
+    m$gate.definitions[[ 3L ]] <- gate( "b", "B", "mixture", c( `Non-granulocyte` = "below" ), "Single cells", "Single cells" )
+    checks <- backgate.checks( m$gate.definitions, train.boundaries( m$gate.definitions, d$x ), d$x, gates = "Single cells" )
+    granulocytes <- checks[ checks$population == population.key( "b", "Granulocyte" ), ]
+    expect_gt( granulocytes$lost, 0.5 )
+    expect_lt( granulocytes$move, 0 )
+} )
+
 test_that( "a singlet gate that treats all cell types alike stays", {
     d <- make.sized( mono = 0.85 )
     expect_null( backgate( sized.model(), d$x )$moves )

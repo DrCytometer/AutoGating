@@ -62,6 +62,13 @@
 * Mouse plasmacytoid dendritic cells are gated before the other dendritic cells, as the cells bright
   in PDCA-1 or Siglec H. Many of them carry too little CD11c or MHC class II for the dendritic cell
   gate, and were lost.
+* Human dendritic cells are gated after B cells with little CD19 are taken out by IgD, IgM or both,
+  as stained. Plasmacytoid dendritic cells are found by CD123 and CD303 where both
+  are stained, as conventional ones carry some CD123. Conventional type 1 cells are brighter for CD141
+  than nearly all CD14+ monocytes. Expect other numbers of these cells than before.
+* Backgating checks the singlet gate of human panels with CD14+ and CD16+ monocytes and with CD66b+
+  or CD15+ granulocytes. The gate is widened when one of them loses 3 percentage points more of its
+  cells than the lymphocytes do. Before, a loss 10 points above the median cell type was needed.
 * Invariant natural killer T cells of human panels (TCR Va24) are cut at the gap below them, looked
   for beyond the edge of the other T cells. The threshold before let in many of those.
 

@@ -31,7 +31,10 @@
 # The singlet gate is checked in the same way on the ratio of height to area.
 # Its lower edge moves down when a population loses more cells there than the
 # other populations do, by the fraction ag.backgate$lost.singlets at least: large cells,
-# such as monocytes, have a lower ratio than lymphocytes.  It stays above the
+# such as monocytes, have a lower ratio than lymphocytes.  Human CD14+ and CD16+
+# monocytes and CD66b+ (or CD15+) granulocytes are landmarks (ag.singlet.landmarks):
+# they are compared with the lymphocytes directly, and the edge moves for them as
+# soon as they lose more by the fraction ag.backgate$lost.  It stays above the
 # doublets, within a factor ag.defaults$singlet.ratio.step of the population's
 # most common ratio.
 #
@@ -82,6 +85,16 @@ ag.backgate <- list(
     max.clean.up = 0.15,
     both.ways  = 0.05,
     min.step   = 0.01
+)
+
+
+# Large cells that show whether a singlet gate is too tight, and the cell types
+# that they are compared with.  The cells that the clean-up gate in granulocytes
+# takes out are the CD66b+ or CD15+ ones.
+ag.singlet.landmarks <- list(
+    large        = c( "CD14 Monocyte", "CD16 Monocyte", "CD14+CD16+ Monocyte" ),
+    granulocytes = "Non-granulocyte",
+    compare      = c( "T cell", "B cell", "NK" )
 )
 
 
@@ -370,8 +383,21 @@ backgate.checks <- function( gate.defs, result, data, gates = NULL, settings = a
             any( vapply( line, function( x ) x$gate == g, logical( 1 ) ) ) && any( vapply( line, function( x ) x$side == "+", logical( 1 ) ) )
         }, keys )
         channel <- axis.channel( by.name[[ g ]], "ratio" )
-        found <- rbind( found, ratio.checks( by.name[[ g ]], result$boundaries[[ g ]], data, below,
-                                             function( key ) without( key, channel ), settings ) )
+        name <- vapply( below, function( key ) parse.population.key( key, built )[ 2L ], character( 1 ) )
+        landmarks <- below[ name %in% ag.singlet.landmarks$large ]
+        # Granulocytes need no cell type of their own: CD66b may be stained without CD16.
+        removed <- Filter( function( key ) parse.population.key( key, built )[ 2L ] == ag.singlet.landmarks$granulocytes &&
+            any( vapply( conditions[[ key ]], function( x ) x$gate == g, logical( 1 ) ) ), keys )
+        granulocytes <- stats::setNames( removed, vapply( removed, function( key )
+            population.key( parse.population.key( key, built )[ 1L ], "Granulocyte" ), character( 1 ) ) )
+        events <- function( key ) {
+            if ( !( key %in% names( granulocytes ) ) ) return( without( key, channel ) )
+            above <- by.name[[ parse.population.key( key, built )[ 1L ] ]]
+            without( population.key( above$parent.gate, above$parent.popul ), channel ) & !without( granulocytes[[ key ]], channel )
+        }
+        found <- rbind( found, ratio.checks( by.name[[ g ]], result$boundaries[[ g ]], data, c( below, names( granulocytes ) ),
+                                             events, settings, landmarks = c( landmarks, names( granulocytes ) ),
+                                             compare = below[ name %in% ag.singlet.landmarks$compare ] ) )
     }
     found
 }
@@ -418,13 +444,17 @@ backgated.axes <- function( gate.def ) {
 #' @param events Function of a key: the events of that population, found
 #'   without the singlet gate.
 #' @param settings Settings, as \code{ag.backgate}.
+#' @param landmarks Keys of large cells that are compared with \code{compare}
+#'   directly, by the stricter \code{settings$lost}.
+#' @param compare Keys of the lymphocytes.
 #'
 #' @return Rows as in \code{\link{backgate.checks}}, with axis \code{"ratio"} and
 #'   \code{move} in log10 units, at most 0; \code{NULL} when no population is
 #'   large enough.
 #'
 #' @keywords internal
-ratio.checks <- function( gate.def, boundary, data, keys, events, settings = ag.backgate ) {
+ratio.checks <- function( gate.def, boundary, data, keys, events, settings = ag.backgate,
+                          landmarks = character( 0 ), compare = character( 0 ) ) {
     corner <- boundary[[ 1L ]]$boundary[ 2L, ]
     area <- data[ , gate.def$gate.marker.x ]
     height <- data[ , gate.def$gate.marker.y ]
@@ -442,6 +472,9 @@ ratio.checks <- function( gate.def, boundary, data, keys, events, settings = ag.
     if ( length( rows ) == 0L ) return( NULL )
     rows <- do.call( rbind, unname( rows ) )
     more <- rows$lost - stats::median( rows$lost ) >= settings$lost.singlets
+    lymphocytes <- rows$lost[ rows$population %in% compare ]
+    if ( length( lymphocytes ) )
+        more <- more | rows$population %in% landmarks & rows$lost - stats::median( lymphocytes ) >= settings$lost
     if ( any( more ) ) rows$move <- min( 0, rows$bound[ more ] )
     rows
 }

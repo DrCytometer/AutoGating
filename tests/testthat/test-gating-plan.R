@@ -206,6 +206,24 @@ test_that( "rare cell types get a second cut on the lineage markers they lack", 
     expect_null( alone$gate.param$replicate.x )
 } )
 
+test_that( "human dendritic cells are gated without B cells that carry IgD or IgM", {
+    holds <- function( more, name, cells = c( "T cell", "B cell", "CD14 Monocyte", "DC", "pDC", "cDC" ) ) {
+        markers <- c( "CD3", "CD19", "CD14", "HLA-DR", "CD11c", "CD123", more )
+        map <- stats::setNames( as.list( markers ), markers )
+        defs <- suppressMessages( build.gating.model( plan.populations( cells, map ), map ) )$gate.definitions
+        Filter( function( g ) name %in% names( g$populations ), defs )[[ 1L ]]
+    }
+    both <- holds( c( "IgD", "IgM" ), "Surface Ig-negative cell" )
+    expect_setequal( unlist( both[ c( "gate.marker.x", "gate.marker.y" ) ] ), c( "IgD", "IgM" ) )
+    expect_true( both$gate.param$clean.up )
+    expect_equal( holds( "IgM", "DC" )$parent.popul, "Surface Ig-negative cell" )
+    expect_equal( holds( character( 0 ), "DC" )$parent.popul, "Non-T non-B" )
+    from <- function( g ) parse.population.key( g$gate.param$replicate.x$population )[ 2L ]
+    expect_equal( from( holds( "IgM", "Surface Ig-negative cell" ) ), "T cell" )
+    expect_setequal( unlist( holds( "CD303", "pDC" )[ c( "gate.marker.x", "gate.marker.y" ) ] ), c( "CD123", "CD303" ) )
+    expect_setequal( unlist( holds( character( 0 ), "pDC" )[ c( "gate.marker.x", "gate.marker.y" ) ] ), c( "CD123", "CD11c" ) )
+} )
+
 test_that( "plasmablasts are cut twice, by CD20 or by CD38", {
     second <- function( ... ) {
         markers <- c( "CD3", "CD19", "CD27", "CD38", ... )
@@ -258,9 +276,9 @@ test_that( "basophils come after natural killer cells when they share a dye", {
     expect_true( shared$populations$Basophil$stand.in )
     expect_equal( shared$gate.param$replicate.x, list( population = "DC/DC", algorithm = "kde_min" ) )
     expect_equal( shared$gate.param$bright.group.x, "kde_min" )
-    # cDC1 are the brightest cells for CD141.
-    expect_equal( alone( "cDC1" )$algorithm, "robust_tail" )
-    expect_equal( alone( "cDC1" )$gate.param$bright.group.x, "robust_tail" )
+    # cDC1 are brighter for CD141 than the CD14+ monocytes.
+    expect_equal( alone( "cDC1" )$gate.param$replicate.x$algorithm, "upper_edge" )
+    expect_equal( parse.population.key( alone( "cDC1" )$gate.param$replicate.x$population )[ 2L ], "CD14 Monocyte" )
 } )
 
 test_that( "marker names with a slash are read in population names", {

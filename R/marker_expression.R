@@ -655,8 +655,9 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 # CD123 is often on the dye of a marker of natural killer cells
 # (ag.stacked.parents).  Basophils are then gated once these are out, at the
 # threshold found on dendritic cells, whose plasmacytoid ones are a clear CD123+
-# group.  Most conventional dendritic cells carry some CD141, and cDC1 are the few
-# bright ones.
+# group.  Human conventional dendritic cells carry some CD123 and CD141.  Plasmacytoid
+# ones are parted from them at the gap in CD303 where it is stained, and cDC1 are the
+# cells brighter for CD141 than the upper tail of the CD14+ monocytes.
 # CD64, F4/80, Ly6C and Ly6G (or Gr-1) tell the myeloid cells of the mouse from
 # each other, and each is carried a little by cells that are not meant.  They are
 # cut above these, on all leukocytes, so that macrophages, monocytes, dendritic
@@ -727,7 +728,8 @@ ag.marker.rules <- list(
     list( marker = "CD123", on = c( "Non-T non-B", "Non-granulocyte", "DC" ), algorithm = "kde_min" ),
     list( marker = "CD123", on = "Neither NK nor ILC", species = "human", algorithm = "kde_min", from = "DC",
           bright = TRUE ),
-    list( marker = "CD141", on = "cDC", species = "human", algorithm = "robust_tail", bright = TRUE ),
+    list( marker = "CD303", on = "DC", species = "human", algorithm = "kde_min" ),
+    list( marker = "CD141", on = "cDC", species = "human", algorithm = "upper_edge", from = "CD14 Monocyte" ),
     list( marker = "CD20", on = "CD27+CD38+ B cell", algorithm = "mixture" ),
     list( marker = "CD38", on = "CD27+CD38+ B cell", algorithm = "mixture" ),
     list( marker = "CD38", on = "B cell", species = "human", algorithm = "mixture", components = 3L, cut = "upper" ),
@@ -750,8 +752,10 @@ ag.tail.fractions <- list(
     mouse = numeric( 0 ) )
 
 
-# Cells that lack a marker, and show how far its negative cells reach
-ag.clean.up.reference <- c( CD3 = "B cell", CD14 = "T cell", CD11c = "T cell" )
+# Cells that lack a marker, and show how far its negative cells reach.  Of two
+# entries for a marker, the first one that the model gates is used.
+ag.clean.up.reference <- c( CD3 = "B cell", CD14 = "T cell", CD11c = "T cell",
+                            IgD = "T cell", IgM = "T cell", IgD = "CD14 Monocyte", IgM = "CD14 Monocyte" )
 ag.clean.up.tail <- 1e-2
 
 
@@ -763,7 +767,8 @@ ag.clean.up.tail <- 1e-2
 #' The first cuts on lineage markers lie between the negative and the positive
 #' cells, so dim T cells or monocytes remain among the cells that lack them.
 #' They are few beside the common cell types but outnumber innate lymphoid
-#' cells and stem cells.  Here each marker is cut at the upper end of the cells
+#' cells and stem cells.  B cells with little CD19 outnumber human dendritic cells
+#' in the same way, and carry IgD or IgM.  Here each marker is cut at the upper end of the cells
 #' that certainly lack it (\code{ag.clean.up.reference}), or of the negative
 #' cells of the parent when the model does not gate those.
 #'
@@ -783,7 +788,7 @@ clean.up.gate <- function( gate.def, types, channel.map ) {
         if ( two ) gate.def$gate.param[[ paste0( "algorithm.", axis ) ]] <- "robust_tail"
         marker <- plain.marker( as.character( channel.map[[ axis.channel( gate.def, axis ) ]] ) )
         lacking <- ag.clean.up.reference[ plain.marker( names( ag.clean.up.reference ) ) %in% marker ]
-        from <- names( types )[ types %in% lacking ]
+        from <- unlist( lapply( unname( lacking ), function( l ) names( types )[ types %in% l ] ) )
         if ( length( from ) ) gate.def <- threshold.on.population( gate.def, axis, from[ 1L ] )
     }
     gate.def
