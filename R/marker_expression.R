@@ -672,8 +672,8 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 # neutrophils are the brightest of the cells that are neither T nor B cells.  Both
 # groups are CD11b+, so a threshold that follows CD11b could fall below the monocytes.
 # Plasmacytoid dendritic cells carry less CD11c and MHC class II than the others, so they are
-# gated before these, as the brightest cells in PDCA-1 or Siglec H.  Their CD11c is cut
-# among these bright cells.
+# gated before these, as the brightest cells in PDCA-1 or Siglec H.  These cells are not
+# divided further: CD11c varies on them, and B220 is dim on those of the lung.
 # NK cells are gated without macrophages, where the cells bright in Siglec F are eosinophils.
 # T cells and many others carry some Ly6C, so for monocytes it is cut on the CD11b+
 # cells that are not neutrophils.
@@ -710,8 +710,6 @@ ag.marker.rules <- list(
           settled = TRUE ),
     list( marker = c( "PDCA-1", "Siglec H" ), on = "Non-macrophage", species = "mouse", algorithm = "mixture", cut = "brightest",
           settled = TRUE ),
-    list( marker = "CD11c", on = "Non-macrophage", species = "mouse", algorithm = "mixture", cut = "edge",
-          within = c( `PDCA-1` = "+", `Siglec H` = "+" ), settled = TRUE ),
     list( marker = "CD11c", on = "Microglia", algorithm = "robust_tail" ),
     list( marker = "CD9", on = "Microglia", algorithm = "robust_tail" ),
     list( marker = "CD45", on = c( "Cells", "Single cells" ), algorithm = "robust_tail" ),

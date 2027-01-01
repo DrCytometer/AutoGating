@@ -47,5 +47,9 @@ test_that( "Gr-1 intermediate monocytes are not gated as neutrophils", {
 test_that( "plasmacytoid dendritic cells are gated before the other dendritic cells", {
     plan <- built( c( "pDC", "DC" ), c( lineage, "CD64", "F4/80", "CD11c", "MHCII", "PDCA-1" ) )$plan
     expect_equal( parent.of( plan, "pDC" ), "Non-macrophage" )
-    expect_equal( markers.of( plan, "pDC" ), "PDCA-1+;CD11c+" )
+    expect_equal( markers.of( plan, "pDC" ), "PDCA-1+" )
+    plan <- built( c( "pDC", "DC" ), c( lineage, "CD64", "F4/80", "CD11c", "MHCII", "PDCA-1", "B220" ) )$plan
+    expect_equal( markers.of( plan, "pDC" ), "PDCA-1+" )
+    plan <- built( c( "pDC", "DC" ), c( lineage, "CD64", "F4/80", "CD11c", "MHCII", "B220" ) )$plan
+    expect_equal( markers.of( plan, "pDC" ), "CD11c+;B220+" )
 } )

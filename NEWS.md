@@ -61,7 +61,8 @@
   cells and monocytes, and Siglec F is cut below the eosinophils.
 * Mouse plasmacytoid dendritic cells are gated before the other dendritic cells, as the cells bright
   in PDCA-1 or Siglec H. Many of them carry too little CD11c or MHC class II for the dendritic cell
-  gate, and were lost.
+  gate, and were lost. CD11c is not used, as it varies on them. Without PDCA-1 and Siglec H
+  they are the CD11c+B220+ cells, also Ly6C+ where that is stained.
 * Human dendritic cells are gated after B cells with little CD19 are taken out by IgD, IgM or both,
   as stained. Plasmacytoid dendritic cells are found by CD123 and CD303 where both
   are stained, as conventional ones carry some CD123. Conventional type 1 cells are cut for CD141
