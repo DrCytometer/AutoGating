@@ -302,3 +302,30 @@ test_that( "cells in a dump channel are left out of the leukocytes", {
     plan <- plan.populations( "Macrophage", map, species = "mouse" )
     expect_equal( plan$gate_markers[ plan$cell_type == "Leukocyte" ], "CD45+" )
 } )
+
+
+test_that( "resident memory T cells with CD103 are gated from the resident ones", {
+    map <- function( m ) stats::setNames( m, m )
+    full <- map( c( "CD3", "CD19", "CD4", "CD8", "FoxP3", "CD25", "CD44", "CD62L", "CD69", "CD103" ) )
+    g <- gateable.populations( full, species = "mouse" )
+    row <- function( type, g ) unlist( g[ g$cell_type == type, c( "parent", "gate_markers" ) ], use.names = FALSE )
+    expect_equal( row( "CD8 resident", g ), c( "CD8 Tconv", "CD44+;CD69+" ) )
+    expect_equal( row( "CD4 Treg resident", g ), c( "CD4 Treg", "CD44+;CD69+" ) )
+    expect_equal( row( "CD8 TRM", g ), c( "CD8 resident", "CD103+" ) )
+    expect_equal( row( "CD4 TRM", g ), c( "CD4 Tconv resident", "CD103+" ) )
+
+    without <- gateable.populations( full[ names( full ) != "CD103" ], species = "mouse" )$cell_type
+    expect_true( all( c( "CD8 resident", "CD4 Tconv resident" ) %in% without ) )
+    expect_false( any( c( "CD8 TRM", "CD4 TRM" ) %in% without ) )
+
+    human <- gateable.populations( full, species = "human" )
+    expect_equal( row( "CD8 resident", human ), c( "CD8 Tconv", "CD69+" ) )
+    expect_equal( row( "CD8 TRM", human ), c( "CD8 resident", "CD103+" ) )
+
+    plan <- plan.populations( "CD8 TRM", full, species = "mouse" )
+    expect_equal( utils::tail( plan$population, 2L ), c( "CD8 resident", "CD8 TRM" ) )
+    db <- gating.database( "mouse" )
+    expect_equal( name.cell.type( "resident", "CD8", db ), "CD8 resident" )
+    expect_equal( name.cell.type( "resident", "CD4 Tconv", db ), "CD4 Tconv resident" )
+    expect_equal( name.cell.type( "TRM", "CD8", db ), "CD8 TRM" )
+} )

@@ -77,6 +77,9 @@ Progenitor exhausted CD8,T,Tpex;Tex prog;Progenitor exhausted;Stem-like exhauste
 Terminally exhausted CD8,T,Tex term;Terminally exhausted;Ly108- Tim-3+ CD8
 CD8 TRM,T,CD8 Trm;CD8 TRM cells;CD69+ CD103+ CD8
 CD4 TRM,T,CD4 Trm;CD4 TRM cells
+CD8 resident,T,CD8 T resident;Resident CD8;CD8 Tconv resident
+CD4 Tconv resident,T,CD4 T resident;Resident CD4;CD4 resident
+CD4 Treg resident,T,Treg resident;Resident Treg
 effector Treg,T,eTreg;eTregs;Effector Treg;Act CD4 Treg;Activated Treg
 gdT17,T,IL-17 gd T cells;CD27- gd T cells;CD27- gdT
 GC B cell,B,GC B cells;Germinal centre B cells;Germinal center B cells

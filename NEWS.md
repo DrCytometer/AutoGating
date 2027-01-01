@@ -20,9 +20,13 @@
   small populations, or agree little with the whole gate. A nearly empty gate no longer takes the
   cells beside it. A message names these gates, and the proposals give the reason. They do not
   follow a shift between batches. `keep.as.drawn = FALSE` converts every gate, as before.
-* Resident CD8 T cells of the mouse are CD44+CD69+ where both markers are stained, like resident
-  CD4 T cells. CD69+CD103+, the definition before, misses the CD103- ones, common in the liver. It
-  is still used without CD44.
+* Resident T cells and resident memory T cells (TRM) are two populations. Resident cells of the mouse
+  are CD44+CD69+, for CD4 Tconv, CD4 Treg and CD8 T cells. TRM are their CD103+ part, for CD4 Tconv
+  and CD8, common in barrier tissues and after infection. On human panels resident cells are CD69+.
+  Before, both were called TRM, and the CD69+CD103+ cells were gated in one step. Without CD103, a
+  panel offers the resident cells only.
+* The expected expression of mouse CD4 TRM, measured on CD44+CD69+ cells, is now that of CD4 Tconv
+  resident. That of CD8 TRM is left out, as most of the cells it was measured on were CD44-.
 * Gates from marker names cover more panels. A panel with only a T cell or only a B cell marker,
   or with a dump channel (Dump, Lin, Lineage), now offers NK cells, monocytes, dendritic cells and
   innate lymphoid cells. Innate lymphoid cells need a T cell marker or a dump channel, and human

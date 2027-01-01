@@ -74,3 +74,6 @@
 "eTreg","Act CD4 Treg","mouse"
 "CD45.2","Leukocyte","mouse"
 "CD45.2+","Leukocyte","mouse"
+"CD4 resident","CD4 Tconv resident","human;mouse"
+"Treg resident","CD4 Treg resident","human;mouse"
+"CD8 Tconv resident","CD8 resident","human;mouse"
