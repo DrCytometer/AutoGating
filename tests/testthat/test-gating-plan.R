@@ -225,6 +225,27 @@ test_that( "CD56 of human dendritic cells is cut on B cells", {
     expect_null( dc( "DC" )$tail )
 } )
 
+test_that( "neutrophils are taken out of human CD16+ monocytes where they can be told", {
+    cells <- c( "T cell", "CD14 Monocyte", "CD14+CD16+ Monocyte", "CD16 Monocyte" )
+    build <- function( more ) {
+        map <- as.list( stats::setNames( nm = c( "CD3", "CD19", "CD14", "CD16", "CD56", "HLA-DR", more ) ) )
+        suppressMessages( build.gating.model( plan.populations( cells, map ), map ) )$gate.definitions
+    }
+    of <- function( defs, p ) Filter( function( g ) p %in% names( g$populations ), defs )[[ 1L ]]
+    source <- c( CD15 = "CD14 Monocyte", CD66b = "Non-T non-B" )
+    for ( m in names( source ) ) for ( p in cells[ 3:4 ] ) {
+        g <- of( build( m ), p )
+        expect_equal( g$gate.marker.x, m )
+        expect_equal( g$populations[[ p ]]$region, "below" )
+        expect_equal( parse.population.key( g$gate.param$replicate.x$population )[ 2L ], source[[ m ]] )
+    }
+    # Classical monocytes lack CD16 and need no such cut.
+    expect_setequal( unlist( of( build( "CD15" ), "CD14 Monocyte" )[ c( "gate.marker.x", "gate.marker.y" ) ] ), c( "CD14", "CD16" ) )
+    plain <- build( NULL )
+    expect_setequal( unlist( of( plain, "CD14+CD16+ Monocyte" )[ c( "gate.marker.x", "gate.marker.y" ) ] ), c( "CD14", "CD16" ) )
+    expect_setequal( unlist( of( plain, "CD16 Monocyte" )[ c( "gate.marker.x", "gate.marker.y" ) ] ), c( "CD56", "HLA-DR" ) )
+} )
+
 test_that( "a gate's own threshold is used unless it falls below cells that lack the marker", {
     set.seed( 4 )
     n <- 2000L

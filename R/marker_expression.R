@@ -592,6 +592,7 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 # Markers with a rule of their own, by the population that is split:
 #   marker     the marker whose threshold it sets, or several with the same rule
 #   on         cell types of the parent population
+#   to         in place of on: cell types of which the gate selects one
 #   algorithm, components, cut   as in the gate parameters
 #   within     second marker of the gate and the side of it whose cells are used
 #   beside     only for a gate on two markers, of which this is the other one
@@ -648,7 +649,9 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 # dendritic and innate lymphoid cells are gated: neutrophils carry CD16 and are
 # bright in many channels.  T cells lack CD15, so their robust tail sets its cut: one
 # calculated on a mixture of all these cells changes with the share of granulocytes
-# and can fall among the natural killer cells.
+# and can fall among the natural killer cells.  Monocytes carry a little
+# CD15, so neutrophils are taken out of the CD16+ ones at the robust tail of those
+# without CD16.
 # Plasmablasts are the brightest B cells in CD38, but memory B cells reach into
 # the first cut.  Among the CD27+ CD38+ B cells they lack CD20, or, where CD20 is
 # not stained, are the brighter part in CD38.
@@ -735,6 +738,10 @@ ag.marker.rules <- list(
     list( marker = "CD15", on = "Non-T non-B", species = "human", algorithm = "robust_tail", from = "T cell",
           otherwise = "mixture", settled = TRUE ),
     list( marker = "CD66b", on = "Non-T non-B", species = "human", algorithm = "mixture" ),
+    list( marker = "CD15", to = c( "CD14+CD16+ Monocyte", "CD16 Monocyte" ), species = "human", algorithm = "robust_tail",
+          from = "CD14 Monocyte", tail = 5e-2, otherwise = "mixture", settled = TRUE ),
+    list( marker = "CD66b", to = c( "CD14+CD16+ Monocyte", "CD16 Monocyte" ), species = "human", algorithm = "mixture",
+          from = "Non-T non-B", settled = TRUE ),
     list( marker = "CD123", on = c( "Non-T non-B", "Non-granulocyte", "DC" ), algorithm = "kde_min" ),
     list( marker = "CD123", on = "Neither NK nor ILC", species = "human", algorithm = "kde_min", from = "DC",
           bright = TRUE ),
@@ -861,6 +868,7 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
     out <- list( gate.def = gate.def, reason = reason )
     if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) ) return( out )
     type <- line[ !is.na( line ) ][ 1L ]
+    selected <- types[ population.key( gate.def$gate.name, names( gate.def$populations ) ) ]
     two <- identical( gate.def$gate.type, "2dsep" )
     stained <- stained.channels( channel.map )
     is.marker <- function( axis, name ) {
@@ -872,7 +880,9 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
         if ( any( vapply( ag.never.raised[[ species ]], is.marker, logical( 1 ), axis = axis ) ) )
             gate.def$gate.param[[ paste0( "never.raised.", axis ) ]] <- TRUE
     for ( axis in threshold.axes( gate.def ) ) for ( rule in ag.marker.rules ) {
-        if ( !( type %in% rule$on || is.na( type ) && "Cells" %in% rule$on && isTRUE( rule$settled ) ) || !( species %in% ( rule$species %||% species ) ) || !any( is.marker( axis, rule$marker ) ) ) next
+        applies <- if ( !is.null( rule$to ) ) any( selected %in% rule$to ) else
+            type %in% rule$on || is.na( type ) && "Cells" %in% rule$on && isTRUE( rule$settled )
+        if ( !applies || !( species %in% ( rule$species %||% species ) ) || !any( is.marker( axis, rule$marker ) ) ) next
         if ( !is.null( rule$beside ) && !( two && is.marker( setdiff( c( "x", "y" ), axis ), rule$beside ) ) ) next
         side <- NULL
         if ( !is.null( rule$within ) ) {
@@ -910,7 +920,8 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
         if ( found && !is.null( rule$tail ) ) gate.def$gate.param[[ paste0( "tail.fraction", s ) ]] <- rule$tail
         if ( found ) gate.def <- threshold.on.population( gate.def, axis, from )
         if ( found && !is.null( rule$own ) ) gate.def$gate.param[[ paste0( "replicate.", axis ) ]]$own <- rule$own
-        out$reason[[ axis ]] <- sprintf( "rule for %s on %s", rule$marker[ is.marker( axis, rule$marker ) ][ 1L ], type )
+        out$reason[[ axis ]] <- sprintf( "rule for %s on %s", rule$marker[ is.marker( axis, rule$marker ) ][ 1L ],
+                                         if ( is.null( rule$to ) ) type else intersect( rule$to, selected )[ 1L ] )
         break
     }
     if ( two ) gate.def$algorithm <- gate.def$gate.param$algorithm.x %||% gate.def$algorithm

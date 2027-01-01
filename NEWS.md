@@ -81,6 +81,9 @@
 * CD56 of human dendritic cells is cut at the robust tail of the B cells, which lack it, where the cut made
   on the dendritic cells themselves falls below the middle of the B cells. Models trained on few samples
   could lose nearly all dendritic cells there.
+* Neutrophils, which carry CD16, are taken out of the human CD14+CD16+ and CD16 monocytes by a cut on
+  CD15, at the robust tail of the CD14+CD16- monocytes, or on CD66b. Panels with neither marker are gated
+  as before.
 * Backgating checks the singlet gate of human panels with CD14+ and CD16+ monocytes and with CD66b+
   or CD15+ granulocytes. The gate is widened when one of them loses 3 percentage points more of its
   cells than the lymphocytes do. Before, a loss 10 points above the median cell type was needed.
