@@ -40,7 +40,9 @@
 #     convert.imported.gates);
 #   - the side of a threshold parameter comes from the drawn
 #     coordinates: entirely above the channel's raw zero is the positive
-#     side, reaching zero or below the negative side;
+#     side, reaching zero or below the negative side.  The second is
+#     provisional for a gate with one shape: fj.drawn.side decides it on the
+#     events when the gate is converted;
 #   - a gate on time is skipped and the gates below it attach to its parent.
 #
 # Coordinates: FlowJo stores raw units and draws polygon and ellipse edges

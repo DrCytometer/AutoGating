@@ -1,3 +1,12 @@
+# AutoGating 0.5.4
+
+## Fixed
+
+* Converting a FlowJo gate that leans and dips below zero, such as CD19+CD20+ B cells, no longer
+  selects the cells on the other side. The side came from the lowest corner of the shape. Where
+  the shape reaches zero or below, it now comes from the cells inside it. Gates converted before
+  stay as they are: convert them again to correct them.
+
 # AutoGating 0.5.3
 
 ## New

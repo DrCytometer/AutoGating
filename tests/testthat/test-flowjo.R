@@ -304,6 +304,43 @@ test_that( "a shape around the double negatives covers three quadrants", {
     expect_null( fj.corner.layout( piece( rect.polygon( 0.3, 0.7, 0.4, 0.8 ) ) ) )
 } )
 
+test_that( "a leaning shape that reaches below zero takes the side its cells lie on", {
+    set.seed( 12 )
+    n <- 6000
+    kind <- sample( 0:3, n, replace = TRUE, prob = c( 0.6, 0.2, 0.1, 0.1 ) )
+    marker <- function( positive ) ifelse( kind %in% positive, stats::rnorm( n, 0.5, 0.07 ), stats::rnorm( n, 0.02, 0.05 ) )
+    data <- cbind( CD19 = marker( c( 1, 2 ) ), CD20 = marker( c( 1, 3 ) ) )
+    leaning <- rbind( c( -0.03, 0.6 ), c( 0.6, -0.03 ), c( 0.9, 0.5 ), c( 0.5, 0.9 ), c( -0.03, 0.6 ) )
+    convert <- function( shape, region, type = "2dsep" ) {
+        g <- drawn.gate( "g", type, "CD19", "CD20", list( P = shape ), list( P = region ) )
+        g$gate.number <- 1L
+        g <- convert.imported.gates( list( g ), data )$gate.definitions[[ 1L ]]
+        fit <- calculate.gate( data, g, gate.context( transforms = list() ) )
+        list( gate = g, cells = population.masks( g, fit, data )$P )
+    }
+    out <- convert( leaning, "x-y-" )
+    drawn <- inside.polygon( data[ , 1L ], data[ , 2L ], leaning )
+    expect_equal( out$gate$populations$P$region, "x+y+" )
+    expect_gt( 2 * sum( out$cells & drawn ) / ( sum( out$cells ) + sum( drawn ) ), 0.85 )
+    expect_equal( convert( rect.polygon( -0.2, 0.25, -0.2, 0.25 ), "x-y-" )$gate$populations$P$region, "x-y-" )
+    expect_equal( convert( rect.polygon( 0.25, 0.9, -0.2, 0.25 ), "x+y-" )$gate$populations$P$region, "x+y-" )
+
+    region <- function( shape, region, type = "2dsep" )
+        fj.drawn.side( drawn.gate( "g", type, "CD19", "CD20", list( P = shape ), list( P = region ) ),
+                       data, c( CD19 = 0, CD20 = 0 ) )$populations$P$region
+    # CD19+CD20- cells, drawn with a corner cut off.
+    expect_equal( region( rbind( c( 0.2, -0.2 ), c( 0.9, -0.2 ), c( 0.9, 0.3 ), c( 0.35, 0.3 ), c( 0.2, 0.1 ) ),
+                          "x-y-|x+y-|x+y+" ), "x+y-" )
+    # Cells positive for either marker.
+    either <- rbind( c( 0.25, -0.2 ), c( 0.9, -0.2 ), c( 0.9, 0.9 ), c( -0.2, 0.9 ), c( -0.2, 0.25 ), c( 0.25, 0.25 ) )
+    expect_equal( region( either, "x+y-|x-y+|x+y+" ), "x+y-|x-y+|x+y+" )
+    # A shape over both sides of CD20 says nothing about it.
+    expect_equal( region( rect.polygon( 0.25, 0.9, -0.3, 1 ), "x+y-" ), "x+y-" )
+    # One marker.
+    expect_equal( region( c( -0.01, 0.2 ), "below", "1dsep" ), "below" )
+    expect_equal( region( rbind( c( -0.01, 1 ), c( 0.35, -0.3 ), c( 1, -0.3 ), c( 1, 1 ) ), "below", "1dsep" ), "above" )
+} )
+
 test_that( "cells high on side scatter behind a debris cut take a threshold there", {
     set.seed( 11 )
     data <- rbind( cbind( FSC = stats::rnorm( 6000, 0.4, 0.05 ), SSC = stats::rnorm( 6000, 0.2, 0.03 ) ),

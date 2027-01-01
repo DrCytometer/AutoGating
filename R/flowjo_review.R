@@ -5,6 +5,14 @@
 # (ag_review).  The events are gated with the hierarchy as imported; each
 # imported gate is then judged on its parent population's events.
 #
+#   Side of a threshold: a gate with one drawn shape is on the positive side
+#   of every marker on which the shape lies wholly above the channel's raw
+#   zero.  Where it reaches zero or below, its lowest corner does not tell
+#   the side (a leaning gate around double positives dips below zero), so
+#   the sides are those whose best pair of thresholds reproduces the events
+#   in the shape, when that is at least fj.review$side.margin better than
+#   the sides given at import (fj.drawn.side).  Three quadrants have to
+#   agree that much better than one.
 #   Threshold axes: both tail and a 2-component mixture are scored on every
 #   axis by how well their thresholds reproduce the shapes as drawn (the
 #   agreement below), and on an axis whose drawn edge is the lower or upper
@@ -106,7 +114,7 @@
 
 fj.review <- list( centred.below.zero = 0.40, spans.zero.below = 0.05, replicate.positive = 0.40,
                    mostly.positive = 0.50, upstream.from = 0.40, upstream.positive = 0.80,
-                   straight.margin = 0.10, level.gap = 2, level.mixed = 30, low.positive = 0.10, upstream.levels = 4L,
+                   side.margin = 0.05, side.cuts = 40L, straight.margin = 0.10, level.gap = 2, level.mixed = 30, low.positive = 0.10, upstream.levels = 4L,
                    separates.min = 0.01, separates.both = 0.05, fit.max.events = 10000L, evidence.min.events = 50L,
                    score.min.positive = 0.02, bimodal.ashman.d = 2, mixture.margin = 0.05, upstream.margin = 0.10,
                    outlier.ratio = 3,
@@ -269,6 +277,97 @@ fj.separating.axis.dropped <- function( gate.def, parent ) {
         if ( sum( scatter ) == 1L ) return( names( chans )[ scatter ] )
     }
     names( cuts )[ which.min( cuts ) ]
+}
+
+
+#' Side of its thresholds a drawn shape lies on
+#'
+#' @title Drawn Side
+#'
+#' @description
+#' The region of a threshold gate with one drawn shape, decided from the
+#' events where the shape reaches the raw zero of a channel or below.  Every
+#' combination of sides is scored by the highest F1 that straight thresholds
+#' reach against the events in the shape, with thresholds at quantiles of
+#' those events or beyond all of them.  On a channel where the shape lies
+#' wholly above zero only the positive side is considered.  The region
+#' given at import is kept unless another scores at least
+#' \code{fj.review$side.margin} higher, so a side that the events do not
+#' tell stays as it is.  A region of three quadrants, the more elaborate
+#' reading, is kept only when it scores that much higher than every single
+#' quadrant.
+#'
+#' @param gate.def Imported threshold gate definition.
+#' @param parent Parent events.
+#' @param zeros Named numeric channel -> raw zero in display units (0 for a
+#'   channel without one).
+#'
+#' @return The gate definition, with the region of its population.
+#'
+#' @keywords internal
+fj.drawn.side <- function( gate.def, parent, zeros ) {
+    template <- gate.def$template
+    type <- gate.type.of( gate.def )
+    if ( !( type %in% ag.threshold.types ) || length( template ) != 1L || length( gate.def$populations ) != 1L ||
+         !is.shape.boundary( template ) )
+        return( gate.def )
+    pop <- names( template )
+    axes <- threshold.axes( gate.def )
+    chans <- vapply( stats::setNames( axes, axes ), function( a ) axis.channel( gate.def, a ), character( 1 ) )
+    extent <- lapply( chans, function( ch ) fj.shape.extent( gate.def, pop, ch ) )
+    if ( !all( chans %in% colnames( parent ) ) || any( vapply( extent, is.null, logical( 1 ) ) ) )
+        return( gate.def )
+    dips <- vapply( axes, function( a ) {
+        zero <- if ( chans[[ a ]] %in% names( zeros ) ) zeros[[ chans[[ a ]] ]] else 0
+        extent[[ a ]][ 1L ] <= zero
+    }, logical( 1 ) )
+    drawn <- population.masks( gate.def, template, parent )[[ pop ]]
+    if ( !any( dips ) || sum( drawn ) < fj.review$overlap.min.events ) return( gate.def )
+
+    probs <- seq( 0, 1, length.out = fj.review$side.cuts )
+    bins <- lapply( chans, function( ch ) {
+        cuts <- unique( stats::quantile( parent[ drawn, ch ], probs, names = FALSE ) )
+        list( n = length( cuts ) + 1L, at = findInterval( parent[ , ch ], cuts ) + 1L )
+    } )
+    if ( length( bins ) == 1L ) bins$y <- list( n = 1L, at = rep( 1L, nrow( parent ) ) )
+    size <- c( bins[[ 1L ]]$n, bins[[ 2L ]]$n )
+    # Events below each pair of cuts, with a leading row and column of zeros.
+    below <- function( keep ) {
+        m <- matrix( tabulate( bins[[ 1L ]]$at[ keep ] + size[ 1L ] * ( bins[[ 2L ]]$at[ keep ] - 1L ), prod( size ) ),
+                     size[ 1L ], size[ 2L ] )
+        out <- matrix( 0, size[ 1L ] + 1L, size[ 2L ] + 1L )
+        out[ -1L, -1L ] <- t( apply( matrix( apply( m, 2L, cumsum ), size[ 1L ] ), 1L, cumsum ) )
+        out
+    }
+    quadrants <- function( cum ) {
+        nx <- size[ 1L ] + 1L
+        ny <- size[ 2L ] + 1L
+        x.low <- matrix( cum[ , ny ], nx, ny )
+        y.low <- matrix( cum[ nx, ], nx, ny, byrow = TRUE )
+        list( `x-y-` = cum, `x+y-` = y.low - cum, `x-y+` = x.low - cum, `x+y+` = cum[ nx, ny ] - x.low - y.low + cum )
+    }
+    all.events <- quadrants( below( rep( TRUE, nrow( parent ) ) ) )
+    in.shape <- quadrants( below( drawn ) )
+    one <- identical( type, "1dsep" )
+    parts <- function( region )
+        if ( one ) ( if ( region == "above" ) c( "x+y-", "x+y+" ) else c( "x-y-", "x-y+" ) ) else region.quadrants( region )
+    best.f1 <- function( region ) {
+        q <- parts( region )
+        max( 2 * Reduce( `+`, in.shape[ q ] ) / ( Reduce( `+`, all.events[ q ] ) + sum( drawn ) ) )
+    }
+    current <- population.regions( gate.def )[[ pop ]]
+    sides <- lapply( dips, function( d ) if ( d ) c( "-", "+" ) else "+" )
+    regions <- if ( one ) vapply( sides[[ 1L ]], fj.region.1d, character( 1 ), USE.NAMES = FALSE )
+        else paste0( "x", rep( sides[[ 1L ]], length( sides[[ 2L ]] ) ), "y", rep( sides[[ 2L ]], each = length( sides[[ 1L ]] ) ) )
+    f1 <- vapply( regions, best.f1, numeric( 1 ) )
+    region <- regions[ which.max( f1 ) ]
+    margin <- if ( length( parts( current ) ) == 3L ) -fj.review$side.margin else fj.review$side.margin
+    if ( identical( region, current ) || max( f1 ) < best.f1( current ) + margin ) return( gate.def )
+    label.pos <- Filter( function( p ) identical( p$region, region ), default.populations.for.type( type ) )
+    gate.def$populations[[ pop ]]$region <- region
+    if ( length( label.pos ) ) gate.def$populations[[ pop ]]$label.pos <- as.integer( label.pos[[ 1L ]]$label.pos )
+    gate.def$template[[ pop ]]$region <- region
+    gate.def
 }
 
 
@@ -1612,6 +1711,13 @@ convert.imported.gates <- function( gate.defs, data, transforms = list(), panel 
     table <- marker.expression( species = species )
     types <- population.cell.types( gate.defs, table = table, species = species )
     db <- gating.database( species )
+    gate.defs <- lapply( gate.defs, function( g ) {
+        idx <- result$parent.events[[ g$gate.name ]]
+        if ( !( g$gate.name %in% todo ) || length( idx ) < fj.review$evidence.min.events ) return( g )
+        if ( length( idx ) > fj.review$fit.max.events )
+            idx <- idx[ seeded.call( 42L, function() sample.int( length( idx ), fj.review$fit.max.events ) ) ]
+        fj.drawn.side( g, data[ idx, , drop = FALSE ], zeros )
+    } )
     rows <- list()
     shared <- list()
     out <- gate.defs
