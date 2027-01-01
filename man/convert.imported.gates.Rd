@@ -11,7 +11,8 @@ convert.imported.gates(
   panel = NULL,
   gates = NULL,
   species = "human",
-  tail.fraction = NULL
+  tail.fraction = NULL,
+  keep.as.drawn = TRUE
 )
 }
 \arguments{
@@ -33,6 +34,12 @@ expected marker expression (\code{\link{marker.expression}}).}
 
 \item{tail.fraction}{Tail fraction of the model the gates are for
 (\code{\link{set.tail.fraction}}); \code{NULL} is the default.}
+
+\item{keep.as.drawn}{Leave a gate as drawn when its calculated thresholds
+lose one of its populations (\code{\link{fj.lost.populations}}), often a
+nearly empty one.  Such a gate does not follow a shift between batches; a
+message names it, and its reason in the proposals says so.  \code{FALSE}
+converts every gate.}
 }
 \value{
 List with gate.definitions (converted), proposals (one row per

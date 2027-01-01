@@ -144,7 +144,7 @@ apply.origin.rules <- function( gate.def, origin, reason = character( 0 ) ) {
         if ( is.null( marker ) || has.value( gp[[ paste0( "fixed.threshold.", axis ) ]] ) ) next
         rule <- ag.origin.markers[[ marker ]]
         s <- if ( two ) paste0( ".", axis ) else ""
-        gp[ paste0( c( "replicate.", "within.", "expected.", "borrowed.", "bright.group." ), axis ) ] <- NULL
+        gp[ paste0( c( "replicate.", "within.", "expected.", "borrowed.", "bright.group.", "rare.group." ), axis ) ] <- NULL
         gp[[ paste0( "mixture.components", s ) ]] <- rule$components
         gp[[ paste0( "mixture.cut", s ) ]] <- rule$cut
         gp[[ boundary.shape.key( gate.def, axis ) ]] <- "straight"

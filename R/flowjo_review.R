@@ -97,6 +97,10 @@
 #     than fj.review$separates.min, the larger of an axis's two edges): on
 #     both scatter axes a 2dsep gate, on one a 1dsep gate (NK cells: below a
 #     side-scatter cut); its algorithms follow the threshold rules above.
+#   Gates kept as drawn: where the thresholds of the converted gate lose a
+#     small population, or agree little with the whole gate, the gate stays as
+#     drawn (fj.lost.populations), unless it has a rule that applies
+#     whatever the agreement.
 #   Repeated gates: a threshold gate drawn on the same channels as a gate
 #     above it, with drawn edges within fj.review$repeat.edge of that gate's,
 #     only splits its parent again on thresholds that defined it; it is
@@ -117,7 +121,7 @@ fj.review <- list( centred.below.zero = 0.40, spans.zero.below = 0.05, replicate
                    side.margin = 0.05, side.cuts = 40L, straight.margin = 0.10, level.gap = 2, level.mixed = 30, low.positive = 0.10, upstream.levels = 4L,
                    separates.min = 0.01, separates.both = 0.05, fit.max.events = 10000L, evidence.min.events = 50L,
                    score.min.positive = 0.02, bimodal.ashman.d = 2, mixture.margin = 0.05, upstream.margin = 0.10,
-                   outlier.ratio = 3,
+                   outlier.ratio = 3, keep.agreement = 0.5, keep.share = 0.05,
                    distinct.edge = 0.1, repeat.edge = 0.05,
                    overlap.limit = 0.5, overlap.min.events = 20L, overlap.same.as.ancestor = 0.9,
                    sloped.edge.min = 0.05, sloped.edge.monotone = 0.6, sloped.edge.rows = 25L,
@@ -1664,6 +1668,49 @@ fj.better.slope <- function( proposed, gate.def, data, result, by.name, ctx ) {
 }
 
 
+#' Populations that a converted gate does not reproduce
+#'
+#' @title Lost Populations
+#'
+#' @description
+#' The converted gate is calculated on the events of its parent and compared
+#' with the shapes as drawn.  A population is lost when fewer than
+#' \code{fj.review$keep.agreement} of the events in the larger of the two are
+#' in both, and the others number more than \code{fj.review$evidence.min.events}.
+#' Only small populations count (at most \code{fj.review$keep.share} of the
+#' parent), or all of them where the gate as a whole agrees that little.
+#' A nearly empty gate is the usual case: its threshold then falls among the
+#' cells beside it, which are missing from the gates below.
+#'
+#' @param converted Converted definition.
+#' @param gate.def Gate as drawn.
+#' @param data,result,by.name,ctx As in \code{resolve.replicates}.
+#'
+#' @return Character vector of population names.
+#'
+#' @keywords internal
+fj.lost.populations <- function( converted, gate.def, data, result, by.name, ctx ) {
+    idx <- result$parent.events[[ gate.def$gate.name ]]
+    if ( length( idx ) < fj.review$evidence.min.events || !is.shape.boundary( gate.def$template ) ||
+         !( gate.type.of( converted ) %in% ag.threshold.types ) )
+        return( character( 0 ) )
+    parent <- data[ idx, , drop = FALSE ]
+    drawn <- population.masks( gate.def, gate.def$template, parent )
+    calculated <- tryCatch( {
+        d <- resolve.replicates( converted, data, result, by.name, ctx )$gate.def
+        population.masks( d, calculate.gate( parent, d, ctx ), parent )
+    }, error = function( e ) NULL )
+    if ( is.null( calculated ) ) return( character( 0 ) )
+    poor <- isTRUE( fj.agreement( drawn, calculated ) < fj.review$keep.agreement )
+    names( Filter( isTRUE, lapply( stats::setNames( nm = names( drawn ) ), function( p ) {
+        both <- sum( drawn[[ p ]] & calculated[[ p ]] )
+        larger <- max( sum( drawn[[ p ]] ), sum( calculated[[ p ]] ) )
+        ( poor || mean( drawn[[ p ]] ) <= fj.review$keep.share ) &&
+            both < fj.review$keep.agreement * larger && larger - both > fj.review$evidence.min.events
+    } ) ) )
+}
+
+
 #' Convert imported gates into trainable gates
 #'
 #' @title Convert Imported Gates
@@ -1687,6 +1734,11 @@ fj.better.slope <- function( proposed, gate.def, data, result, by.name, ctx ) {
 #'   expected marker expression (\code{\link{marker.expression}}).
 #' @param tail.fraction Tail fraction of the model the gates are for
 #'   (\code{\link{set.tail.fraction}}); \code{NULL} is the default.
+#' @param keep.as.drawn Leave a gate as drawn when its calculated thresholds
+#'   lose one of its populations (\code{\link{fj.lost.populations}}), often a
+#'   nearly empty one.  Such a gate does not follow a shift between batches; a
+#'   message names it, and its reason in the proposals says so.  \code{FALSE}
+#'   converts every gate.
 #'
 #' @return List with gate.definitions (converted), proposals (one row per
 #'   converted gate: type before and after, algorithm per axis, reason,
@@ -1699,7 +1751,8 @@ fj.better.slope <- function( proposed, gate.def, data, result, by.name, ctx ) {
 #'
 #' @export
 convert.imported.gates <- function( gate.defs, data, transforms = list(), panel = NULL,
-                                    gates = NULL, species = "human", tail.fraction = NULL ) {
+                                    gates = NULL, species = "human", tail.fraction = NULL,
+                                    keep.as.drawn = TRUE ) {
     imported <- vapply( gate.defs, function( g ) identical( g$algorithm, "imported" ), logical( 1 ) )
     names.all <- vapply( gate.defs, `[[`, character( 1 ), "gate.name" )
     todo <- names.all[ imported & ( if ( is.null( gates ) ) TRUE else names.all %in% gates ) ]
@@ -1719,6 +1772,7 @@ convert.imported.gates <- function( gate.defs, data, transforms = list(), panel 
         fj.drawn.side( g, data[ idx, , drop = FALSE ], zeros )
     } )
     rows <- list()
+    kept <- character( 0 )
     shared <- list()
     out <- gate.defs
     for ( g in ordered.gate.defs( gate.defs ) ) {
@@ -1736,8 +1790,15 @@ convert.imported.gates <- function( gate.defs, data, transforms = list(), panel 
         prop$reasons[ names( expected$reason ) ] <- expected$reason
         d <- expected$gate.def
         i <- match( g$gate.name, names.all )
+        by.choice <- !is.null( ev$split ) || any( vapply( axes, function( a ) isTRUE( a$source %in% fj.within.candidates ), logical( 1 ) ) )
+        lost <- if ( keep.as.drawn && !by.choice ) fj.lost.populations( d, g, data, result, gates.by.name( out ), ctx )
+        if ( length( lost ) ) {
+            kept <- c( kept, g$gate.name )
+            d <- g
+            prop$reasons[] <- sprintf( "kept as drawn: calculated thresholds do not reproduce '%s'", paste( lost, collapse = "', '" ) )
+        }
         for ( key in c( "gate.type", "gate.marker.x", "gate.marker.y", "sep.axis", "populations",
-                        "gate.param", "algorithm", if ( isTRUE( ev$scatter.threshold ) ) "template" ) )
+                        "gate.param", "algorithm", if ( isTRUE( ev$scatter.threshold ) && length( lost ) == 0L ) "template" ) )
             out[[ i ]][ key ] <- list( d[[ key ]] )
         axis.alg <- if ( identical( d$gate.type, "2dsep" ) )
             c( d$gate.param$algorithm.x %||% d$algorithm, d$gate.param$algorithm.y %||% d$algorithm )
@@ -1753,7 +1814,7 @@ convert.imported.gates <- function( gate.defs, data, transforms = list(), panel 
             algorithm.x = axis.alg[ 1L ], algorithm.y = axis.alg[ 2L ],
             reason.x = prop$reasons[[ "x" ]],
             reason.y = if ( "y" %in% names( prop$reasons ) ) prop$reasons[[ "y" ]] else NA_character_,
-            dropped.axis = ev$drop.axis %||% NA_character_, n.parent = num( ev$n ),
+            dropped.axis = if ( length( lost ) ) NA_character_ else ev$drop.axis %||% NA_character_, n.parent = num( ev$n ),
             below.zero.x = num( ev$below.zero$x ), below.zero.y = num( ev$below.zero$y ),
             positive.x = num( ev$positive$x ), positive.y = num( ev$positive$y ),
             agreement = if ( scored ) max( ev$fit ) else NA_real_,
@@ -1764,6 +1825,8 @@ convert.imported.gates <- function( gate.defs, data, transforms = list(), panel 
             repeats = ev$repeats %||% NA_character_,
             stringsAsFactors = FALSE )
     }
+    if ( length( kept ) )
+        message( sprintf( "Kept as drawn, because calculated thresholds do not reproduce them: %s.", paste( kept, collapse = ", " ) ) )
     list( gate.definitions = out,
           proposals = if ( length( rows ) ) do.call( rbind, rows ) else data.frame(),
           overlaps = fj.overlapping.populations( gate.defs, result, nrow( data ) ) )

@@ -262,3 +262,39 @@ test_that( "basophils come after natural killer cells when they share a dye", {
     expect_equal( alone( "cDC1" )$algorithm, "robust_tail" )
     expect_equal( alone( "cDC1" )$gate.param$bright.group.x, "robust_tail" )
 } )
+
+test_that( "marker names with a slash are read in population names", {
+    map <- stats::setNames( nm = c( "CD45", "CD3", "CD19", "CD11b", "F4/80", "CD64" ) )
+    signs <- function( name ) plan.hierarchy( list( c( "CD45+", name ) ), map, species = "mouse" )$gate_markers
+    expect_equal( signs( "F4/80+" ), "F4/80+" )
+    expect_equal( signs( "F4\u221580+ CD64+" ), "F4/80+;CD64+" )
+    expect_equal( signs( "CD11b+F4/80-" ), "CD11b+;F4/80-" )
+    expect_equal( signs( "F480+" ), "F4/80+" )
+    model <- build.gating.model( plan.hierarchy( list( "CD45+", c( "CD45+", "F4/80+ CD64+" ), c( "CD45+", "F4/80+ CD64+", "CD11b+" ) ), map, species = "mouse" ),
+                    map, species = "mouse" )
+    expect_length( model$gate.definitions, 3L )
+} )
+
+test_that( "a panel with only a T cell or only a B cell marker gates the other leukocytes", {
+    offered <- function( ..., species = "human" ) gateable.populations( stats::setNames( nm = c( ... ) ), species = species )
+    t.panel <- c( "CD3", "CD4", "CD8", "CD56", "CD16", "CD127", "CRTH2", "c-Kit" )
+    found <- offered( t.panel )
+    expect_true( all( c( "NK", "ILC", "ILC2", "ILC3" ) %in% found$cell_type ) )
+    expect_equal( found$gate_markers[ found$cell_type == "Non-T non-B" ], "CD3-" )
+    myeloid <- c( "CD19", "CD14", "CD16", "CD123", "HLA-DR", "CD11c", "CD1c", "CD141", "CD127", "CD56" )
+    found <- offered( myeloid )$cell_type
+    expect_true( all( c( "CD14 Monocyte", "Basophil", "pDC", "cDC1", "cDC2" ) %in% found ) )
+    # T cells carry CD127 and B cells HLA-DR.
+    expect_false( "ILC" %in% found )
+    expect_false( "DC" %in% offered( "CD3", "CD14", "HLA-DR" )$cell_type )
+    expect_true( "DC" %in% offered( "CD3", "CD14", "HLA-DR", "Dump" )$cell_type )
+} )
+
+test_that( "cells in a dump channel are left out of the leukocytes", {
+    map <- stats::setNames( nm = c( "CD45", "Lineage", "CD127", "CD3" ) )
+    plan <- plan.populations( "ILC", map, species = "mouse" )
+    expect_equal( plan$gate_markers[ plan$cell_type == "Leukocyte" ], "CD45+;Dump-" )
+    model <- build.gating.model( plan, map, species = "mouse" )
+    first <- Filter( function( g ) "Leukocyte" %in% names( g$populations ), model$gate.definitions )[[ 1L ]]
+    expect_setequal( c( first$gate.marker.x, first$gate.marker.y ), c( "CD45", "Lineage" ) )
+} )

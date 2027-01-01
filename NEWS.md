@@ -1,11 +1,32 @@
 # AutoGating 0.5.4
 
+## Changed
+
+* `convert.imported.gates()` keeps a gate as drawn when calculated thresholds would lose one of its
+  small populations, or agree little with the whole gate. A nearly empty gate no longer takes the
+  cells beside it. A message names these gates, and the proposals give the reason. They do not
+  follow a shift between batches. `keep.as.drawn = FALSE` converts every gate, as before.
+* Resident CD8 T cells of the mouse are CD44+CD69+ where both markers are stained, like resident
+  CD4 T cells. CD69+CD103+, the definition before, misses the CD103- ones, common in the liver. It
+  is still used without CD44.
+* Gates from marker names cover more panels. A panel with only a T cell or only a B cell marker,
+  or with a dump channel (Dump, Lin, Lineage), now offers NK cells, monocytes, dendritic cells and
+  innate lymphoid cells. Innate lymphoid cells need a T cell marker or a dump channel, and human
+  dendritic cells a B cell marker or a dump channel.
+* Human ILC1, ILC2 and ILC3 are gated from the innate lymphoid cells, by T-bet, GATA-3 and RORgT or
+  by CD117 and CRTH2 (CD294). Mouse innate lymphoid cells are found by CD127 with CD25 where CD90
+  is not stained.
+* Invariant natural killer T cells of human panels (TCR Va24) are cut at the gap below them, looked
+  for beyond the edge of the other T cells. The threshold before let in many of those.
+
 ## Fixed
 
 * Converting a FlowJo gate that leans and dips below zero, such as CD19+CD20+ B cells, no longer
   selects the cells on the other side. The side came from the lowest corner of the shape. Where
   the shape reaches zero or below, it now comes from the cells inside it. Gates converted before
   stay as they are: convert them again to correct them.
+* A marker name with a slash is read in a population name: "F4/80+" works like "F480+", also right
+  after another marker ("CD11b+F4/80-").
 
 # AutoGating 0.5.3
 

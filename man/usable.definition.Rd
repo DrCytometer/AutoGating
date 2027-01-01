@@ -25,7 +25,8 @@ usable.definition(
 }
 \value{
 The first alternative whose markers are all stained and do not
-contradict \code{known}, or \code{NA}.  The rest of the parent after
+contradict \code{known}, or \code{NA}, also when the panel cannot tell the
+type from T or B cells (\code{ag.told.apart.by}).  The rest of the parent after
 another cell type ("not X") counts only where X is gated from a population
 that is there: one that is not optional, one of \code{above}, or one that
 only leaves cells out and that the panel has no markers for.

@@ -594,6 +594,8 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 #   bright     the population is a small group brighter than cells that carry some
 #              of the marker themselves: the threshold is the dip below it, and
 #              algorithm is used where there is no dip (checked.on.parent())
+#   rare       the same for a group so small that the dip shows only among the cells
+#              beyond the edge of the negative ones (dip.beyond.edge())
 # CD45 divides the viable cells by a mixture: debris, erythrocytes and tissue
 # cells can outnumber the leukocytes.  Without a viability gate above it, it is
 # cut at the edge of the negative events, so that cells with little CD45
@@ -611,6 +613,8 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 # Plasmablasts are the brightest B cells in CD38, but memory B cells reach into
 # the first cut.  Among the CD27+ CD38+ B cells they lack CD20, or, where CD20 is
 # not stained, are the brighter part in CD38.
+# Invariant natural killer T cells are a few bright cells, far fewer than the edge
+# of the other T cells would add to them: they are cut at the dip below them.
 # gamma-delta T cells are often too dim in TCRgd to stand clear of the other
 # T cells, and are then cut by a mixture, which the blend uses where it fits.
 # Macrophages of the mouse with little CD45 are parted from the others where they
@@ -659,6 +663,7 @@ ag.marker.rules <- list(
     list( marker = "PD-1", on = "CD4 Tconv", species = "human", algorithm = "blend", beside = "CXCR5" ),
     list( marker = "CXCR5", on = "CD4 Treg", species = "human", algorithm = "blend", beside = "PD-1", from = "CD4 Tconv" ),
     list( marker = "PD-1", on = "CD4 Treg", species = "human", algorithm = "blend", beside = "CXCR5", from = "CD4 Tconv" ),
+    list( marker = "TCR Va24", on = c( "ab T cell", "T cell" ), species = "human", algorithm = "robust_tail", rare = TRUE ),
     list( marker = "TCRgd", on = "T cell", species = "human", algorithm = "blend" ),
     list( marker = "TCRgd", on = "T cell", species = "mouse", algorithm = "mixture", components = 3L, cut = "upper" ) )
 
@@ -777,6 +782,7 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
         gp <- gate.def$gate.param %||% list()
         gp[ paste0( c( "replicate.", "expected.", "borrowed." ), axis ) ] <- NULL
         gp[[ paste0( "bright.group.", axis ) ]] <- if ( isTRUE( rule$bright ) ) rule$algorithm
+        gp[[ paste0( "rare.group.", axis ) ]] <- if ( isTRUE( rule$rare ) ) rule$algorithm
         gp[[ paste0( "mixture.components", s ) ]] <- rule$components
         gp[[ paste0( "mixture.cut", s ) ]] <- rule$cut
         if ( !is.null( side ) ) gp[[ paste0( "within.", axis ) ]] <- unname( side )

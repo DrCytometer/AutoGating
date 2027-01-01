@@ -59,7 +59,9 @@
 # the mixture of the parent when that mixture has two groups with a dip between them
 # and the threshold lies above the mean of the upper one (CD27 on B cells, borrowed
 # from natural killer cells).  For a small bright group (gate.param$bright.group.x/y,
-# the algorithm used without one) the threshold is the dip above the main peak.
+# the algorithm used without one) the threshold is the dip above the main peak.  A
+# group too rare to show in the density of all cells (gate.param$rare.group.x/y) is
+# looked for among the cells beyond the edge of the negative ones.
 
 # min.events: fewest events of the population and of the anchor; fit.events:
 # most events the mixture is fitted on (a seeded subsample); shift, height,
@@ -67,6 +69,7 @@
 # dip.rise: height of the further peak as a multiple of the density in the dip;
 # dip.above: smallest share of cells above the dip; bright: largest share of the
 # cells of a mostly positive population that counts as a brighter group;
+# rare.events: fewest cells of a rare group;
 # borrowed.dip: highest density between the two groups of the parent, as a share of
 # that at the mean of the lower one of them; borrowed.minor: smallest share of the
 # cells in one of these groups.
@@ -80,6 +83,7 @@ ag.shape <- list(
     dip.rise   = 1.25,
     dip.above  = 0.005,
     bright     = 0.25,
+    rare.events = 20L,
     borrowed.dip   = 0.9,
     borrowed.minor = 0.05
 )
@@ -131,6 +135,30 @@ dip.above.peak <- function( x, peak ) {
             dip <- low
     }
     if ( is.na( dip ) ) NA_real_ else k$grid[ dip ]
+}
+
+
+#' Lowest dip in the density beyond the edge of the negative cells
+#'
+#' @title Dip Beyond Edge
+#'
+#' @description
+#' Finds a group of cells too rare to show in the density of the whole population,
+#' such as invariant natural killer T cells among T cells.
+#'
+#' @param x Numeric vector.
+#' @param tail.fraction As in \code{\link{threshold.robust.tail}}, which finds the edge.
+#'
+#' @return Position of the dip, or \code{NA} when there is none or fewer than
+#'   \code{ag.shape$rare.events} cells lie beyond it.
+#'
+#' @keywords internal
+dip.beyond.edge <- function( x, tail.fraction = ag.defaults$tail.fraction ) {
+    edge <- threshold.robust.tail( x, tail.fraction )
+    beyond <- x[ x > edge ]
+    if ( length( beyond ) < ag.shape$min.events ) return( NA_real_ )
+    dip <- dip.above.peak( beyond, edge )
+    if ( is.finite( dip ) && sum( beyond > dip ) >= ag.shape$rare.events ) dip else NA_real_
 }
 
 
@@ -341,7 +369,8 @@ checked.on.parent <- function( gate.def, data, result, by.name, ctx ) {
     for ( axis in threshold.axes( gate.def ) ) {
         channel <- axis.channel( gate.def, axis )
         borrowed <- gp[[ paste0( "borrowed.", axis ) ]]
-        bright <- gp[[ paste0( "bright.group.", axis ) ]]
+        rare <- gp[[ paste0( "rare.group.", axis ) ]]
+        bright <- rare %||% gp[[ paste0( "bright.group.", axis ) ]]
         if ( is.null( borrowed ) && is.null( bright ) || !( channel %in% colnames( data ) ) ||
              has.value( gp[[ paste0( "fixed.threshold.", axis ) ]] ) || is.matrix( gp[[ paste0( "fixed.curve.", axis ) ]] ) )
             next
@@ -357,7 +386,10 @@ checked.on.parent <- function( gate.def, data, result, by.name, ctx ) {
         if ( length( values ) < ag.shape$min.events ) next
         suffix <- if ( two ) paste0( ".", axis ) else ""
         if ( !is.null( bright ) ) {
-            dip <- if ( identical( bright, algorithm ) ) dip.above.peak( values, negative.peak( values ) ) else NA_real_
+            dip <- if ( !identical( bright, algorithm ) ) NA_real_
+                   else if ( is.null( rare ) ) dip.above.peak( values, negative.peak( values ) )
+                   else dip.beyond.edge( crop.to.region( data[ there, channel ], 0, ag.defaults$axis.hi ),
+                                         axis.tail.fraction( gate.def, axis, ctx$tail.fraction ) )
             if ( !is.finite( dip ) ) next
             if ( elsewhere ) out$gate.def <- on.the.cells( out$gate.def, axis, algorithm )
             out$gate.def$gate.param[[ paste0( "fixed.threshold.", axis ) ]] <-

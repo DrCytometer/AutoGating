@@ -167,3 +167,24 @@ test_that( "the few brightest cells are cut at the dip below them", {
     expect_lt( found, 0.76 )
     expect_equal( cut( dim, bright.group.x = "robust_tail" ), cut( dim ), tolerance = 1e-3 )
 } )
+
+
+test_that( "a group too rare to show in the density of all cells is cut at the dip below it", {
+    set.seed( 1 )
+    x <- c( stats::rnorm( 1e5, 0.18, 0.025 ), stats::rexp( 300, 30 ) + 0.26, stats::rnorm( 60, 0.65, 0.05 ) )
+    expect_true( is.na( dip.above.peak( x, negative.peak( x ) ) ) )
+    dip <- dip.beyond.edge( x )
+    expect_gt( dip, 0.35 )
+    expect_lt( dip, 0.60 )
+    expect_true( is.na( dip.beyond.edge( x[ seq_len( 1e5 ) ] ) ) )
+
+    data <- cbind( CD3 = c( stats::rnorm( length( x ), 0.7, 0.03 ), stats::rnorm( 2000, 0.1, 0.03 ) ), Va24 = c( x, stats::rnorm( 2000, 0.18, 0.025 ) ) )
+    gate <- function( name, marker, label, ... )
+        list( gate.name = name, gate.type = "1dsep", gate.marker.x = marker, populations = stats::setNames( list( list( label = label, region = "above" ) ), label ), ... )
+    cut <- function( gp )
+        run.gating( list( gate( "T cell", "CD3", "T cell", algorithm = "mixture" ),
+                          gate( "iNKT", "Va24", "iNKT", algorithm = "robust_tail", parent.gate = "T cell", parent.popul = "T cell", gate.param = gp ) ),
+                    data )$boundaries$iNKT[[ 1 ]]$threshold.x
+    expect_gt( cut( list( rare.group.x = "robust_tail" ) ), 0.35 )
+    expect_lt( cut( list() ), 0.30 )
+} )

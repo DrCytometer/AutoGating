@@ -50,9 +50,17 @@ marker.synonyms <- c( NKP46 = "CD335", OX40 = "CD134", CD152 = "CTLA4", CD183 = 
                       CD317 = "PDCA1", BST2 = "PDCA1", CD304 = "NEUROPILIN", NRP1 = "NEUROPILIN", NEUROPILIN1 = "NEUROPILIN",
                       CD8A = "CD8", THY11 = "CD901", LY51 = "CD451", LY52 = "CD452",
                       INJECTEDCD45 = "IVCD45", INJCD45 = "IVCD45", INTRAVENOUSCD45 = "IVCD45", CD45IV = "IVCD45",
+                      CRTH2 = "CD294", CKIT = "CD117",
+                      LIN = "DUMP", LINEAGE = "DUMP", LINEAGECOCKTAIL = "DUMP", DUMPCHANNEL = "DUMP",
                       TNFRII = "CD120B", TNFR2 = "CD120B", IL7R = "CD127", IL7RA = "CD127", IL7RALPHA = "CD127" )
 
 ag.species <- c( "human", "mouse" )
+
+# Cell types whose markers T cells or B cells carry as well, and the markers of
+# which one has to be stained to tell them apart.  On a panel with neither they
+# can be gated only when a dump channel takes the other cells out.
+ag.told.apart.by <- list( human = list( ILC = c( "CD3", "TCRAB" ), DC = c( "CD19", "CD20" ) ),
+                          mouse = list( ILC = c( "CD3", "TCRBETA" ) ) )
 
 
 #' Rows of a table for one species
@@ -115,6 +123,7 @@ gating.database <- function( species = "human" ) {
     db <- rbind( db, more[ !( more$cell_type %in% db$cell_type ), ] )
     rownames( db ) <- db$cell_type
     attr( db, "aliases" ) <- cell.type.aliases( species )
+    attr( db, "species" ) <- species
     db
 }
 
@@ -219,13 +228,16 @@ marker.sign.relation <- function( marker, sign, known ) {
 #' @param above Cell types of the populations above.
 #'
 #' @return The first alternative whose markers are all stained and do not
-#'   contradict \code{known}, or \code{NA}.  The rest of the parent after
+#'   contradict \code{known}, or \code{NA}, also when the panel cannot tell the
+#'   type from T or B cells (\code{ag.told.apart.by}).  The rest of the parent after
 #'   another cell type ("not X") counts only where X is gated from a population
 #'   that is there: one that is not optional, one of \code{above}, or one that
 #'   only leaves cells out and that the panel has no markers for.
 #'
 #' @keywords internal
 usable.definition <- function( type, db, stained, known = character( 0 ), above = character( 0 ) ) {
+    needed <- ag.told.apart.by[[ attr( db, "species" ) %||% "human" ]][[ type ]]
+    if ( !is.null( needed ) && !any( c( needed, "DUMP" ) %in% names( stained ) ) ) return( NA_character_ )
     for ( option in strsplit( db[ type, "gate_markers" ], "|", fixed = TRUE )[[ 1L ]] ) {
         if ( startsWith( option, "scatter:" ) ) return( option )
         if ( startsWith( option, "clean " ) ) {
@@ -579,8 +591,10 @@ quadrant.name <- function( name ) {
 #' @keywords internal
 name.signs <- function( name, markers ) {
     markers <- markers[ order( -nchar( markers ) ) ]
-    spelled <- vapply( strsplit( gsub( "[^A-Za-z0-9]", "", markers ), "" ), paste, character( 1 ), collapse = "[-_ .]?" )
+    spelled <- vapply( strsplit( gsub( "[^A-Za-z0-9]", "", markers ), "" ), paste, character( 1 ), collapse = "[-_ ./\u2215\u2044]?" )
     signs <- c( `+` = "\\+{1,3}|pos(itive)?", hi = "hi(gh)?|bri(ght)?", dim = "dim|int(ermediate)?", `-` = "-|\u2212|neg(ative)?|lo(w)?" )
+    # A sign ends where another marker with a sign begins ("CD11b+F4/80-").
+    following <- sprintf( "(?:%s) ?(?:%s)", paste( spelled, collapse = "|" ), paste( signs, collapse = "|" ) )
     out <- character( 0 )
     rest <- name
     repeat {
@@ -588,7 +602,8 @@ name.signs <- function( name, markers ) {
         found <- FALSE
         for ( i in seq_along( markers ) ) {
             for ( s in names( signs ) ) {
-                pattern <- sprintf( "^%s ?(%s)(?![A-Za-z])|^%s ?(%s)(?=CD|HLA|CC?R|CX|Ig|TCR)", spelled[ i ], signs[[ s ]], spelled[ i ], signs[[ s ]] )
+                pattern <- sprintf( "^%s ?(%s)(?![A-Za-z])|^%s ?(%s)(?=CD|HLA|CC?R|CX|Ig|TCR|%s)", spelled[ i ], signs[[ s ]],
+                                    spelled[ i ], signs[[ s ]], following )
                 if ( grepl( pattern, rest, perl = TRUE, ignore.case = TRUE ) ) {
                     out[ markers[ i ] ] <- s
                     rest <- sub( pattern, "", rest, perl = TRUE, ignore.case = TRUE )

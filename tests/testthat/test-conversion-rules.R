@@ -72,7 +72,7 @@ test_that( "a marker carried by nearly half of the parent is replicated from abo
     gates <- list( gates[[ 3 ]], gates[[ 1 ]], gates[[ 2 ]] )
     gates[[ 2 ]]$parent.gate <- "first"
     gates[[ 2 ]]$parent.popul <- "pos"
-    out <- convert.imported.gates( gates, data )$gate.definitions[[ 3 ]]
+    out <- convert.imported.gates( gates, data, keep.as.drawn = FALSE )$gate.definitions[[ 3 ]]
     expect_identical( out$gate.param$algorithm.y, "replicate" )
     expect_identical( out$gate.param$replicate.y$population, "first/pos" )
 } )
@@ -100,4 +100,20 @@ test_that( "robust_tail replaces tail where outliers lie below the negatives", {
     }
     expect_identical( algorithm( clean ), "tail" )
     expect_identical( algorithm( outliers ), "robust_tail" )
+} )
+
+test_that( "a nearly empty gate stays as drawn instead of taking the cells beside it", {
+    set.seed( 5 )
+    n <- 20000
+    # A handful of cells is drawn on the edge of the positive ones.
+    data <- cbind( A = ifelse( stats::runif( n ) < 0.5, stats::rnorm( n, 0.2, 0.04 ), stats::rnorm( n, 0.6, 0.05 ) ),
+                   B = stats::runif( n ) )
+    gate <- side.drawn( "g", "A", "B", c( "rest", "few" ), 0.76 )
+    drawn <- sum( data[ , "A" ] >= 0.76 )
+    expect_message( out <- convert.imported.gates( list( gate ), data ), "Kept as drawn.*: g" )
+    expect_identical( out$gate.definitions[[ 1 ]]$algorithm, "imported" )
+    expect_match( out$proposals$reason.x, "do not reproduce 'few'", fixed = TRUE )
+    expect_equal( length( train.boundaries( out$gate.definitions, data )$events$g$few ), drawn, tolerance = 0.01 )
+    all.of.them <- convert.imported.gates( list( gate ), data, keep.as.drawn = FALSE )$gate.definitions
+    expect_gt( length( train.boundaries( all.of.them, data )$events$g$few ), 50 * drawn )
 } )
