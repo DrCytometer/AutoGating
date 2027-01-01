@@ -89,7 +89,7 @@ To set it up for a gate of your own, choose `replicate`, the population of naive
 
 ## Upper edge
 
-`upper_edge` is for cells that hardly carry a marker, used as the source for the threshold of other cells. CD141 on conventional dendritic cells is cut at the upper edge of the CD14+ monocytes. The width is measured on the upper side of the peak, at half its height, where few positive cells reach. At most 0.1% of the cells are expected above it; a larger tail fraction moves it down, a smaller one has no effect. If the cells form two clear groups, the cut is the dip between them. With several training samples, the edge is read in each one and the upper quartile is used.
+`upper_edge` is for cells that hardly carry a marker, used as the source for the threshold of other cells. Choose it in your own gates. The width is measured on the upper side of the peak, at half its height, where few positive cells reach. At most 0.1% of the cells are expected above it; a larger tail fraction moves it down, a smaller one has no effect. If the cells form two clear groups, the cut is the dip between them. With several training samples, the edge is read in each one and the upper quartile is used.
 
 ## Blend
 

@@ -657,7 +657,7 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 # threshold found on dendritic cells, whose plasmacytoid ones are a clear CD123+
 # group.  Human conventional dendritic cells carry some CD123 and CD141.  Plasmacytoid
 # ones are parted from them at the gap in CD303 where it is stained, and cDC1 are the
-# cells brighter for CD141 than the upper tail of the CD14+ monocytes.
+# cells brighter for CD141 than the robust tail of the CD14+ monocytes.
 # CD64, F4/80, Ly6C and Ly6G (or Gr-1) tell the myeloid cells of the mouse from
 # each other, and each is carried a little by cells that are not meant.  They are
 # cut above these, on all leukocytes, so that macrophages, monocytes, dendritic
@@ -729,7 +729,8 @@ ag.marker.rules <- list(
     list( marker = "CD123", on = "Neither NK nor ILC", species = "human", algorithm = "kde_min", from = "DC",
           bright = TRUE ),
     list( marker = "CD303", on = "DC", species = "human", algorithm = "kde_min" ),
-    list( marker = "CD141", on = "cDC", species = "human", algorithm = "upper_edge", from = "CD14 Monocyte" ),
+    list( marker = "CD141", on = "cDC", species = "human", algorithm = "robust_tail", from = "CD14 Monocyte",
+          settled = TRUE ),
     list( marker = "CD20", on = "CD27+CD38+ B cell", algorithm = "mixture" ),
     list( marker = "CD38", on = "CD27+CD38+ B cell", algorithm = "mixture" ),
     list( marker = "CD38", on = "B cell", species = "human", algorithm = "mixture", components = 3L, cut = "upper" ),
@@ -746,9 +747,10 @@ ag.marker.rules <- list(
 # Fraction of the negative cells left above a tail threshold, by the population
 # that a gate selects, where it differs from ag.defaults$tail.fraction.  Many of
 # these cells are only a little brighter than the negative ones (CD25 and FOXP3
-# on regulatory T cells, CD56 on natural killer cells).
+# on regulatory T cells, CD56 on natural killer cells).  CD141 spreads widely on the
+# CD14+ monocytes, and a smaller fraction would place the cut among the cDC1.
 ag.tail.fractions <- list(
-    human = c( "CD4 Treg" = 1e-2, "CD8 Tconv" = 1e-2, "NK" = 1e-2 ),
+    human = c( "CD4 Treg" = 1e-2, "CD8 Tconv" = 1e-2, "NK" = 1e-2, "cDC1" = 1e-3 ),
     mouse = numeric( 0 ) )
 
 

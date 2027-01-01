@@ -64,8 +64,8 @@
   gate, and were lost.
 * Human dendritic cells are gated after B cells with little CD19 are taken out by IgD, IgM or both,
   as stained. Plasmacytoid dendritic cells are found by CD123 and CD303 where both
-  are stained, as conventional ones carry some CD123. Conventional type 1 cells are brighter for CD141
-  than nearly all CD14+ monocytes. Expect other numbers of these cells than before.
+  are stained, as conventional ones carry some CD123. Conventional type 1 cells are cut for CD141
+  at the robust tail of the CD14+ monocytes. Expect other numbers of these cells than before.
 * Backgating checks the singlet gate of human panels with CD14+ and CD16+ monocytes and with CD66b+
   or CD15+ granulocytes. The gate is widened when one of them loses 3 percentage points more of its
   cells than the lymphocytes do. Before, a loss 10 points above the median cell type was needed.

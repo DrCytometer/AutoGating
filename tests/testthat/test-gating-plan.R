@@ -277,7 +277,8 @@ test_that( "basophils come after natural killer cells when they share a dye", {
     expect_equal( shared$gate.param$replicate.x, list( population = "DC/DC", algorithm = "kde_min" ) )
     expect_equal( shared$gate.param$bright.group.x, "kde_min" )
     # cDC1 are brighter for CD141 than the CD14+ monocytes.
-    expect_equal( alone( "cDC1" )$gate.param$replicate.x$algorithm, "upper_edge" )
+    expect_equal( alone( "cDC1" )$gate.param$replicate.x$algorithm, "robust_tail" )
+    expect_equal( alone( "cDC1" )$gate.param$tail.fraction, 1e-3 )
     expect_equal( parse.population.key( alone( "cDC1" )$gate.param$replicate.x$population )[ 2L ], "CD14 Monocyte" )
 } )
 
