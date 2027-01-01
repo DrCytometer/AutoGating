@@ -178,7 +178,7 @@ test_that( "the default slope follows the gap where one side does not show the n
     expect_gt( curve.values( fit( wider )$knots, 0.7 ), curve.values( fit( wider )$knots, 0.25 ) )
     # Both markers are on the same cells.
     same <- ifelse( other, stats::rnorm( n, 0.7, 0.04 ), background )
-    along <- function( v ) density.path( v, cond, compute.threshold( v, "robust_tail", list() ) )
+    along <- function( v ) least.density.path( v, cond, compute.threshold( v, "robust_tail", list() ) )
     expect_equal( on.positive( fit( same ) ), on.positive( along( same ) ), tolerance = 1e-3 )
     expect_identical( fit( same )$note, "" )
     # The background is narrower there.

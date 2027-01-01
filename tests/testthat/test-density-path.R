@@ -9,7 +9,7 @@ make.pair <- function( n = 20000L ) {
 
 test_that( "the threshold bends along the gap and keeps its height", {
     d <- make.pair()
-    knots <- density.path( d$value, d$other, 0.51 )$knots
+    knots <- least.density.path( d$value, d$other, 0.51 )$knots
     at <- curve.values( knots, c( 0.25, 0.65 ) )
     expect_lt( at[ 1L ], 0.49 )
     expect_gt( at[ 2L ], 0.53 )
@@ -22,21 +22,21 @@ test_that( "the threshold bends along the gap and keeps its height", {
 
 test_that( "the threshold stays where it is held", {
     d <- make.pair()
-    knots <- density.path( d$value, d$other, 0.51, hold = function( x ) x >= 0.45 )$knots
+    knots <- least.density.path( d$value, d$other, 0.51, hold = function( x ) x >= 0.45 )$knots
     expect_equal( unique( knots[ knots[ , 1L ] >= 0.45, 2L ] ), 0.51 )
 } )
 
 test_that( "without a gap nearby the threshold is nearly straight, and few cells keep it straight", {
     set.seed( 4 )
-    knots <- density.path( stats::rnorm( 20000L, 0.2, 0.04 ), stats::runif( 20000L ), 0.6 )$knots
+    knots <- least.density.path( stats::rnorm( 20000L, 0.2, 0.04 ), stats::runif( 20000L ), 0.6 )$knots
     expect_lt( diff( range( knots[ , 2L ] ) ), 0.02 )
-    few <- density.path( stats::rnorm( 50L ), stats::runif( 50L ), 0.5 )
+    few <- least.density.path( stats::rnorm( 50L ), stats::runif( 50L ), 0.5 )
     expect_null( few$knots )
     expect_match( few$note, "straight threshold was used" )
 } )
 
 test_that( "a path does not pass through a population to the empty space behind it", {
-    expect_equal( density.on.the.way( c( 1, 0, 5, 0 ) ), c( 1, 0, 5, 5 ) )
+    expect_equal( path.density( c( 1, 0, 5, 0 ) ), c( 1, 0, 5, 5 ) )
 } )
 
 test_that( "both thresholds of a CD44 and CD62L gate bend, CD44 only on the side it was not calculated on", {

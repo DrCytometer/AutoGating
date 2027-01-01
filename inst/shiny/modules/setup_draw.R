@@ -43,9 +43,9 @@ shape.label <- function( s ) if ( s$kind == "quadrant" ) paste( s$name[ nzchar( 
 
 # Numbers sent by the browser: a pair, or a matrix of pairs.
 pair.of <- function( v ) vapply( v, function( e ) if ( is.null( e ) ) NA_real_ else as.numeric( e ), numeric( 1 ) )
-pairs.of <- function( v ) unname( if ( is.matrix( v ) ) v else do.call( rbind, lapply( v, pair.of ) ) )
+channel.pairs <- function( v ) unname( if ( is.matrix( v ) ) v else do.call( rbind, lapply( v, pair.of ) ) )
 shape.geometry <- function( v ) {
-    if ( !is.null( v$vertices ) ) list( vertices = pairs.of( v$vertices ) )
+    if ( !is.null( v$vertices ) ) list( vertices = channel.pairs( v$vertices ) )
     else if ( !is.null( v$centre ) ) list( centre = pair.of( v$centre ) )
     else list( lower = pair.of( v$lower ), upper = pair.of( v$upper ) )
 }

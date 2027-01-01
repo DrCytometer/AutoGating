@@ -918,7 +918,7 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
 #' @return "CD4" or "CD8" for a threshold gate below one of them, else "".
 #'
 #' @keywords internal
-t.cell.lineage <- function( gate.def, gate.defs, types ) {
+tcell.lineage <- function( gate.def, gate.defs, types ) {
     if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) || !has.value( gate.def$parent.gate ) ) return( "" )
     line <- parent.line( gate.def, gate.defs, types )
     found <- intersect( c( "CD4", "CD8" ), sub( " Tconv$", "", line[ !is.na( line ) ] ) )
@@ -985,7 +985,7 @@ shared.naive.tail <- function( gate.def ) {
 #' @keywords internal
 naive.threshold <- function( chosen, gate.defs, channel.map, types, table ) {
     g <- chosen$gate.def
-    lineage <- t.cell.lineage( g, gate.defs, types )
+    lineage <- tcell.lineage( g, gate.defs, types )
     if ( !nzchar( lineage ) || identical( g$algorithm, "imported" ) ) return( chosen )
     by.name <- gates.by.name( gate.defs )
     naive <- vapply( names( ag.expression$naive ), function( l ) {
@@ -1054,7 +1054,7 @@ naive.threshold <- function( chosen, gate.defs, channel.map, types, table ) {
 #'
 #' @keywords internal
 pass.down.thresholds <- function( gate.defs, types, channel.map, reason = list() ) {
-    lineage <- vapply( gate.defs, t.cell.lineage, "", gate.defs = gate.defs, types = types )
+    lineage <- vapply( gate.defs, tcell.lineage, "", gate.defs = gate.defs, types = types )
     sources <- which( vapply( gate.defs, has.naive.cut, logical( 1 ) ) & nzchar( lineage ) )
     for ( from in unique( lineage[ sources ] ) ) {
         source <- gate.defs[[ sources[ lineage[ sources ] == from ][ 1L ] ]]

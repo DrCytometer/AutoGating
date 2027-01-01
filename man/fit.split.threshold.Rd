@@ -54,7 +54,7 @@ is not known, or with \code{slope.level}.
 spread of the negatives (\code{\link{negative.spread}}).
 }
 With \code{slope.negatives = "auto"} the boundary follows the gap between the
-two populations instead (\code{\link{density.path}}), in three cases.  One side
+two populations instead (\code{\link{least.density.path}}), in three cases.  One side
 has too few cells.  The robust tail above the split
 is lower than the threshold below it, so that the boundary would have to
 fall.  Or the cells above the split do not show the negatives: their density

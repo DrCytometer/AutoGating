@@ -287,14 +287,14 @@ usable.definition <- function( type, db, stained, known = character( 0 ), above 
 
 #' Quadrants that share a side with one quadrant
 #'
-#' @title Any Quadrants
+#' @title Either Quadrants
 #'
 #' @param region Quadrant where both signs hold, such as "x+y-".
 #'
 #' @return The quadrants where at least one of the two signs holds, joined by "|".
 #'
 #' @keywords internal
-any.quadrants <- function( region )
+either.quadrants <- function( region )
     paste( setdiff( ag.quadrant.regions, chartr( "+-", "-+", region ) ), collapse = "|" )
 
 
@@ -1125,7 +1125,7 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
             key <- by.signs( on, parse.signs( substring( definition, 5L ) ), plan$population[ i ], type )
             if ( is.na( key ) ) note( i, "not built: two of its markers share a dye" ) else
                 gates[[ gate.of( key ) ]]$populations[[ name.of( key ) ]]$region <-
-                    any.quadrants( gates[[ gate.of( key ) ]]$populations[[ name.of( key ) ]]$region )
+                    either.quadrants( gates[[ gate.of( key ) ]]$populations[[ name.of( key ) ]]$region )
         } else if ( startsWith( definition, "clean " ) ) {
             before <- names( gates )
             key <- by.signs( on, parse.signs( substring( definition, 7L ) ), plan$population[ i ], type )

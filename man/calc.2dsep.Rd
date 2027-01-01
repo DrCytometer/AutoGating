@@ -25,7 +25,7 @@ is calculated on the events on that side of the other threshold only
 (CCR7 on the CD45RA- cells); with both set, only \code{within.x} counts.
 With \code{slope.negatives = "gap"} the thresholds are calculated straight
 and then bent along the gap between the populations
-(\code{\link{density.path}}).
+(\code{\link{least.density.path}}).
 }
 \details{
 Two-threshold gate

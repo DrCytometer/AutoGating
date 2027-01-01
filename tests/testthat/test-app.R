@@ -139,13 +139,13 @@ test_that( "presets follow the tissues of the files and are added to the plan", 
 test_that( "second cuts are made for the samples approved in the review", {
     env <- app.functions()
     proposal <- list( summary = data.frame( fraction.removed = 0.1, fraction.proposed = 0.25, proposed.channel = "SSC-A" ) )
-    local_mocked_bindings( time.qc.proposals = function( ... ) list( b = proposal, c = proposal ) )
+    local_mocked_bindings( qc.time.proposals = function( ... ) list( b = proposal, c = proposal ) )
     engine <- list( rv = reactiveValues( fcs.setup = list( fcs.sample = c( "a", "b", "c" ), fcs.sample.n = 3L ),
                                          ap = list( data.dir = tempdir(), time.qc = TRUE, time.qc.second.cut = character( 0 ) ) ),
                     need.experiment = function() NULL, run.step = function( source, expr ) expr )
     engine$use.second.cuts <- function( samples ) engine$rv$ap$time.qc.second.cut <- samples
     used <- function() engine$rv$ap$time.qc.second.cut
-    testServer( env$time.qc.review.server, args = list( engine = engine ), {
+    testServer( env$qc.time.review.server, args = list( engine = engine ), {
         session$setInputs( find = 1 )
         expect_equal( shown(), "b" )
         expect_match( output$status, "2 to review" )

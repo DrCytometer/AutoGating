@@ -87,7 +87,7 @@ training.samples <- function( fcs.setup ) {
 clean.sample.events <- function( fcs.setup, sample, ap ) {
     d <- read.sample.events( fcs.setup, sample )
     if ( !isTRUE( ap$time.qc ) ) return( list( data = d, time.qc = NULL ) )
-    channels <- time.qc.channels( fcs.setup )
+    channels <- qc.time.channels( fcs.setup )
     q <- qc.time( d, channels$signal, channels$time, ap$time.qc.param, second.cut = sample %in% ap$time.qc.second.cut )
     list( data = d[ q$keep, , drop = FALSE ], time.qc = cbind( sample = sample, q$summary, stringsAsFactors = FALSE ) )
 }

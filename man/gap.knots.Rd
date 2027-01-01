@@ -17,7 +17,7 @@ gap.knots(ctx, gate.def, axis, pair, straight, hold = NULL)
 
 \item{straight}{Straight threshold.}
 
-\item{hold}{As in \code{\link{density.path}}.}
+\item{hold}{As in \code{\link{least.density.path}}.}
 }
 \value{
 Knots, or \code{NULL} (with a note) when the threshold stays straight.

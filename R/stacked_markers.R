@@ -10,14 +10,14 @@ ag.stacked.separator <- "_"
 
 #' Names of markers that contain a sign
 #'
-#' @title Names With Punctuation
+#' @title Punctuated Names
 #'
 #' @return Marker names of the expression and species tables with a character
 #'   other than letters and digits, such as "GATA-3", "F4/80" or "TCR Va7.2",
 #'   the longest first.
 #'
 #' @keywords internal
-names.with.punctuation <- function() {
+punctuated.names <- function() {
     read <- function( file ) utils::read.csv( system.file( "extdata", file, package = "AutoGating" ),
                                               encoding = "UTF-8", stringsAsFactors = FALSE )$marker
     names <- unique( unlist( lapply( c( "marker_expression.csv", "species_markers.csv" ), read ) ) )
@@ -28,18 +28,18 @@ names.with.punctuation <- function() {
 
 #' Markers of one antigen label
 #'
-#' @title Split Label
+#' @title Markers in Label
 #'
 #' @param label Antigen of a channel.
 #' @param separator Sign between the markers.
 #' @param names Marker names kept whole when they contain the separator
-#'   (\code{\link{names.with.punctuation}}).
+#'   (\code{\link{punctuated.names}}).
 #'
 #' @return Character vector of markers.  With "-", "GATA-3-CD23" is GATA-3 and
 #'   CD23.
 #'
 #' @keywords internal
-split.label <- function( label, separator = ag.stacked.separator, names = names.with.punctuation() ) {
+markers.in.label <- function( label, separator = ag.stacked.separator, names = punctuated.names() ) {
     pieces <- trimws( strsplit( label, separator, fixed = TRUE )[[ 1L ]] )
     if ( length( pieces ) < 2L ) return( trimws( label ) )
     whole <- tolower( names[ grepl( separator, names, fixed = TRUE ) ] )
@@ -97,9 +97,9 @@ stacked.markers <- function( antigens, separator = "_" ) {
     map <- unlist( antigens )
     if ( is.null( names( map ) ) ) names( map ) <- map
     if ( separator == ag.stacked.separator || length( map ) == 0L ) return( map )
-    known <- names.with.punctuation()
+    known <- punctuated.names()
     out <- vapply( map, function( label ) {
-        parts <- split.label( label, separator, known )
+        parts <- markers.in.label( label, separator, known )
         if ( length( parts ) < 2L ) label else
             paste( gsub( ag.stacked.separator, " ", parts, fixed = TRUE ), collapse = ag.stacked.separator )
     }, character( 1L ) )

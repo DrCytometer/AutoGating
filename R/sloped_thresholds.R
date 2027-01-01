@@ -22,7 +22,7 @@
 # fit.split.threshold; "auto", the default of gates on two markers, for the
 # same where both sides show the negatives, and along the gap between the two
 # populations elsewhere; "gap" for a line along that gap everywhere, see
-# density.path), slope.slices, slope.min.events, slope.body.
+# least.density.path), slope.slices, slope.min.events, slope.body.
 # Except with algorithm "tail", the line is moved so that it crosses the
 # algorithm's straight threshold at the negatives' median on the other
 # channel (the algorithms in ag.slope$anchored).
@@ -795,7 +795,7 @@ fit.sloped.threshold <- function( values, cond, algorithm, params = list() ) {
 #'     spread of the negatives (\code{\link{negative.spread}}).
 #' }
 #' With \code{slope.negatives = "auto"} the boundary follows the gap between the
-#' two populations instead (\code{\link{density.path}}), in three cases.  One side
+#' two populations instead (\code{\link{least.density.path}}), in three cases.  One side
 #' has too few cells.  The robust tail above the split
 #' is lower than the threshold below it, so that the boundary would have to
 #' fall.  Or the cells above the split do not show the negatives: their density
@@ -844,7 +844,7 @@ fit.split.threshold <- function( values, cond, algorithm, params = list() ) {
         fit$knots <- lower.beside.negatives( fit$knots, values, cond, straight, split, tail.fraction, min.events )
         fit
     }
-    if ( min( n ) < min.events && auto ) return( beside( density.path( values, cond, straight ) ) )
+    if ( min( n ) < min.events && auto ) return( beside( least.density.path( values, cond, straight ) ) )
     if ( min( n ) < min.events )
         return( list( knots = NULL, note = sprintf(
             paste( "%d and %d events on the two sides of the other marker are too few for a",
@@ -870,7 +870,7 @@ fit.split.threshold <- function( values, cond, algorithm, params = list() ) {
         spread <- if ( length( dim ) >= 20L ) negative.spread( dim, middle ) else NA_real_
         shown <- negatives < straight && abs( negatives - middle ) <= ag.slope$auto.shift * spread &&
             t.low >= straight - ag.slope$line.fall * spread && t.high <= straight + ag.slope$auto.rise * spread
-        if ( !isTRUE( shown && rises ) ) return( beside( density.path( values, cond, straight ) ) )
+        if ( !isTRUE( shown && rises ) ) return( beside( least.density.path( values, cond, straight ) ) )
     }
     c.low <- densest.value( cond[ low ] )
     c.high <- densest.value( cond[ !low ] )

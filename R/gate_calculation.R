@@ -166,13 +166,13 @@ bends.along.gap <- function( gate.def, axis )
 #' @inheritParams sloped.knots
 #' @param pair Two-column matrix: separation channel, other channel.
 #' @param straight Straight threshold.
-#' @param hold As in \code{\link{density.path}}.
+#' @param hold As in \code{\link{least.density.path}}.
 #'
 #' @return Knots, or \code{NULL} (with a note) when the threshold stays straight.
 #'
 #' @keywords internal
 gap.knots <- function( ctx, gate.def, axis, pair, straight, hold = NULL ) {
-    fit <- density.path( pair[ , 1L ], pair[ , 2L ], straight, hold )
+    fit <- least.density.path( pair[ , 1L ], pair[ , 2L ], straight, hold )
     if ( is.null( fit$knots ) ) ctx$notes <- c( ctx$notes, paste0( axis.channel( gate.def, axis ), ": ", fit$note ) )
     fit$knots
 }
@@ -528,7 +528,7 @@ calc.1dsep <- function( data, gate.def, ctx ) {
 #' (CCR7 on the CD45RA- cells); with both set, only \code{within.x} counts.
 #' With \code{slope.negatives = "gap"} the thresholds are calculated straight
 #' and then bent along the gap between the populations
-#' (\code{\link{density.path}}).
+#' (\code{\link{least.density.path}}).
 #'
 #' @inheritParams calculate.gate
 #'

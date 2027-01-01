@@ -39,7 +39,7 @@ next.to.review <- function( samples, decided, sample ) {
     if ( length( open ) ) open[ 1L ] else sample
 }
 
-time.qc.review.ui <- function( id ) {
+qc.time.review.ui <- function( id ) {
     ns <- NS( id )
     conditionalPanel( "output.available", ns = ns,
         page.card( "Time QC: samples to review", dot = "dot-amber",
@@ -62,7 +62,7 @@ time.qc.review.ui <- function( id ) {
                      hint( "Reads the training events again without the approved cuts. Runs leave them out too." ) ) ) ) )
 }
 
-time.qc.review.server <- function( id, engine ) {
+qc.time.review.server <- function( id, engine ) {
     moduleServer( id, function( input, output, session ) {
         rv <- engine$rv
         proposals <- reactiveVal( NULL )
@@ -93,7 +93,7 @@ time.qc.review.server <- function( id, engine ) {
         observeEvent( input$find, engine$run.step( "Time QC review", {
             engine$need.experiment()
             n <- rv$fcs.setup$fcs.sample.n
-            found <- withProgress( message = "Checking every sample", value = 0, time.qc.proposals( rv$fcs.setup, rv$ap,
+            found <- withProgress( message = "Checking every sample", value = 0, qc.time.proposals( rv$fcs.setup, rv$ap,
                 progress = function( i, sample ) setProgress( ( i - 1 ) / n, detail = sprintf( "%s (%d of %d)", sample, i, n ) ) ) )
             proposals( found )
             shown( if ( length( found ) ) {
@@ -123,7 +123,7 @@ time.qc.review.server <- function( id, engine ) {
         observeEvent( input$table_rows_selected, shown( names( proposals() )[ input$table_rows_selected ] ) )
         output$figure <- renderPlot( {
             req( shown() %in% names( proposals() ) )
-            time.qc.figure( as.decided( proposals()[[ shown() ]], decided()[ shown() ] ), shown() )
+            qc.time.figure( as.decided( proposals()[[ shown() ]], decided()[ shown() ] ), shown() )
         }, res = 96 )
 
         decide <- function( answer ) {

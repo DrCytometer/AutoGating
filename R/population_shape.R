@@ -204,7 +204,7 @@ population.shape <- function( x, anchor, zero = NA_real_, usual.spread = NA_real
     shift <- ( peak - anchor.peak ) / negative.spread( anchor, anchor.peak )
     height <- ( peak - zero ) / usual.spread
     out <- list( shape = "negative", threshold = NA_real_, shift = shift, height = height,
-                 mirrored = mirrored.share( x, peak, mixture.crossing( fit.mixture( fitted.sample( x ), 2L ) ) ),
+                 mirrored = mirrored.share( x, peak, mixture.crossing( fit.mixture( fitting.sample( x ), 2L ) ) ),
                  mirrored.edge = mirrored.share( x, peak, peak + 2 * negative.spread( x, peak ) ) )
     if ( isTRUE( shift >= ag.shape$shift ) ) out$shape <- "positive"
     else if ( out$mirrored <= ag.shape$mirrored ) out$shape <- "two"
@@ -304,14 +304,14 @@ cells.on.kept.side <- function( gate.def, axis, data, events, tail.fraction = ag
 
 #' Seeded sample that a mixture is fitted on
 #'
-#' @title Fitted Sample
+#' @title Fitting Sample
 #'
 #' @param x Numeric vector.
 #'
 #' @return \code{x}, or \code{ag.shape$fit.events} of its values.
 #'
 #' @keywords internal
-fitted.sample <- function( x ) {
+fitting.sample <- function( x ) {
     if ( length( x ) <= ag.shape$fit.events ) return( x )
     x[ seeded.call( 0L, function() sample.int( length( x ), ag.shape$fit.events ) ) ]
 }
@@ -333,7 +333,7 @@ fitted.sample <- function( x ) {
 #'
 #' @keywords internal
 beyond.positive.cells <- function( x, threshold ) {
-    fit <- fit.mixture( fitted.sample( x ), 2L )
+    fit <- fit.mixture( fitting.sample( x ), 2L )
     if ( min( fit$weight ) < ag.shape$borrowed.minor || threshold <= max( fit$mean ) || min( fit$sd ) <= 0 )
         return( FALSE )
     at <- seq( min( fit$mean ), max( fit$mean ), length.out = 101L )
@@ -422,14 +422,14 @@ checked.on.parent <- function( gate.def, data, result, by.name, ctx ) {
 
 #' Does a gate name the cells on both sides of its threshold
 #'
-#' @title Names Both Sides
+#' @title Has Both Sides
 #'
 #' @param gate.def Gate definition with one marker.
 #'
 #' @return \code{TRUE} where one population lies below the threshold and one above it.
 #'
 #' @keywords internal
-names.both.sides <- function( gate.def ) {
+has.both.sides <- function( gate.def ) {
     sides <- vapply( gate.def$populations, function( p ) as.character( p$region %||% "" ), character( 1 ) )
     all( c( "below", "above" ) %in% sides )
 }
@@ -515,7 +515,7 @@ thresholds.by.shape <- function( gate.def, data, result, by.name, ctx ) {
         }
         sloped <- boundary.shape( gate.def, axis ) == "sloped"
         if ( found$shape == "positive" && algorithm == "mixture" && !two && found$mirrored.edge <= ag.shape$mirrored &&
-             names.both.sides( gate.def ) ) next
+             has.both.sides( gate.def ) ) next
         moved <- found$shape == "positive" || is.finite( found$threshold )
         dim <- found$shape == "negative" && algorithm == "mixture" && found$mirrored.edge <= ag.shape$mirrored
         if ( dim || !moved && wanted == algorithm || found$shape == "positive" && sloped ) next

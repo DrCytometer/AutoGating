@@ -74,7 +74,7 @@ smooth.columns <- function( m, sd, edge = 0 ) {
 
 #' Density that a path meets on its way from the straight threshold
 #'
-#' @title Density on the Way
+#' @title Path Density
 #'
 #' @description
 #' The density at each distance, or the largest climb in density on the way there
@@ -86,12 +86,12 @@ smooth.columns <- function( m, sd, edge = 0 ) {
 #' @return Numeric vector as long as \code{density}.
 #'
 #' @keywords internal
-density.on.the.way <- function( density ) pmax( density, cummax( density - cummin( density ) ) )
+path.density <- function( density ) pmax( density, cummax( density - cummin( density ) ) )
 
 
 #' Threshold along the gap between two populations
 #'
-#' @title Density Path
+#' @title Least Density Path
 #'
 #' @description
 #' The path of least density along the other channel, near a straight threshold
@@ -107,7 +107,7 @@ density.on.the.way <- function( density ) pmax( density, cummax( density - cummi
 #' @return As \code{\link{fit.sloped.threshold}}.
 #'
 #' @keywords internal
-density.path <- function( values, cond, straight, hold = NULL ) {
+least.density.path <- function( values, cond, straight, hold = NULL ) {
     ok <- is.finite( values ) & is.finite( cond )
     v <- as.numeric( values )[ ok ]
     c <- as.numeric( cond )[ ok ]
@@ -134,8 +134,8 @@ density.path <- function( values, cond, straight, hold = NULL ) {
     cost <- matrix( 0, length( near ), length( along ) )
     for ( j in seq_along( along ) ) {
         d <- density[ near, j ] / max( density[ , j ], 1e-12 )
-        d[ middle:length( d ) ] <- density.on.the.way( d[ middle:length( d ) ] )
-        d[ middle:1L ] <- density.on.the.way( d[ middle:1L ] )
+        d[ middle:length( d ) ] <- path.density( d[ middle:length( d ) ] )
+        d[ middle:1L ] <- path.density( d[ middle:1L ] )
         events <- sum( density[ , j ] )
         cost[ , j ] <- events / ( events + s$few ) * sqrt( d ) + s$leave * ( off / s$reach )^2 +
             if ( held[ j ] ) 1000 * off^2 else 0

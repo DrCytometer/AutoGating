@@ -129,7 +129,7 @@ run.script <- function( dir, parameters, models = "run_inputs/model.agmodel" ) {
 # a process that outlives this one (cleanup = FALSE).
 # On macOS the computer is kept from idle sleep while it runs.
 # `model`: the model, or a list of one for each batch.
-start.run <- function( dir, model, fcs.setup, ap, options ) {
+launch.run <- function( dir, model, fcs.setup, ap, options ) {
     inputs <- file.path( dir, "run_inputs" )
     dir.create( inputs, recursive = TRUE, showWarnings = FALSE )
     copy <- function( from, name ) {
@@ -300,7 +300,7 @@ run.page.server <- function( id, engine, run.dir, saved = NULL, kept = NULL ) {
             workers <- input$workers
             options <- list( figure.samples = isTRUE( input$figures ), time.qc = isTRUE( input$time_qc ),
                              worker.n = if ( isTRUE( workers >= 1 ) ) as.integer( workers ) else 1L )
-            proc <- start.run( d, rv$batch.models %||% rv$model, rv$fcs.setup, rv$ap, options )
+            proc <- launch.run( d, rv$batch.models %||% rv$model, rv$fcs.setup, rv$ap, options )
             run.dir( d )
             state( run.state( d ) )
             remember.run( d )

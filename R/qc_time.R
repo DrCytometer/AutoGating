@@ -260,12 +260,12 @@ qc.time <- function( data, channels, time.channel = NULL,
 #' @export
 review.time.qc <- function( fcs.setup, ap, ask = interactive() ) {
     folder <- file.path( ap$statistics.dir, "time_qc_review" )
-    proposals <- time.qc.proposals( fcs.setup, ap )
+    proposals <- qc.time.proposals( fcs.setup, ap )
     review <- lapply( names( proposals ), function( s ) {
         q <- proposals[[ s ]]
         dir.create( folder, recursive = TRUE, showWarnings = FALSE )
         file <- file.path( folder, paste0( gsub( "[^A-Za-z0-9._+-]+", "_", s ), ".png" ) )
-        fig <- time.qc.figure( q, s )
+        fig <- qc.time.figure( q, s )
         ggplot2::ggsave( file, fig, device = ragg::agg_png, width = 9, height = 5, dpi = 300 )
         approved <- NA
         if ( ask ) {
@@ -291,7 +291,7 @@ review.time.qc <- function( fcs.setup, ap, ask = interactive() ) {
 
 #' Samples with a proposed second cut
 #'
-#' @title Time QC Proposals
+#' @title QC Time Proposals
 #'
 #' @param fcs.setup List returned by \code{\link{setup.autogating}}.
 #' @param ap Autogating parameter object.
@@ -302,8 +302,8 @@ review.time.qc <- function( fcs.setup, ap, ask = interactive() ) {
 #'   without the second cut made, for the samples it is proposed for.
 #'
 #' @keywords internal
-time.qc.proposals <- function( fcs.setup, ap, progress = NULL ) {
-    channels <- time.qc.channels( fcs.setup )
+qc.time.proposals <- function( fcs.setup, ap, progress = NULL ) {
+    channels <- qc.time.channels( fcs.setup )
     samples <- as.character( fcs.setup$fcs.sample )
     checked <- lapply( seq_along( samples ), function( i ) {
         if ( !is.null( progress ) ) progress( i, samples[ i ] )
@@ -316,7 +316,7 @@ time.qc.proposals <- function( fcs.setup, ap, progress = NULL ) {
 
 #' Flow rate and signal shift over one acquisition
 #'
-#' @title Time QC Figure
+#' @title QC Time Figure
 #'
 #' @param q Result of \code{\link{qc.time}}.
 #' @param title Title, usually the sample.
@@ -328,7 +328,7 @@ time.qc.proposals <- function( fcs.setup, ap, progress = NULL ) {
 #' @importFrom rlang .data
 #'
 #' @keywords internal
-time.qc.figure <- function( q, title = NULL ) {
+qc.time.figure <- function( q, title = NULL ) {
     b <- q$bins
     panels <- c( "Flow (% of median)", "Signal shift (%)" )
     x <- ( b$first.event + b$last.event ) / 2
@@ -355,7 +355,7 @@ time.qc.figure <- function( q, title = NULL ) {
 
 #' Channels time QC looks at
 #'
-#' @title Time QC Channels
+#' @title QC Time Channels
 #'
 #' @param fcs.setup List returned by \code{\link{setup.autogating}}.
 #'
@@ -363,7 +363,7 @@ time.qc.figure <- function( q, title = NULL ) {
 #'   (\code{NULL} without a Time channel).
 #'
 #' @keywords internal
-time.qc.channels <- function( fcs.setup ) {
+qc.time.channels <- function( fcs.setup ) {
     time <- fcs.setup$fcs.panel$antigen[ fcs.setup$fcs.panel.time.idx ][ 1L ]
     list( signal = c( fcs.setup$fcs.marker.scatter, fcs.setup$fcs.marker.lineage, fcs.setup$fcs.marker.activation ),
           time = if ( is.na( time ) ) NULL else time )

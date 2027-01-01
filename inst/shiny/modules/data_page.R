@@ -125,7 +125,7 @@ data.page.ui <- function( id, saved = NULL ) {
                               actionButton( ns( "drop_panel" ), "Leave out selected", class = "btn-tool-danger" ) ),
                          table.frame( ns( "panel" ) ),
                          hint( "Double-click an antigen to correct it. Antigen names decide which populations the panel can gate." ) ),
-              time.qc.review.ui( ns( "review" ) ),
+              qc.time.review.ui( ns( "review" ) ),
               page.card( "Check", dot = "dot-green",
                          div( id = ns( "check_panel" ), class = "ag-check-output", textOutput( ns( "check" ), container = pre ) ) ) )
     )
@@ -135,7 +135,7 @@ data.page.server <- function( id, engine, cytometer, saved = NULL, kept = NULL )
     moduleServer( id, function( input, output, session ) {
         rv <- engine$rv
         tables <- reactiveValues( experiment = NULL, panel = NULL, changed.experiment = FALSE, changed.panel = FALSE )
-        time.qc.review.server( "review", engine )
+        qc.time.review.server( "review", engine )
         path.server( input, session, "data_dir", "dir" )
         for ( f in c( "experiment_file", "panel_file", "compensation_file", "transformation_file" ) )
             path.server( input, session, f, "file", "csv" )

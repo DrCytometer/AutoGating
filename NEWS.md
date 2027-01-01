@@ -168,7 +168,7 @@
   the populations there: the path with the fewest cells near the straight threshold, which it
   matches in height on average. CD44 and CD62L always follow the gap; CD44 stays as calculated on
   the CD62L+ side and bends on the other. In your own gates, use
-  `slope.negatives = "gap"`; the calculation is `density.path()`. Gates built before keep their
+  `slope.negatives = "gap"`; the calculation is `least.density.path()`. Gates built before keep their
   setting, but those with `slope.negatives = "auto"` bend when they are trained again.
 * Each side of the other marker has a cut of its own, except in CD44 and CD62L gates. Both markers
   are first cut on all cells. Beside the cells negative for the other marker there is no spillover

@@ -90,7 +90,7 @@ test_that( "a signal that keeps jumping is kept, and a second cut proposed that 
     expect_gt( mean( made$keep == !d$jumped ), 0.95 )
     expect_equal( made$summary$fraction.removed, q$summary$fraction.removed + q$summary$fraction.proposed )
     expect_equal( made$summary$flag, "time.qc" )
-    expect_s3_class( time.qc.figure( q, "s" ), "ggplot" )
+    expect_s3_class( qc.time.figure( q, "s" ), "ggplot" )
 } )
 
 test_that( "a clog that time QC removes leaves nothing to review", {
