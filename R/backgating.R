@@ -51,6 +51,11 @@
 #
 # A threshold with gate.param$never.raised.x / .y is only ever lowered (ag.never.raised).
 #
+# A part of a cell type, such as the PD-1+ cells of the central memory T cells (subset,
+# see is.part.of.type()), does not count for the gates above it: the cell type itself
+# does.  Without CCR7, the PD-1+ central memory cells also hold the effector memory
+# cells, and dead cells are bright in many channels.
+#
 # A move is stored in gate.param$threshold.shift.x / .y, on the display scale (in
 # threshold.shift.ratio, as a log10 ratio, for a singlet gate), and added to whatever threshold the gate's algorithm finds, so the gate is
 # still calculated for each new data set.
@@ -289,7 +294,8 @@ free.range <- function( v, wanted, settings = ag.backgate ) {
 #' (\code{\link{population.reach}}).  A population counts when a marker other
 #' than the threshold's, at or below the gate, is positive on it.  Where it is,
 #' or lies below, a cell type told only by a missing marker, that marker must
-#' be positive on this cell type already.
+#' be positive on this cell type already.  Parts of a cell type, such as
+#' its PD-1+ cells, do not count (\code{\link{is.part.of.type}}).
 #'
 #' @param gate.defs Gate definitions.
 #' @param result Result of \code{\link{train.boundaries}}.
@@ -316,6 +322,10 @@ backgate.checks <- function( gate.defs, result, data, gates = NULL, settings = a
     is.threshold <- function( g ) gate.type.of( by.name[[ g ]] ) %in% ag.threshold.types &&
         !is.shape.boundary( result$boundaries[[ g ]] )
     keys <- unlist( lapply( built, function( g ) population.key( g, names( population.regions( by.name[[ g ]] ) ) ) ) )
+    keys <- Filter( function( key ) {
+        p <- parse.population.key( key, built )
+        !isTRUE( by.name[[ p[ 1L ] ]]$populations[[ p[ 2L ] ]]$subset )
+    }, keys )
     conditions <- lapply( stats::setNames( nm = keys ), population.conditions, by.name = by.name )
     masks <- lapply( stats::setNames( nm = built ), function( g )
         population.masks( by.name[[ g ]], result$boundaries[[ g ]], data, tissue = tissue ) )

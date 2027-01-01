@@ -343,6 +343,33 @@ extend.signs <- function( known, definition ) {
 }
 
 
+#' Whether a population is only a part of the cell type above it
+#'
+#' @title Part of a Cell Type
+#'
+#' @description
+#' The PD-1+ cells among central memory T cells are a state of these cells, not another
+#' cell type.  They lie wherever the cell type does, so \code{\link{backgate}} does not
+#' place the gates above by them.
+#'
+#' @param path Path of the population in the plan.
+#' @param n.markers Number of markers that define it.
+#' @param plan Gating plan.
+#'
+#' @return \code{TRUE} for a population without a cell type of its own and with none
+#'   below it, when one marker defines it or the nearest cell type above it is not
+#'   divided into other cell types.
+#'
+#' @keywords internal
+is.part.of.type <- function( path, n.markers, plan ) {
+    typed <- plan$path[ !is.na( plan$cell_type ) ]
+    below <- function( p ) any( startsWith( typed, paste0( p, plan.sep ) ) )
+    if ( path %in% typed || below( path ) ) return( FALSE )
+    above <- typed[ startsWith( path, paste0( typed, plan.sep ) ) ]
+    n.markers == 1L || length( above ) > 0L && !below( above[ which.max( nchar( above ) ) ] )
+}
+
+
 #' Populations above a cell type in the database
 #'
 #' @title Database Line
@@ -1147,6 +1174,8 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
                 if ( is.na( key ) ) note( i, "not built: two of its markers share a dye" )
                 else if ( is.stand.in( type, s$signs, known, db ) || isTRUE( ag.stacked.parents[ type ] == on$type ) )
                     gates[[ gate.of( key ) ]]$populations[[ name.of( key ) ]]$stand.in <- TRUE
+                else if ( is.part.of.type( path, length( s$signs ), plan ) )
+                    gates[[ gate.of( key ) ]]$populations[[ name.of( key ) ]]$subset <- TRUE
                 known <- extend.signs( known, definition )
             }
         }

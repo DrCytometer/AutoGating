@@ -269,6 +269,42 @@ test_that( "a plan that names CD8 T cells by CD4- marks them as told by a missin
     expect_length( build( markers, "CD8+" ), 0L )
 } )
 
+test_that( "a part of a cell type does not move the gates above it", {
+    # CM and EM cells differ in C alone.  The P+ ones are found in both.
+    set.seed( 1 )
+    kind <- sample( c( "naive", "CM", "EM" ), 20000L, TRUE, c( 0.5, 0.2, 0.3 ) )
+    at <- function( ..., sd = 0.05 ) stats::rnorm( length( kind ), c( ... )[ kind ], sd )
+    x <- cbind( C = at( naive = 0.6, CM = 0.6, EM = 0.25 ), R = at( naive = 0.7, CM = 0.2, EM = 0.2 ),
+                P = ifelse( kind != "naive" & stats::runif( length( kind ) ) < 0.5, 0.8, 0.2 ) + stats::rnorm( length( kind ), 0, 0.03 ) )
+    model <- function( subset ) {
+        memory <- gate( "m", "C", "mixture", c( CM = "x+y-", EM = "x-y-" ) )
+        memory[ c( "gate.type", "gate.marker.y" ) ] <- c( "2dsep", "R" )
+        m <- new.agmodel( list( memory, gate( "p", "P", "mixture", c( `P+` = "above" ), "m", "CM" ) ), channel.map = list( C = "C", R = "R", P = "P" ) )
+        if ( subset ) m$gate.definitions[[ 2L ]]$populations$`P+`$subset <- TRUE
+        m
+    }
+    own <- train.boundaries( model( TRUE )$gate.definitions, x )
+    checked <- function( subset ) backgate.checks( model( subset )$gate.definitions, own, x, gates = "m" )
+    expect_true( "p/P+" %in% checked( FALSE )$population )
+    expect_false( "p/P+" %in% checked( TRUE )$population )
+    expect_equal( backgate( model( TRUE ), x )$result$boundaries$m, own$boundaries$m )
+} )
+
+test_that( "a plan marks the parts of a cell type", {
+    markers <- c( "FSC-A", "FSC-H", "SSC-A", "Viability", "CD3", "CD4", "CD8", "CCR7", "CD38", "PD1" )
+    map <- stats::setNames( as.list( markers ), markers )
+    panel <- data.frame( dye = markers, antigen = markers, type = ifelse( grepl( "SC-", markers ), "scatter", "lineage" ) )
+    plan <- plan.populations( c( "CD4", "CD8" ), map, panel )
+    cd8 <- plan$path[ plan$cell_type %in% "CD8" ]
+    plan <- plan.add.own( plan, "CD8 PD1+", cd8, "PD1+" )
+    plan <- plan.add.own( plan, "CD8 PD1+CCR7+", paste0( cd8, plan.sep, "CD8 PD1+" ), "CCR7+" )
+    plan <- plan.add.own( plan, "CD8 CD38+PD1+", cd8, "CD38+;PD1+" )
+    defs <- suppressMessages( build.gating.model( plan, map, panel ) )$gate.definitions
+    marked <- unlist( lapply( defs, function( g ) names( Filter( function( p ) isTRUE( p$subset ), g$populations ) ) ) )
+    expect_setequal( marked, c( "CD8 PD1+", "CD8 PD1+CCR7+", "CD8 CD38+PD1+" ) )
+    expect_false( is.part.of.type( "T > own", 2L, data.frame( path = c( "T", "T > CD8", "T > own" ), cell_type = c( "T cell", "CD8", NA ) ) ) )
+} )
+
 test_that( "a definition without the marker of the cell type is a stand-in", {
     db <- gating.database( "human" )
     expect_true( is.stand.in( "CD8", c( CD4 = "-" ), c( CD3 = "+" ), db ) )

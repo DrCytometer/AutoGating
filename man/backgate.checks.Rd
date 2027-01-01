@@ -40,7 +40,8 @@ found again without the threshold's marker, and compared with the threshold
 (\code{\link{population.reach}}).  A population counts when a marker other
 than the threshold's, at or below the gate, is positive on it.  Where it is,
 or lies below, a cell type told only by a missing marker, that marker must
-be positive on this cell type already.
+be positive on this cell type already.  Parts of a cell type, such as
+its PD-1+ cells, do not count (\code{\link{is.part.of.type}}).
 }
 \details{
 Populations checked against the gates above them
