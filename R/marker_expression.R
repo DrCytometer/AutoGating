@@ -598,6 +598,8 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 #   from       calculate on this population instead of the parent: one above it, or
 #              else the first population of the model with this cell type
 #   otherwise  algorithm used on the parent where the model has no such population
+#   tail       fraction of the cells of from left above a tail threshold, where it is
+#              not the default
 #   species    species the rule is for, both when absent
 #   negatives.may.lack   lower the threshold where nearly all cells are positive
 #              (threshold.without.negatives())
@@ -635,7 +637,10 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 # found more reliably than the edge of the negative cells, which are a mixture
 # of cell types.  Most conventional dendritic cells carry CD1c, so its negative
 # cells are taken from all dendritic cells, and the CD56-negative cells of the
-# natural killer gate from all cells that are neither T nor B cells.
+# natural killer gate from all cells that are neither T nor B cells.  Human dendritic
+# cells form one peak in CD56, which a cut made on them can fall below, so theirs is
+# the robust tail of the B cells, which lack it.  It leaves 1% of them above, as on
+# natural killer cells, many of which are only a little brighter.
 # CD15 and CD66b part the granulocytes from the other cells before natural killer,
 # dendritic and innate lymphoid cells are gated: neutrophils carry CD16 and are
 # bright in many channels.  T cells lack CD15, so their robust tail sets its cut: one
@@ -738,6 +743,8 @@ ag.marker.rules <- list(
     list( marker = "CD38", on = "B cell", species = "human", algorithm = "mixture", components = 3L, cut = "upper" ),
     list( marker = "CD1c", on = "cDC", algorithm = "robust_tail", from = "DC" ),
     list( marker = "CD56", on = "NK or ILC", algorithm = "blend", from = "Non-T non-B" ),
+    list( marker = "CD56", on = "DC", species = "human", algorithm = "robust_tail", from = "B cell",
+          tail = 1e-2, otherwise = "blend", settled = TRUE ),
     list( marker = "CXCR5", on = "CD4 Tconv", species = "human", algorithm = "blend", beside = "PD-1" ),
     list( marker = "PD-1", on = "CD4 Tconv", species = "human", algorithm = "blend", beside = "CXCR5" ),
     list( marker = "CXCR5", on = "CD4 Treg", species = "human", algorithm = "blend", beside = "PD-1", from = "CD4 Tconv" ),
@@ -897,6 +904,7 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
         algorithm <- if ( found ) rule$algorithm else rule$otherwise %||% rule$algorithm
         if ( two ) gp[[ paste0( "algorithm.", axis ) ]] <- algorithm else gate.def$algorithm <- algorithm
         gate.def$gate.param <- gp
+        if ( found && !is.null( rule$tail ) ) gate.def$gate.param[[ paste0( "tail.fraction", s ) ]] <- rule$tail
         if ( found ) gate.def <- threshold.on.population( gate.def, axis, from )
         out$reason[[ axis ]] <- sprintf( "rule for %s on %s", rule$marker[ is.marker( axis, rule$marker ) ][ 1L ], type )
         break

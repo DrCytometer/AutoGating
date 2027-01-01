@@ -205,6 +205,24 @@ test_that( "CD15 is cut on T cells, and the human CD19 threshold is never raised
     expect_null( b$gate.param[[ on.cd19( b ) ]] )
 } )
 
+test_that( "CD56 of human dendritic cells is cut on B cells", {
+    dc <- function( cells, species = "human" ) {
+        map <- stats::setNames( nm = c( "CD3", "CD19", "CD14", "CD16", "CD56", "HLA-DR", "CD11c" ) )
+        defs <- suppressMessages( build.gating.model( plan.populations( cells, as.list( map ), species = species ),
+                                                      as.list( map ), species = species ) )$gate.definitions
+        g <- Filter( function( g ) "DC" %in% names( g$populations ), defs )[[ 1L ]]
+        axis <- if ( g$gate.marker.x == "CD56" ) "x" else "y"
+        list( from = g$gate.param[[ paste0( "replicate.", axis ) ]], algorithm = g$gate.param[[ paste0( "algorithm.", axis ) ]],
+              tail = g$gate.param[[ paste0( "tail.fraction.", axis ) ]] )
+    }
+    with.b <- dc( c( "B cell", "DC" ) )
+    expect_equal( with.b$from$algorithm, "robust_tail" )
+    expect_equal( parse.population.key( with.b$from$population )[ 2L ], "B cell" )
+    expect_equal( with.b$tail, 1e-2 )
+    expect_equal( dc( "DC" )$algorithm, "blend" )
+    expect_null( dc( "DC" )$tail )
+} )
+
 test_that( "rare cell types get a second cut on the lineage markers they lack", {
     markers <- c( "Viability", "CD45", "CD3", "CD19", "CD14", "CD56", "HLA-DR", "CD127", "CD34" )
     build <- function( markers, cells ) {

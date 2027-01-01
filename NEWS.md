@@ -78,6 +78,8 @@
   cells drawn for training. It is still used where the model has no T cells, and for CD66b.
 * Backgating no longer raises the CD19 threshold of human panels, which had let B cells with little
   CD19 into the dendritic cells. It can still lower it.
+* CD56 of human dendritic cells is cut at the robust tail of the B cells, which lack it. The cut made on
+  the dendritic cells themselves could fall below nearly all of them in models trained on few samples.
 * Backgating checks the singlet gate of human panels with CD14+ and CD16+ monocytes and with CD66b+
   or CD15+ granulocytes. The gate is widened when one of them loses 3 percentage points more of its
   cells than the lymphocytes do. Before, a loss 10 points above the median cell type was needed.
