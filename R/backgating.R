@@ -565,8 +565,9 @@ backgate.move <- function( rows, distance, events, parent, settings = ag.backgat
 #' added to the calculated threshold whenever the gate is calculated.  Earlier
 #' moves of the gates in \code{gates} are discarded first.
 #'
-#' The ellipse of a small population (\code{\link{add.bright.outline}}) is drawn
-#' after the last round and moves no threshold.
+#' The ellipse of a small population (\code{\link{add.bright.outline}}) and the diagonal
+#' gate of transitional B cells (\code{\link{add.transitional.outline}}) are drawn
+#' after the last round and move no threshold.
 #'
 #' Models from \code{\link{build.gating.model}} have
 #' \code{metadata$backgating = TRUE}, and \code{\link{define.gates}} then trains
@@ -615,8 +616,10 @@ backgate <- function( model, data, transforms = model$transforms, done = NULL, b
 
     # An ellipse can hold fewer than a hundred cells, too few to place the gates
     # above it, so it is drawn when all thresholds are final.
-    small <- names( Filter( function( g ) identical( g$gate.param$outline, "bright" ), defs ) )
-    for ( g in small ) defs[[ g ]]$gate.param$outline <- NULL
+    # The diagonal gate of transitional B cells follows the final naive B cells.
+    late <- lapply( defs, function( g ) g$gate.param$outline )
+    late <- late[ vapply( late, function( o ) isTRUE( o %in% ag.late.outlines ), logical( 1 ) ) ]
+    for ( g in names( late ) ) defs[[ g ]]$gate.param$outline <- NULL
 
     fit <- function() train.boundaries( unname( defs ), data, done = done, transforms = transforms,
                                         borrow.below = borrow.below, tissue = tissue,
@@ -653,8 +656,8 @@ backgate <- function( model, data, transforms = model$transforms, done = NULL, b
         if ( !moved ) break
         result <- fit()
     }
-    for ( g in small ) defs[[ g ]]$gate.param$outline <- "bright"
-    if ( length( small ) ) result <- fit()
+    for ( g in names( late ) ) defs[[ g ]]$gate.param$outline <- late[[ g ]]
+    if ( length( late ) ) result <- fit()
 
     for ( g in free ) for ( axis in backgated.axes( defs[[ g ]] ) ) {
         shift <- threshold.shift( axis, defs[[ g ]]$gate.param )

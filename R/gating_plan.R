@@ -1241,6 +1241,11 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
         defs[[ k ]] <- naive$gate.def
         if ( length( naive$reason ) ) reason[[ name ]] <- naive$reason
     }
+    defs <- give.transitional.outline( defs, planned, map )
+    straight <- unlist( lapply( defs, function( g ) if ( identical( g$gate.type, "2dsep" ) && !identical( g$gate.param$outline, "diagonal" ) )
+        population.key( g$gate.name, names( g$populations ) ) ) )
+    for ( i in which( plan$cell_type %in% names( ag.transitional$populations ) & final( plan$gate ) %in% straight & species == "human" ) )
+        note( i, sprintf( "straight thresholds; the diagonal gate needs %s, gated on IgD and CD27", ag.transitional$naive ) )
     defs <- replicate.origin.gates( defs, origin )
 
     model <- new.agmodel( defs, channel.map = as.list( map ), metadata = list( species = species, backgating = TRUE ) )

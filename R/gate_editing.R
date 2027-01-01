@@ -394,6 +394,8 @@ put.gate <- function( model, gate.def, old.name = NULL, mode = NULL ) {
                 part
             } )
         }
+        if ( has.value( g$gate.param$outline.from$population ) )
+            g$gate.param$outline.from$population <- rename.key( g$gate.param$outline.from$population )
         if ( length( g$stats.parent ) )
             g$stats.parent <- lapply( g$stats.parent, rename.key )
         defs[[ j ]] <- g
@@ -467,6 +469,12 @@ drop.gate <- function( model, name ) {
         if ( is.list( src$beside ) && gone( src$beside ) ) model$gate.definitions[[ i ]]$gate.param[[ r ]]$beside <- NULL
         if ( is.list( src$otherwise$replicate ) && gone( src$otherwise$replicate ) )
             model$gate.definitions[[ i ]]$gate.param[[ r ]]$otherwise <- NULL
+    }
+    # without the naive B cells, the thresholds of transitional B cells hold
+    for ( i in seq_along( model$gate.definitions ) ) {
+        from <- model$gate.definitions[[ i ]]$gate.param$outline.from$population
+        if ( has.value( from ) && parse.population.key( from )[ 1L ] %in% removed )
+            model$gate.definitions[[ i ]]$gate.param[ c( "outline", "outline.from" ) ] <- NULL
     }
     broken <- character( 0 )
     for ( g in model$gate.definitions )

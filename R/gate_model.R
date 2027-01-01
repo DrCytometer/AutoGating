@@ -524,11 +524,14 @@ map.source.parts <- function( src, fn ) {
 #' @param gate.def Gate definition.
 #'
 #' @return Character vector: parent, replicate origin, and the gates or
-#'   reference populations its replicated thresholds come from.
+#'   reference populations its replicated thresholds and its diagonal outline
+#'   (\code{\link{add.transitional.outline}}) come from.
 #'
 #' @keywords internal
 gate.dependencies <- function( gate.def ) {
     deps <- c( gate.def$parent.gate, gate.def$origin.gate )
+    from <- gate.def$gate.param$outline.from$population
+    if ( has.value( from ) ) deps <- c( deps, parse.population.key( from )[ 1L ] )
     for ( src in replicate.sources( gate.def ) ) {
         if ( is.null( src ) ) next
         map.source.parts( src, function( part ) {

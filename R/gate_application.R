@@ -102,7 +102,8 @@ edge.clamped <- function( values, limits ) {
 #'   (\code{\link{sample.tissue}}).  Where a population has an outline for a
 #'   tissue (\code{\link{add.tissue.outlines}}), it replaces the thresholds for
 #'   the events of that tissue; so does the one outline for all tissues that a
-#'   bright population can have (\code{\link{add.bright.outline}}).
+#'   bright population can have (\code{\link{add.bright.outline}}), and the
+#'   diagonal gate of transitional B cells (\code{\link{add.transitional.outline}}).
 #'
 #' @return Named list population -> logical vector over the rows of
 #'   \code{data}; empty when a channel is missing or the boundary is empty.
@@ -714,6 +715,8 @@ boundary.drift <- function( gate.def, boundary, reference ) {
 #' @param sample Sample of each event.  Upper edges of another population are
 #'   calculated on each sample and combined (\code{\link{edge.over.samples}});
 #'   \code{NULL} calculates them on all events together.
+#'   The gate of transitional B cells is calculated on the samples that hold
+#'   memory B cells (\code{\link{add.transitional.outline}}).
 #'
 #' @return Gating result (see the file header of \code{gate_application.R}).
 #'
@@ -806,6 +809,9 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
                     b <- calculate.gate( own, res$gate.def, ctx, trained = result$boundaries )
                     b <- add.tissue.outlines( eff, b, parent.data, tissue[ parent.idx ], ref )
                     b <- add.bright.outline( eff, b, parent.data, ref )
+                    diagonal <- add.transitional.outline( eff, b, data, result, by.name, sample, ref )
+                    b <- diagonal$boundary
+                    ctx$notes <- c( ctx$notes, diagonal$note )
                     notes <- c( notes, ctx$notes )
                     if ( length( notes ) ) status$message <- paste( notes, collapse = "; " )
                     b

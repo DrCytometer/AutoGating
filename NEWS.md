@@ -25,6 +25,12 @@
   the model before training. The choice stays when you train the gates again. New dependency: the `diptest` package.
 * Mouse eosinophils are kept out of the macrophages where Siglec F is stained. Siglec F+ cells stay
   only if they carry CD64, as alveolar macrophages do. Gut macrophages must be Siglec F-.
+* Human transitional B cells are gated with a diagonal cut on CD24 and CD38, in gates built from
+  marker names with Naïve B cell in the same plan. The cut is the upper edge of the naive B cells
+  (IgD+CD27-) along their own slope, calculated on the samples in which at least 2% of the B cells are
+  switched memory (IgD-CD27+). Foetal and cord blood samples are gated with the cut of the adult ones,
+  as nearly all their naive B cells are transitional. Without an adult sample the gate has its two
+  straight thresholds, with a note. The shape is that of openCyto.
 * CD103 and CD11b subsets of gut dendritic cells, and a preset with them: gut macrophages and
   dendritic cells.
 

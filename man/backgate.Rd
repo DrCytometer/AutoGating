@@ -52,8 +52,9 @@ thresholds that a marker rule settles are not moved.  The moves are kept in the 
 added to the calculated threshold whenever the gate is calculated.  Earlier
 moves of the gates in \code{gates} are discarded first.
 
-The ellipse of a small population (\code{\link{add.bright.outline}}) is drawn
-after the last round and moves no threshold.
+The ellipse of a small population (\code{\link{add.bright.outline}}) and the diagonal
+gate of transitional B cells (\code{\link{add.transitional.outline}}) are drawn
+after the last round and move no threshold.
 
 Models from \code{\link{build.gating.model}} have
 \code{metadata$backgating = TRUE}, and \code{\link{define.gates}} then trains

@@ -302,8 +302,9 @@ gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL, ti
     top.vjust <- if ( histogram ) 1.2 else 1
     outline.label <- function( p, poly ) {
         if ( histogram ) return( invisible() )
+        poly <- cbind( clamp( poly[ , 1 ], lim.x ), clamp( poly[ , 2 ], lim.y ) )       # the part in view
         top <- max( poly[ , 2 ] )
-        x <- clamp( mean( range( poly[ , 1 ] ) ), lim.x )
+        x <- mean( range( poly[ , 1 ] ) )
         if ( top + 0.12 * diff( lim.y ) < lim.y[ 2 ] )
             add.label( p, x, top + inset.y, 0.5, 0 )
         else

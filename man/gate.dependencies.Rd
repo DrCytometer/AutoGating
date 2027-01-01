@@ -11,7 +11,8 @@ gate.dependencies(gate.def)
 }
 \value{
 Character vector: parent, replicate origin, and the gates or
-reference populations its replicated thresholds come from.
+reference populations its replicated thresholds and its diagonal outline
+(\code{\link{add.transitional.outline}}) come from.
 }
 \description{
 Gates a gate depends on

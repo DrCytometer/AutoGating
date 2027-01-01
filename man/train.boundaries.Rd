@@ -50,7 +50,9 @@ its own (\code{\link{set.tail.fraction}}).  \code{NULL} is the default,
 
 \item{sample}{Sample of each event.  Upper edges of another population are
 calculated on each sample and combined (\code{\link{edge.over.samples}});
-\code{NULL} calculates them on all events together.}
+\code{NULL} calculates them on all events together.
+The gate of transitional B cells is calculated on the samples that hold
+memory B cells (\code{\link{add.transitional.outline}}).}
 }
 \value{
 Gating result; status source "trained" for every calculated gate.

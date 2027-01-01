@@ -125,6 +125,12 @@ In the figure, nearly all conventional CD4 T cells carry CD28, so they have no n
 
 A few populations form an island that two thresholds describe badly. Human plasmablasts, and CD45low macrophages in mouse tissue, are found with an ellipse where they stand apart, and by thresholds where they do not. This is decided once for the whole training set. The model stores both, so programs that do not know the ellipse use the thresholds.
 
+## Diagonal gate of transitional B cells
+
+Human transitional B cells are CD24 high and CD38 high, but not a population apart: both markers fall together as the cells mature. Two straight cuts go through that slope. Where the plan also has the naïve B cells (IgD+CD27-), the gate is cut across the slope instead, at the upper edge of the naïve cells, then straight up and straight to the right. The shape is that of openCyto (Finak et al. 2014).
+
+In foetal and cord blood nearly all naïve B cells are transitional, so the cut is calculated only on samples in which at least 2% of the B cells are switched memory cells (IgD-CD27+), and then holds for every sample. Train such samples together with adult ones. Without an adult sample the two straight thresholds are used, and the status of the gate says so. Which adults are in the training set matters: samples of pregnant women have more cells near the cut, which moves it up.
+
 ## Shapes as drawn
 
 Any imported or drawn shape can be used without changing it (algorithm `imported`). It is then the same on every sample, like a gate in FlowJo. Keep a shape when no calculated gate reproduces it. It will not adapt when you train the model on a new batch, so check it on each one.

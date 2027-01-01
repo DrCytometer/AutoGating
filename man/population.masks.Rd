@@ -19,7 +19,8 @@ population.masks(gate.def, boundary, data, axis.limits = NULL, tissue = NULL)
 (\code{\link{sample.tissue}}).  Where a population has an outline for a
 tissue (\code{\link{add.tissue.outlines}}), it replaces the thresholds for
 the events of that tissue; so does the one outline for all tissues that a
-bright population can have (\code{\link{add.bright.outline}}).}
+bright population can have (\code{\link{add.bright.outline}}), and the
+diagonal gate of transitional B cells (\code{\link{add.transitional.outline}}).}
 }
 \value{
 Named list population -> logical vector over the rows of

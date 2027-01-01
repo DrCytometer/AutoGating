@@ -134,6 +134,8 @@ Only gates made from population names are treated in this way. Converted and dra
 
 **Plasmablasts.** Human plasmablasts are few and lie as a cloud on CD27 and CD38. A two-dimensional mixture is fitted to the CD27+ B cells, and the ellipse that holds 95% of the plasmablast component is the gate. It is used only if at least 40% of the cells inside belong to that component, and if the cloud is less dense at its lower edge than at its centre. Otherwise two thresholds are used.
 
+**Transitional B cells.** The naïve B cells of all samples with at least 2% switched memory B cells are taken together. The direction $u$ in which CD24 and CD38 rise together is $(s_{CD24}, s_{CD38})$, scaled to length 1, with $s$ the standard deviations of the densest half of them. Their principal axis is not used, as it can point anywhere where the cells form a nearly round cloud. The cut is at the upper edge of the projections $x \cdot u$: the peak plus $z_{0.99}$ times the spread read on its upper side at half height. Across $u$, the cut is $\pm\sqrt{\chi^2_{2,\,0.9}}$ median absolute deviations wide. From its upper left end the gate runs straight up, and from its lower right end straight to the right.
+
 ## 12. Stability
 
 The donors are divided at random into two halves. A gate calculated on each half selects the cells $A$ and $B$ out of the same events. The overlap is
