@@ -36,7 +36,7 @@ Description:
     of every gate as applied and of the differences between groups.
     Instrument-specific parameter profiles are provided for the BD
     FACSymphony and LSRFortessa, Cytek Aurora, and Sony ID7000 cytometers.
-License: MIT + file LICENSE
+License: AGPL (>= 3)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends:

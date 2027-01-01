@@ -37,6 +37,8 @@
 
 ## Changed
 
+* The licence is now the GNU Affero General Public License, version 3 or later, the same as that of
+  AutoSpectral, which the package uses. Versions up to 0.5.2 stay under the MIT licence.
 * Three thresholds of gates built from marker names. Models built before keep their
   thresholds until they are built again.
     * A threshold borrowed from other lymphocytes is compared with the cells it divides. If

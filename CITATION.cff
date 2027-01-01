@@ -19,7 +19,7 @@ authors:
   - family-names: Liston
     given-names: Adrian
     orcid: "https://orcid.org/0000-0002-6272-4085"
-license: MIT
+license: AGPL-3.0-or-later
 repository-code: "https://github.com/DrCytometer/AutoGating"
 url: "https://drcytometer.github.io/AutoGating/"
 keywords:
