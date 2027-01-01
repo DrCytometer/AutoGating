@@ -23,6 +23,13 @@
   stained. A message names the marker and tells when another one is better in a single tissue.
   To let each tissue have its own, give the tissue as batch and start `define.gates.by.batch()` from
   the model before training. The choice stays when you train the gates again. New dependency: the `diptest` package.
+* The mouse macrophage gate can differ between tissues. Where the gate of all tissues misses more
+  than half of the cells that carry the best macrophage marker of one tissue, that tissue gets its own
+  leading marker and its own two cuts, such as CD64 in the lung. This needs the tissue in the file
+  names, at least 200 cells to compare and a marker that divides them clearly.
+  All samples of a tissue share them. Other tissues keep the gate of all tissues together, and all other
+  gates stay the same in every tissue. A message lists the tissues. `compare.batch.gates()` lists the
+  cuts of all tissues together only.
 * Mouse eosinophils are kept out of the macrophages where Siglec F is stained. Siglec F+ cells stay
   only if they carry CD64, as alveolar macrophages do. Gut macrophages must be Siglec F-.
 * Human transitional B cells are gated with a diagonal cut on CD24 and CD38, in gates built from

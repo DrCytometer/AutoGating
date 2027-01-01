@@ -94,3 +94,97 @@ test_that( "a marker with one peak does not lead because a tissue has many cells
     compared$together <- c( 4, 1 )
     expect_equal( best.lead.marker( compared ), "CD64" )
 } )
+
+# Lung: CD64 high, F4/80 dim macrophages; spleen: F4/80 bright, CD64 dim ones; blood: none.
+tissue.cells <- function() {
+    low <- rep( .2, 5 )
+    lung <- cells( list( CD64 = c( low[ 1:4 ], .7 ), `F4/80` = low ) )
+    spleen <- cells( list( CD64 = c( low[ 1:4 ], .3 ), `F4/80` = c( low[ 1:4 ], .7 ) ) )
+    blood <- cells( list( CD64 = low, `F4/80` = low ), n = c( 2000, 2000, 1000, 2000, 0 ) )
+    n <- c( nrow( lung$x ), nrow( spleen$x ), nrow( blood$x ) )
+    list( x = rbind( lung$x, spleen$x, blood$x ), tissue = rep( c( "Lung", "Spleen", "Blood" ), n ),
+          mac = c( lung$mac, n[ 1L ] + spleen$mac ) )
+}
+
+test_that( "a tissue whose macrophages the gate of all tissues misses has its own marker and cuts", {
+    d <- tissue.cells()
+    map <- panel( "CD64", "F4/80" )
+    fit <- suppressMessages( backgate( macrophage.model( map ), d$x, tissue = d$tissue ) )
+    gate <- macrophage.gate( fit$model$gate.definitions )
+    expect_equal( gate$gate.param$lead$tissues, list( Lung = "CD64", Spleen = "F4/80" ) )
+    cuts <- fit$result$boundaries$Macrophage$Macrophage$tissue.cuts
+    expect_equal( lapply( cuts, `[`, c( "tissue", "channel.x" ) ), list( list( tissue = "Lung", channel.x = "CD64" ) ) )
+    found <- fit$result$events$Macrophage$Macrophage
+    for ( t in c( "Lung", "Spleen" ) ) {
+        of <- which( d$tissue == t )
+        expect_gt( mean( intersect( d$mac, of ) %in% found ), 0.9 )
+        expect_gt( mean( intersect( found, of ) %in% d$mac ), 0.95 )
+    }
+
+    # A sample of one tissue takes its cuts from the model, and one of unknown tissue the shared ones.
+    defs <- fit$model$gate.definitions
+    alone <- function( t, mode = "fixed" ) run.gating( defs, d$x[ d$tissue == "Lung", ], reference = fit$result$boundaries, default.mode = mode, tissue = t )
+    expect_equal( alone( "Lung" )$events$Macrophage$Macrophage, intersect( found, which( d$tissue == "Lung" ) ) )
+    expect_equal( alone( "Lung", "recalculate" )$boundaries$Macrophage$Macrophage$tissue.cuts, cuts )
+    shared <- lapply( fit$result$boundaries, lapply, function( e ) { e$tissue.cuts <- NULL; e } )
+    expect_equal( alone( NULL )$events$Macrophage, run.gating( defs, d$x[ d$tissue == "Lung", ], reference = shared )$events$Macrophage )
+} )
+
+test_that( "only tissues whose macrophages the gate of all tissues misses have cuts of their own", {
+    low <- rep( .2, 5 )
+    high <- c( low[ 1:4 ], .7 )
+    lung <- cells( list( CD64 = high, `F4/80` = low ) )$x
+    with.cuts <- function( liver ) {
+        fit <- suppressMessages( backgate( macrophage.model( panel( "CD64", "F4/80" ) ), rbind( lung, liver ), tissue = rep( c( "Lung", "Liver" ), each = nrow( lung ) ) ) )
+        vapply( fit$result$boundaries$Macrophage$Macrophage$tissue.cuts, `[[`, "", "tissue" )
+    }
+    expect_length( with.cuts( cells( list( CD64 = c( low[ 1:4 ], .6 ), `F4/80` = low ) )$x ), 0L )
+    # F4/80 of the liver macrophages sets a cut above that of the lung macrophages.
+    expect_equal( with.cuts( cells( list( CD64 = high, `F4/80` = high ) )$x ), "Lung" )
+} )
+
+test_that( "events of one tissue, or without a tissue, have one gate", {
+    d <- cells( list( CD64 = c( rep( .2, 4 ), .7 ), `F4/80` = rep( .2, 5 ) ) )
+    for ( t in list( NULL, rep( "Lung", nrow( d$x ) ), rep( "", nrow( d$x ) ) ) ) {
+        fit <- suppressMessages( backgate( macrophage.model( panel( "CD64", "F4/80" ) ), d$x, tissue = t ) )
+        expect_null( fit$result$boundaries$Macrophage$Macrophage$tissue.cuts )
+    }
+} )
+
+test_that( "the cuts of a tissue follow the channels, the scales and the file of a model", {
+    gate <- list( gate.name = "Macrophage", gate.type = "2dsep", gate.marker.x = "CD64", gate.marker.y = "F4/80",
+                  populations = list( Macrophage = list( label = "Macrophage", region = "x+y+" ) ) )
+    entry <- list( threshold.x = .5, threshold.y = .5, region = "x+y+",
+                   tissue.cuts = list( list( tissue = "Lung", channel.x = "CD206", channel.y = "CD64", threshold.x = .4, threshold.y = .3 ) ) )
+    model <- list( gate.definitions = list( gate ), trained.boundaries = list( Macrophage = list( Macrophage = entry ) ) )
+    renamed <- rename.model.channels( model, c( CD206 = "PE-A", CD64 = "APC-A" ) )
+    expect_setequal( intersect( model.channels( renamed ), c( "PE-A", "APC-A" ) ), c( "PE-A", "APC-A" ) )
+    expect_equal( renamed$trained.boundaries$Macrophage$Macrophage$tissue.cuts[[ 1L ]]$channel.x, "PE-A" )
+    expect_equal( entry.from.json( jsonlite::fromJSON( jsonlite::toJSON( entry.to.json( entry ), auto_unbox = TRUE ), simplifyVector = FALSE ) )$tissue.cuts, entry$tissue.cuts )
+    to <- function( top ) lapply( list( CD64 = 1, `F4/80` = 1, CD206 = 1 ), function( x ) list( id = 0L, scale.t = top, linear.a = 0 ) )
+    moved <- remap.boundaries( list( gate ), model$trained.boundaries, to( 1 ), to( 2 ) )$boundaries$Macrophage$Macrophage$tissue.cuts[[ 1L ]]
+    expect_equal( unlist( moved[ c( "threshold.x", "threshold.y" ) ] ), c( threshold.x = .2, threshold.y = .15 ), tolerance = 1e-6 )
+    x <- cbind( CD64 = c( .35, .2, .6 ), `F4/80` = c( .1, .9, .6 ), CD206 = c( .6, .6, .1 ) )
+    inside <- function( t, data = x ) population.masks( gate, model$trained.boundaries$Macrophage, data, tissue = t )$Macrophage
+    expect_equal( inside( "Lung" ), c( TRUE, FALSE, FALSE ) )
+    expect_equal( inside( "Spleen" ), c( FALSE, FALSE, TRUE ) )
+    expect_equal( inside( c( "Lung", "Spleen", "Spleen" ) ), c( TRUE, FALSE, TRUE ) )
+    expect_equal( inside( "Lung", x[ , 1:2 ] ), c( FALSE, FALSE, TRUE ) )      # CD206 is not in the data
+} )
+
+test_that( "figures show the cuts of a tissue", {
+    gate <- list( gate.name = "Macrophage", gate.type = "2dsep", gate.marker.x = "F4/80", gate.marker.y = "CD64",
+                  populations = list( Macrophage = list( label = "Macrophage", region = "x+y+" ) ) )
+    entries <- list( Macrophage = list( threshold.x = .5, threshold.y = .6, region = "x+y+",
+                     tissue.cuts = list( list( tissue = "Lung", channel.x = "CD64", channel.y = "F4/80", threshold.x = .4, threshold.y = .3 ) ) ) )
+    drawn <- function( tissue ) gate.annotations( gate, entries, c( "F4/80", "CD64" ), c( 0, 1 ), c( 0, 1 ), tissue )
+    lung <- drawn( c( "Lung", "Spleen" ) )
+    expect_equal( lung$paths$x, c( .3, .3, 1 ) )
+    expect_equal( lung$paths$y, c( 1, .4, .4 ) )
+    expect_equal( lung$lines$at, c( .5, .6 ) )
+    expect_equal( nrow( drawn( "Spleen" )$paths ), 0L )
+    local <- gate.in.tissue( gate, entries, "Lung" )
+    expect_equal( local$gate.def$gate.marker.x, "CD64" )
+    expect_equal( local$boundary$Macrophage$threshold.x, .4 )
+    expect_null( gate.in.tissue( gate, entries, "Spleen" ) )
+} )

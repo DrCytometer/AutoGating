@@ -261,7 +261,8 @@ figure.channels <- function( gate.def, boundary ) {
 #' with region "outside" is labelled in a plot corner the polygon leaves
 #' out.  Outlines that replace the thresholds in some tissues
 #' (\code{\link{add.tissue.outlines}}) are drawn with the name of the tissue
-#' where several are shown.
+#' where several are shown, and so are the cuts of the macrophage gate in single
+#' tissues (\code{\link{add.tissue.cuts}}) when events of several tissues are drawn.
 #'
 #' @param gate.def Effective gate definition.
 #' @param boundary Boundary entries as applied (with \code{fraction}).
@@ -392,6 +393,13 @@ gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL, ti
         if ( length( outlines ) > 1L && nzchar( o$tissue ) )
             labels[ nrow( labels ) + 1L, ] <- list( clamp( max( poly[ , 1 ] ), lim.x ), clamp( max( poly[ , 2 ] ), lim.y ), o$tissue, 0, 0 )
     }
+    for ( cut in first$tissue.cuts ) {
+        at <- match( chans, c( cut$channel.x, cut$channel.y ) )
+        if ( anyNA( at ) || length( tissue ) && !( cut$tissue %in% tissue ) ) next
+        from <- unlist( cut[ c( "threshold.x", "threshold.y" ) ] )[ at ]
+        add.path( c( from[ 1L ], from[ 1L ], lim.x[ 2L ] ), c( lim.y[ 2L ], from[ 2L ], from[ 2L ] ), paste( "cuts", cut$tissue ) )
+        labels[ nrow( labels ) + 1L, ] <- list( clamp( from[[ 1L ]], lim.x ), clamp( from[[ 2L ]], lim.y ), cut$tissue, 0, 0 )
+    }
     everywhere <- length( outlines ) == 1L && outlines[[ 1L ]]$tissue == ag.every.tissue
     if ( ( everywhere || length( tissue ) && length( outlines ) == length( tissue ) ) && length( outlined ) == length( boundary ) ) {
         for ( p in outlined ) outline.label( p, outlines[[ 1L ]]$boundary )
@@ -455,6 +463,11 @@ gate.figure <- function( gate.def, result, data, axes, ap, title = NULL, seed = 
     rows <- result$parent.events[[ name ]]
     if ( length( boundary ) == 0L || is.null( rows ) )
         return( NULL )
+    local <- gate.in.tissue( gate.def, boundary, result$tissue )
+    if ( !is.null( local ) && all( gate.channels( local$gate.def ) %in% colnames( data ) ) ) {
+        gate.def <- local$gate.def
+        boundary <- local$boundary
+    }
     chans <- figure.channels( gate.def, boundary )
     if ( length( chans ) == 0L || !all( chans %in% names( axes ) ) || !all( chans %in% colnames( data ) ) )
         return( NULL )

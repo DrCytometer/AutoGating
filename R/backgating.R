@@ -672,6 +672,7 @@ backgate <- function( model, data, transforms = model$transforms, done = NULL, b
     }
     for ( g in names( late ) ) defs[[ g ]]$gate.param$outline <- late[[ g ]]
     if ( length( late ) ) result <- fit()
+    report.tissue.cuts( Filter( function( g ) !( g$gate.name %in% names( done ) ), unname( defs ) ), result$boundaries )
 
     for ( g in free ) for ( axis in backgated.axes( defs[[ g ]] ) ) {
         shift <- threshold.shift( axis, defs[[ g ]]$gate.param )

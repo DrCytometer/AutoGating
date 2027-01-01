@@ -104,6 +104,8 @@ edge.clamped <- function( values, limits ) {
 #'   the events of that tissue; so does the one outline for all tissues that a
 #'   bright population can have (\code{\link{add.bright.outline}}), and the
 #'   diagonal gate of transitional B cells (\code{\link{add.transitional.outline}}).
+#'   The macrophage gate can have other channels and thresholds in a tissue
+#'   (\code{\link{add.tissue.cuts}}).
 #'
 #' @return Named list population -> logical vector over the rows of
 #'   \code{data}; empty when a channel is missing or the boundary is empty.
@@ -146,7 +148,15 @@ population.masks <- function( gate.def, boundary, data, axis.limits = NULL, tiss
             r <- if ( p %in% names( regions ) ) regions[[ p ]] else "x+y+"
             masks[[ p ]] <- quadrant.mask( r, above.x, above.y )
         }
-        return( outline.masks( masks, boundary, x, data[ , chans[ 2 ] ], tissue ) )
+        masks <- outline.masks( masks, boundary, x, data[ , chans[ 2 ] ], tissue )
+        for ( cut in first$tissue.cuts ) {
+            rows <- which( rep_len( tissue %||% "", n ) == cut$tissue )
+            local <- gate.in.tissue( gate.def, boundary, cut$tissue )
+            if ( length( rows ) == 0L || !all( gate.channels( local$gate.def ) %in% colnames( data ) ) ) next
+            own <- population.masks( local$gate.def, local$boundary, data[ rows, , drop = FALSE ], axis.limits )
+            for ( p in names( own ) ) masks[[ p ]][ rows ] <- own[[ p ]]
+        }
+        return( masks )
     }
 
     x <- edge.clamped( data[ , chans[ 1 ] ], axis.limits[[ chans[ 1 ] ]] )
@@ -849,6 +859,7 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
                     b <- calculate.gate( own, res$gate.def, ctx, trained = result$boundaries )
                     b <- add.tissue.outlines( eff, b, parent.data, tissue[ parent.idx ], ref )
                     b <- add.bright.outline( eff, b, parent.data, ref )
+                    b <- add.tissue.cuts( eff, b, data, result, tissue, ref )
                     diagonal <- add.transitional.outline( eff, b, data, result, by.name, sample, ref )
                     b <- diagonal$boundary
                     ctx$notes <- c( ctx$notes, diagonal$note )

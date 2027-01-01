@@ -13,7 +13,10 @@
 #                       sloped thresholds are n x 2 matrices and missing
 #                       thresholds NA; an entry may have outlines, a list of
 #                       tissue and boundary, which replace the thresholds in
-#                       samples of that tissue (see dim_outline.R)
+#                       samples of that tissue (see dim_outline.R), or
+#                       tissue.cuts, a list of tissue, channel.x, channel.y,
+#                       threshold.x and threshold.y, the channels and thresholds
+#                       in samples of that tissue (see lead_marker.R)
 #   channel.map         channel -> antigen
 #   transforms          channel -> transform parameters (see transform.R);
 #                       the transforms the boundaries are in
@@ -102,6 +105,8 @@ entry.from.json <- function( e ) {
         e[[ "shape.channels" ]] <- as.character( unlist( e[[ "shape.channels" ]] ) )
     if ( length( e[[ "outlines" ]] ) )
         e[[ "outlines" ]] <- lapply( e[[ "outlines" ]], entry.from.json )
+    if ( length( e[[ "tissue.cuts" ]] ) )
+        e[[ "tissue.cuts" ]] <- lapply( e[[ "tissue.cuts" ]], entry.from.json )
     e
 }
 
@@ -121,6 +126,8 @@ entry.to.json <- function( e ) {
         e[[ "shape.channels" ]] <- as.list( e[[ "shape.channels" ]] )
     if ( length( e[[ "outlines" ]] ) )
         e[[ "outlines" ]] <- lapply( unname( e[[ "outlines" ]] ), entry.to.json )
+    if ( length( e[[ "tissue.cuts" ]] ) )
+        e[[ "tissue.cuts" ]] <- unname( e[[ "tissue.cuts" ]] )
     rename.keys( e, r.to.json.key )
 }
 
@@ -177,7 +184,8 @@ gate.to.json <- function( g ) {
 #' @return Character vector of channel names.
 #' @keywords internal
 model.channels <- function( model ) {
-    shapes <- function( entries ) unlist( lapply( entries, function( e ) e[[ "shape.channels" ]] ) )
+    shapes <- function( entries ) unlist( lapply( entries, function( e )
+        c( e[[ "shape.channels" ]], lapply( e$tissue.cuts, `[`, c( "channel.x", "channel.y" ) ) ) ) )
     ch <- c( unlist( lapply( model$gate.definitions, function( g )
                  c( referenced.channels( g ), shapes( g[[ "template.original" ]] ) ) ) ),
              unlist( lapply( model$trained.boundaries, shapes ) ),
@@ -202,6 +210,10 @@ rename.model.channels <- function( model, to ) {
     rn.entries <- function( entries ) lapply( entries, function( e ) {
         if ( !is.null( e[[ "shape.channels" ]] ) )
             e[[ "shape.channels" ]] <- rn( e[[ "shape.channels" ]] )
+        e$tissue.cuts <- if ( length( e$tissue.cuts ) ) lapply( e$tissue.cuts, function( cut ) {
+            cut[ c( "channel.x", "channel.y" ) ] <- lapply( cut[ c( "channel.x", "channel.y" ) ], rn )
+            cut
+        } )
         e
     } )
     model$gate.definitions <- lapply( model$gate.definitions, function( g ) {

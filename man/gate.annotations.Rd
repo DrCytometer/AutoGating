@@ -34,7 +34,8 @@ top of the plot).  A free gate's polygon is drawn once; a population
 with region "outside" is labelled in a plot corner the polygon leaves
 out.  Outlines that replace the thresholds in some tissues
 (\code{\link{add.tissue.outlines}}) are drawn with the name of the tissue
-where several are shown.
+where several are shown, and so are the cuts of the macrophage gate in single
+tissues (\code{\link{add.tissue.cuts}}) when events of several tissues are drawn.
 }
 \details{
 Lines, outlines and labels of a gate figure

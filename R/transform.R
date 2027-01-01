@@ -286,6 +286,15 @@ remap.boundaries <- function( gate.defs, boundaries, src.params, dst.params,
             shape <- unlist( e[[ "shape.channels" ]] )
             shape <- shape[ vapply( shape, has.value, logical( 1 ) ) ]
             convs <- lapply( if ( length( shape ) ) shape else chans, converter )
+            e$tissue.cuts <- if ( length( e$tissue.cuts ) ) lapply( e$tissue.cuts, function( cut ) {
+                for ( axis in c( "x", "y" ) ) {
+                    convert <- converter( cut[[ paste0( "channel.", axis ) ]] )
+                    key <- paste0( "threshold.", axis )
+                    if ( !is.null( convert ) ) cut[[ key ]] <- convert( cut[[ key ]] )
+                }
+                cut
+            } )
+            entries[[ p ]] <- e
             if ( all( vapply( convs, is.null, logical( 1 ) ) ) )
                 next
             for ( k in 1:2 ) {

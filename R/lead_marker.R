@@ -28,11 +28,21 @@
 # marker it leaves none out.
 # Where no marker has two groups, a gate of CD64 and F4/80 stays as the marker rules
 # set it, and one with CD206 is led by its classical marker.
+#
+# The markers differ between tissues in brightness, so the gate of all tissues can miss the
+# macrophages of one: F4/80 on spleen cells sets a cut above the dim F4/80 of
+# alveolar macrophages.  A tissue in which a marker meets both conditions by itself has its
+# own lead marker and its own two cuts (tissue.cuts in the boundary entries) where the gate of
+# all tissues misses more than a share (missed) of the cells that carry this marker.
+# Otherwise, and in tissues without such a marker, with too few cells or of unknown kind, the
+# gate of all tissues holds.
 # A choice is kept: gates trained again, or for another batch, have the same markers.
 #
 # Settings:
 #   level       significance level of the dip test
 #   apart       smallest distance of the two components (Ashman's D)
+#   missed      largest share of the cells with a tissue's own marker that the gate of all
+#               tissues may miss
 #   close       smallest mean statistic that competes, as a share of the highest
 #   min.events  fewest cells of a tissue
 #   max.events  most cells of a tissue that are tested
@@ -41,6 +51,7 @@ ag.lead <- list(
     classical  = c( "CD64", "F4/80" ),
     level      = 0.01,
     apart      = 2.5,
+    missed     = 0.5,
     close      = 0.75,
     min.events = 200L,
     max.events = 20000L
@@ -62,7 +73,8 @@ ag.lead <- list(
 #'
 #' @return The gate definitions, those concerned with \code{gate.param$lead}: the
 #'   \code{channels} of the markers and the \code{population} they are compared on.
-#'   Training adds the chosen \code{marker}.
+#'   Training adds the chosen \code{marker} and, as \code{tissues}, the marker that
+#'   divides the cells best in each tissue.
 #'
 #' @keywords internal
 give.lead.marker <- function( gate.defs, types, stained, species ) {
@@ -170,6 +182,155 @@ best.lead.marker <- function( compared ) {
 }
 
 
+#' Lead marker of each tissue
+#'
+#' @title Tissue Lead Markers
+#'
+#' @param compared Result of \code{\link{compare.lead.markers}}.
+#'
+#' @return Character vector named by tissue, with the tissues in which a marker has two
+#'   groups; empty where the events are of one tissue only.
+#'
+#' @keywords internal
+tissue.lead.markers <- function( compared ) {
+    if ( length( unique( compared$tissue ) ) < 2L ) return( character( 0 ) )
+    compared$together <- compared$apart
+    own <- vapply( split( compared, compared$tissue ), best.lead.marker, character( 1 ) )
+    own[ !is.na( own ) & nzchar( names( own ) ) ]
+}
+
+
+#' Second marker of the macrophage gate
+#'
+#' @title Second Marker
+#'
+#' @param lead Lead marker.
+#' @param markers Markers that are stained.
+#'
+#' @return Name of the marker, a classical one where there is another.
+#'
+#' @keywords internal
+second.marker <- function( lead, markers )
+    setdiff( intersect( c( ag.lead$classical, "CD206" ), markers ), lead )[ 1L ]
+
+
+#' Cuts of the macrophage gate in single tissues
+#'
+#' @title Add Tissue Cuts
+#'
+#' @description
+#' Calculates the two cuts of each tissue that has a lead marker of its own
+#' (\code{gate.param$lead$tissues}), on the cells of that tissue in the population that the
+#' markers are compared on, where the gate of all tissues misses these cells.  A gate with a
+#' stored boundary keeps its cuts, so that a single sample never sets them, and a gate with a
+#' threshold set by hand has none.
+#'
+#' @param gate.def Effective gate definition.
+#' @param boundary Boundary entries of the gate.
+#' @param data Event matrix.
+#' @param result Gating result so far.
+#' @param tissue Tissue of each event, or \code{NULL}.
+#' @param reference Boundary entries calculated before, or \code{NULL}.
+#'
+#' @return The boundary entries, each with \code{tissue.cuts}: a list with \code{tissue},
+#'   \code{channel.x} (the lead marker), \code{channel.y}, \code{threshold.x} and
+#'   \code{threshold.y} for each tissue.
+#'
+#' @keywords internal
+add.tissue.cuts <- function( gate.def, boundary, data, result, tissue = NULL, reference = NULL ) {
+    gp <- gate.def$gate.param
+    lead <- gp$lead
+    if ( length( lead$tissues ) == 0L || length( boundary ) == 0L ||
+         has.value( gp$fixed.threshold.x ) || has.value( gp$fixed.threshold.y ) )
+        return( boundary )
+    if ( length( reference ) ) {
+        for ( p in names( boundary ) ) boundary[[ p ]]$tissue.cuts <- reference[[ 1L ]]$tissue.cuts
+        return( boundary )
+    }
+    cuts <- list()
+    shared <- gate.def
+    shared$populations <- list( both = list( region = "x+y+" ) )
+    entry <- boundary[[ 1L ]]
+    entry$region <- "x+y+"
+    all.tissues <- function( rows ) population.masks( shared, list( both = entry ), data[ rows, , drop = FALSE ] )$both
+    channels <- unlist( lead$channels )
+    key <- parse.population.key( lead$population )
+    idx <- result$events[[ key[ 1L ] ]][[ key[ 2L ] ]]
+    for ( t in names( lead$tissues ) ) {
+        first <- lead$tissues[[ t ]]
+        second <- second.marker( first, names( channels ) )
+        use <- unname( channels[ c( first, second ) ] )
+        rows <- idx[ tissue[ idx ] %in% t ]
+        if ( length( rows ) < ag.lead$min.events || !all( use %in% colnames( data ) ) ) next
+        x <- data[ rows, use[ 1L ] ]
+        tx <- threshold.mixture( x[ is.finite( x ) ], 2L )
+        if ( !is.finite( tx ) || mean( all.tissues( rows[ which( x >= tx ) ] ) ) >= 1 - ag.lead$missed ) next
+        positive <- data[ rows[ which( x >= tx ) ], use[ 2L ] ]
+        ty <- if ( second %in% ag.lead$classical ) threshold.parted( positive ) else
+            threshold.positive.tail( positive[ is.finite( positive ) ], ag.resident$below )
+        if ( is.finite( ty ) )
+            cuts[[ length( cuts ) + 1L ]] <- list( tissue = t, channel.x = use[ 1L ], channel.y = use[ 2L ],
+                                                   threshold.x = tx, threshold.y = ty )
+    }
+    if ( length( cuts ) ) for ( p in names( boundary ) ) boundary[[ p ]]$tissue.cuts <- cuts
+    boundary
+}
+
+
+#' Message on the macrophage gate in single tissues
+#'
+#' @title Report Tissue Cuts
+#'
+#' @param gate.defs List of gate definitions, trained.
+#' @param boundaries Trained boundaries.
+#'
+#' @return \code{NULL}, invisibly.
+#'
+#' @keywords internal
+report.tissue.cuts <- function( gate.defs, boundaries ) {
+    gates <- Filter( function( g ) length( g$gate.param$lead$tissues ) > 0L && length( boundaries[[ g$gate.name ]] ) > 0L, gate.defs )
+    if ( length( gates ) == 0L ) return( invisible( NULL ) )
+    lead <- gates[[ 1L ]]$gate.param$lead
+    own <- unlist( lead$tissues )
+    cut <- names( own ) %in% vapply( boundaries[[ gates[[ 1L ]]$gate.name ]][[ 1L ]]$tissue.cuts, `[[`, character( 1 ), "tissue" )
+    named <- function( which ) paste( sprintf( "%s (%s first)", names( own )[ which ], own[ which ] ), collapse = ", " )
+    if ( any( cut ) )
+        message( sprintf( "The macrophage gate of all tissues misses most macrophages of some, which have their own marker and cuts: %s.", named( cut ) ) )
+    other <- !cut & own != lead$marker
+    if ( any( other ) )
+        message( sprintf( "Another macrophage marker separates the cells better in %s. Train such a tissue by itself to use it.", named( other ) ) )
+    invisible( NULL )
+}
+
+
+#' A gate as it holds in one tissue
+#'
+#' @title Gate in Tissue
+#'
+#' @param gate.def Effective gate definition.
+#' @param boundary Boundary entries of the gate.
+#' @param tissue One tissue.
+#'
+#' @return List with \code{gate.def} and \code{boundary}, with the channels and thresholds
+#'   of the tissue (\code{\link{add.tissue.cuts}}), or \code{NULL} where it has none.
+#'
+#' @keywords internal
+gate.in.tissue <- function( gate.def, boundary, tissue ) {
+    if ( length( boundary ) == 0L || length( tissue ) != 1L ) return( NULL )
+    cut <- Filter( function( c ) c$tissue == tissue, boundary[[ 1L ]]$tissue.cuts )
+    if ( length( cut ) == 0L ) return( NULL )
+    cut <- cut[[ 1L ]]
+    gate.def$gate.marker.x <- cut$channel.x
+    gate.def$gate.marker.y <- cut$channel.y
+    boundary <- lapply( boundary, function( e ) {
+        e[ c( "threshold.x", "threshold.y" ) ] <- cut[ c( "threshold.x", "threshold.y" ) ]
+        e[ c( "curve.x", "curve.y", "tissue.cuts" ) ] <- NULL
+        e
+    } )
+    list( gate.def = gate.def, boundary = boundary )
+}
+
+
 #' Choose the lead marker of the macrophage gate
 #'
 #' @title Choose Lead Markers
@@ -177,7 +338,8 @@ best.lead.marker <- function( compared ) {
 #' @description
 #' Compares CD64, F4/80 and CD206, as far as they are stained, on the cells that are
 #' neither lymphocytes nor neutrophils, and lets the one that divides them best lead
-#' the gates marked by \code{\link{give.lead.marker}}.  The rules are in the header of
+#' the gates marked by \code{\link{give.lead.marker}}, in all tissues, and notes
+#' the one that does in each (\code{\link{tissue.lead.markers}}).  The rules are in the header of
 #' \code{lead_marker.R}.
 #'
 #' @param gate.defs List of gate definitions.
@@ -217,6 +379,7 @@ choose.lead.markers <- function( gate.defs, data, transforms = NULL, done = NULL
     compared <- if ( length( idx ) ) compare.lead.markers( data[ idx, , drop = FALSE ], channels, if ( length( tissue ) ) tissue[ idx ] )
     best <- best.lead.marker( compared )
     clear <- !is.na( best )
+    own <- tissue.lead.markers( compared )
     if ( !clear ) {
         used <- names( channels )[ channels %in% unlist( gate.defs[[ marked[ 1L ] ]][ c( "gate.marker.x", "gate.marker.y" ) ] ) ]
         both <- all( used %in% ag.lead$classical )
@@ -226,23 +389,18 @@ choose.lead.markers <- function( gate.defs, data, transforms = NULL, done = NULL
     }
     for ( i in marked ) {
         if ( best != "both" ) {
-            second <- setdiff( intersect( c( ag.lead$classical, "CD206" ), names( channels ) ), best )[ 1L ]
+            second <- second.marker( best, names( channels ) )
             gate.defs[[ i ]] <- lead.gate( gate.defs[[ i ]], channels[[ best ]], channels[[ second ]],
                                            if ( second %in% ag.lead$classical ) "parted" else "below", lead$population )
             if ( !clear ) gate.defs[[ i ]]$gate.param$mixture.cut.x <- "brightest"
         }
         gate.defs[[ i ]]$gate.param$lead$marker <- best
+        gate.defs[[ i ]]$gate.param$lead$tissues <- if ( length( own ) ) as.list( own )
     }
     if ( !clear ) return( list( gate.defs = gate.defs, compared = compared ) )
     dip <- sort( tapply( compared$dip, compared$marker, mean ), decreasing = TRUE )
     message( sprintf( "Macrophages are gated by %s first, which separates them best (dip statistic %s).", best,
                       paste( sprintf( "%s %.3f", names( dip ), dip ), collapse = ", " ) ) )
-    compared$together <- compared$apart
-    own <- vapply( split( compared, compared$tissue ), best.lead.marker, character( 1 ) )
-    own <- own[ !is.na( own ) & own != best & nzchar( names( own ) ) ]
-    if ( length( own ) )
-        message( sprintf( "Another marker separates them better in %s. Train such a tissue by itself to use it.",
-                          paste( sprintf( "%s (%s)", names( own ), own ), collapse = ", " ) ) )
     list( gate.defs = gate.defs, compared = compared )
 }
 

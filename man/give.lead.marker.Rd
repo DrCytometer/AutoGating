@@ -18,7 +18,8 @@ give.lead.marker(gate.defs, types, stained, species)
 \value{
 The gate definitions, those concerned with \code{gate.param$lead}: the
 \code{channels} of the markers and the \code{population} they are compared on.
-Training adds the chosen \code{marker}.
+Training adds the chosen \code{marker} and, as \code{tissues}, the marker that
+divides the cells best in each tissue.
 }
 \description{
 Marks the macrophage gate, and the gate of the cells that are left without

@@ -20,7 +20,9 @@ population.masks(gate.def, boundary, data, axis.limits = NULL, tissue = NULL)
 tissue (\code{\link{add.tissue.outlines}}), it replaces the thresholds for
 the events of that tissue; so does the one outline for all tissues that a
 bright population can have (\code{\link{add.bright.outline}}), and the
-diagonal gate of transitional B cells (\code{\link{add.transitional.outline}}).}
+diagonal gate of transitional B cells (\code{\link{add.transitional.outline}}).
+The macrophage gate can have other channels and thresholds in a tissue
+(\code{\link{add.tissue.cuts}}).}
 }
 \value{
 Named list population -> logical vector over the rows of

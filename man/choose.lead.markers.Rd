@@ -28,7 +28,8 @@ reported in a message.
 \description{
 Compares CD64, F4/80 and CD206, as far as they are stained, on the cells that are
 neither lymphocytes nor neutrophils, and lets the one that divides them best lead
-the gates marked by \code{\link{give.lead.marker}}.  The rules are in the header of
+the gates marked by \code{\link{give.lead.marker}}, in all tissues, and notes
+the one that does in each (\code{\link{tissue.lead.markers}}).  The rules are in the header of
 \code{lead_marker.R}.
 }
 \details{
