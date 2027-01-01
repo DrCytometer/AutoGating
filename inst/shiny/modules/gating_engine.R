@@ -224,7 +224,7 @@ gating.engine <- function( note, saved = list() ) {
     }
     change.transform <- function( channel, params ) use.transforms( retransform.channel( rv$fcs.setup, channel, params ) )
     take.scales <- function( scales ) use.transforms( import.transform( rv$fcs.setup, scales ) )
-    fit.scales <- function() use.transforms( auto.transform( rv$fcs.setup ) )
+    fit.scales <- function() use.transforms( auto.transform( rv$fcs.setup, model = rv$model ) )
 
     # The trainable gate the events support for each gate still as drawn, and
     # the gating of the training events with all of them.

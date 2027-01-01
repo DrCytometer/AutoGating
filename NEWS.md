@@ -1,3 +1,20 @@
+# AutoGating 0.5.3
+
+## New
+
+* `auto.transform()` now fits the scales on gated cells. It calculates the scatter gates, fits
+  the viability dye on the cells they leave, calculates the viability gate, and fits every other
+  channel on the viable cells. Before, every event was used unless you passed `events`, and dead
+  cells and debris far below zero squashed some channels. A message names the population used.
+  Give `model` to use the gates of your own model, or `events = TRUE` for the old behaviour.
+  Scales, and thresholds trained on them, differ from those of earlier versions.
+* A channel named Viability or Live/Dead counts as the viability dye when the name of the dye is
+  not known, so the viable cells are found as the anchor population in such panels too.
+* `auto.transform( rule = "robust" )` takes the width of each scale from the negative cells nearest
+  zero, so dead cells and debris among the events no longer squash a channel. With
+  `zero.position = 0.2`, zero also sits at the same place on every channel, which makes scales from
+  different instruments comparable. The default rule is unchanged.
+
 # AutoGating 0.5.2
 
 ## New

@@ -9,14 +9,19 @@ auto.transform(
   events = NULL,
   channels = NULL,
   headroom = ag.defaults$auto.w.headroom,
-  samples = NULL
+  samples = NULL,
+  model = NULL,
+  rule = c("percentile", "robust"),
+  zero.position = NULL
 )
 }
 \arguments{
 \item{fcs.setup}{Setup from \code{\link{setup.autogating}}.}
 
-\item{events}{Row indices (or logical) of the events W is fitted on;
-\code{NULL} (default) uses every event.}
+\item{events}{Row indices (or logical) of the events W is fitted on,
+without gating; \code{TRUE} for every event.  \code{NULL} (default)
+gates \code{ap$events.per.sample} events of each sample down to the
+viable cells.}
 
 \item{channels}{Channels to fit (default every logicle channel).}
 
@@ -24,6 +29,15 @@ auto.transform(
 
 \item{samples}{Samples whose events W is fitted on (default every
 loaded sample).}
+
+\item{model}{Gating model whose scatter and viability gates are used
+instead of those made from the panel.  Only without \code{events}.}
+
+\item{rule}{\code{"percentile"} (default), the rule of
+\code{\link{parks.moore.w}}, or \code{"robust"}.}
+
+\item{zero.position}{Place of zero on the display (0 to 1, for example
+0.2), or \code{NULL} (default) to keep M.  Needs \code{rule = "robust"}.}
 }
 \value{
 The setup with \code{fcs.expr.data} and \code{ap$transform},
@@ -34,13 +48,24 @@ fitted channels (\code{\link{retransform.channel}}).
 Sets the logicle width W of every logicle channel of a setup from its
 own events (\code{\link{parks.moore.w}} on the raw values of the
 \code{events}, read per sample), keeping T, M and A, and re-expresses
-all events on the new transforms.  Pass the events of a cells or
-singlets population: off-scale and debris events spread far below zero
-and widen W (Honeychrome fits W on its Singlets or Cells population).
+all events on the new transforms.  By default the events are gated
+first (\code{\link{scaling.events}}), because debris, doublets and dead
+cells spread far below zero and widen W: the scatter gates, then the
+viability gate on the dye's own fitted scale, then every other channel
+fitted on the viable cells.  A message names the population used.
 A channel with no negative population in any sample (under 1\\% of the
 events below zero) is left unchanged, with a message naming it.
 \code{\link{define.gates}} and \code{\link{run.autogating}} convert a
 model's boundaries to these transforms (\code{\link{remap.model}}).
+
+With \code{rule = "robust"}, the spread of the negatives is that of the
+population nearest zero (\code{\link{robust.reference}}) instead of the 5th
+percentile of all events below zero, so dead cells and debris among the
+\code{events} hardly change it.  A channel without negatives then takes
+the median reference of the other channels where that is smaller than its
+own.  With \code{zero.position}, M is fitted too, so that zero and the room
+for the negatives are the same on every fitted channel: use it to compare
+experiments or instruments.
 }
 \details{
 Logicle widths fitted to the data

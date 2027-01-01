@@ -67,7 +67,7 @@ Thresholds are calculated on the scale you see in the plots, not on the raw numb
 There are three ways to set the scales. We recommend them in this order:
 
 1. **Take them from a file that someone has looked at**: a FlowJo workspace, or a SpectroFlo experiment or worksheet.
-2. **Fit them to the data** with `auto.transform()`. The app does this when it loads an experiment without a transformation CSV.
+2. **Fit them to the data** with `auto.transform()`. It gates on scatter first, scales the viability dye, gates the viable cells and fits every other channel on them, because dead cells and debris spread far below zero and make the linear part too wide. The app does this when it loads an experiment without a transformation CSV.
 3. **Set them by hand** on the Transforms page of the app, where you see the effect on any population.
 
 ```{r}

@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: If you use AutoGating, please cite it as below.
 type: software
 title: "AutoGating: Automated Flow Cytometry Gating Pipeline"
-version: 0.5.2
+version: 0.5.3
 abstract: >-
   AutoGating gates flow cytometry data automatically and reproducibly in R.
   Each gate is a rule calculated from the cells, trained on pooled samples and

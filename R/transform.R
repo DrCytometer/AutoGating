@@ -470,6 +470,296 @@ parks.moore.w <- function( x, top, decades, headroom = ag.defaults$auto.w.headro
 }
 
 
+#' Density peak nearest zero
+#'
+#' @title Peak Nearest Zero
+#'
+#' @description
+#' Of the density peaks at least \code{min.height} as high as the highest,
+#' the one nearest zero.  The density is a 512-bin histogram smoothed with a
+#' Gaussian kernel, as in Honeychrome's \code{_peak_nearest_zero}.
+#'
+#' @param y Numeric vector of finite values that are not all equal.
+#' @param min.height Smallest height of a peak, as a fraction of the highest.
+#'
+#' @return Position of the peak.
+#'
+#' @keywords internal
+peak.nearest.zero <- function( y, min.height = ag.defaults$robust.w.peak.min ) {
+    n <- length( y )
+    bins <- 512L
+    low <- min( y )
+    step <- ( max( y ) - low ) / bins
+    counts <- tabulate( pmin( bins, floor( ( y - low ) / step ) + 1L ), bins )
+    centres <- low + ( seq_len( bins ) - 0.5 ) * step
+    sigma <- max( 1, sqrt( mean( ( y - mean( y ) )^2 ) ) * n^-0.2 / step )
+    half <- ceiling( 4 * sigma )
+    kernel <- exp( -0.5 * ( ( -half:half ) / sigma )^2 )
+    kernel <- kernel / sum( kernel )
+    f <- stats::convolve( counts, rev( kernel ), type = "open" )[ half + seq_len( bins ) ]
+    peaks <- which( f > c( -1, f[ -bins ] ) & f >= c( f[ -1L ], -1 ) & f >= min.height * max( f ) )
+    centres[ peaks[ which.min( abs( centres[ peaks ] ) ) ] ]
+}
+
+
+#' Negative population of one sample
+#'
+#' @title Negative Population
+#'
+#' @description
+#' Peak and standard deviation of the negative population of one channel in
+#' one sample.  The peak is the density peak nearest zero on an arcsinh
+#' scale, so the dead cells and debris that compensation throws far below
+#' zero, a peak of their own in some channels, are not taken for it.  The
+#' standard deviation comes from the events just below that peak alone
+#' (\code{\link{negative.spread}}, as in \code{\link{threshold.robust.tail}}),
+#' which outliers hardly move.
+#'
+#' @param a Numeric vector of finite raw values.
+#'
+#' @return Numeric vector with \code{peak} and \code{spread}.
+#'
+#' @keywords internal
+negative.population <- function( a ) {
+    cofactor <- max( stats::quantile( abs( a ), 0.25, names = FALSE ), 1e-6 )
+    peak <- spread <- NaN
+    for ( round in 1:2 ) {      # the second round is on a scale set by the spread itself
+        y <- asinh( a / cofactor )
+        ends <- stats::quantile( y, c( 0.001, 0.999 ), names = FALSE )
+        y <- y[ y >= ends[ 1L ] & y <= ends[ 2L ] ]
+        if ( !( ends[ 2L ] > ends[ 1L ] ) ) break
+        peak <- cofactor * sinh( peak.nearest.zero( y ) )
+        below <- peak - a[ a <= peak ]
+        if ( length( below ) == 0L ) break
+        near <- ag.defaults$robust.w.reach * stats::median( below ) / stats::qnorm( 0.75 )
+        spread <- negative.spread( a[ a >= peak - near ], peak )
+        if ( !isTRUE( spread > 0 ) ) break
+        cofactor <- spread
+    }
+    c( peak = peak, spread = spread )
+}
+
+
+#' Robust negative reference of one channel
+#'
+#' @title Robust Reference
+#'
+#' @description
+#' A stand-in for the magnitude of \code{\link{negative.reference}} that dead
+#' cells, debris and wrongly compensated events hardly move.  A sample's
+#' value is the smaller of two estimates of the 5th percentile of its
+#' negative events: from the standard deviation of its negative population
+#' (\code{\link{negative.population}}), and from the median of its events
+#' below zero, where they are a population.  Dead cells inflate the second,
+#' and a channel in which every cell is bright inflates the first.  The
+#' result is the median over the samples.
+#'
+#' @param x List of numeric vectors of raw values, one per sample (a numeric
+#'   vector is one sample).
+#'
+#' @return List with \code{r}, or \code{NULL} without a sample of enough
+#'   events, and \code{negatives}, \code{FALSE} when no sample has a negative
+#'   population; \code{r} is then an upper bound only.
+#'
+#' @keywords internal
+robust.reference <- function( x ) {
+    if ( !is.list( x ) ) x <- list( x )
+    z <- -stats::qnorm( 0.025 )
+    values <- numeric( 0 )
+    negatives <- FALSE
+    for ( a in x ) {
+        a <- as.numeric( a )
+        a <- a[ is.finite( a ) ]
+        if ( length( a ) < ag.defaults$robust.w.min.events ) next
+        found <- z * negative.population( a )[[ "spread" ]]
+        found <- found[ is.finite( found ) & found > 0 ]
+        neg <- a[ a < 0 ]
+        if ( length( neg ) >= max( ag.defaults$auto.w.min.negative.events,
+                                   ag.defaults$auto.w.min.negative.fraction * length( a ) ) ) {
+            negatives <- TRUE
+            found <- c( found, z * stats::median( -neg ) / stats::qnorm( 0.75 ) )
+        }
+        if ( length( found ) ) values <- c( values, min( found ) )
+    }
+    list( r = if ( length( values ) ) stats::median( values ), negatives = negatives )
+}
+
+
+#' Logicle parameters from a negative reference
+#'
+#' @title Reference to Logicle
+#'
+#' @description
+#' W for a fixed M by the equation of \code{\link{parks.moore.w}}, or, with
+#' \code{zero.position}, both W and M such that zero sits at that place on
+#' the display: \eqn{M = \log_{10}(T / (k r)) / (1 - 2 z)} and \eqn{W = z M}.
+#'
+#' @param r Magnitude of the negative reference.
+#' @param p Transform parameters of the channel (logicle).
+#' @param headroom \eqn{k}.
+#' @param zero.position \eqn{z}, or \code{NULL} to keep M.
+#'
+#' @return \code{p} with the new \code{logicle.w}, and \code{logicle.m} with
+#'   \code{zero.position}.
+#'
+#' @keywords internal
+reference.to.logicle <- function( r, p, headroom, zero.position = NULL ) {
+    decades <- log10( as.numeric( p$scale.t ) / ( headroom * abs( r ) ) )
+    m <- as.numeric( p$logicle.m )
+    if ( is.null( zero.position ) ) {
+        p$logicle.w <- max( 0, min( m / 2, ( m - decades ) / 2 ) )
+        return( p )
+    }
+    p$logicle.m <- max( decades, 1 ) / ( 1 - 2 * zero.position )
+    p$logicle.w <- zero.position * p$logicle.m
+    p
+}
+
+
+#' Scatter and viability gates of a panel
+#'
+#' @title Clean-Up Gates
+#'
+#' @description
+#' The gates from all events down to the viable cells, or to the single cells
+#' or cells in a panel without a viability dye, as
+#' \code{\link{build.gating.model}} makes them.
+#'
+#' @param fcs.setup Setup from \code{\link{setup.autogating}}.
+#'
+#' @return List of gate definitions, or \code{NULL} when the panel has no
+#'   scatter channels to gate on.
+#'
+#' @keywords internal
+clean.up.gates <- function( fcs.setup ) {
+    map <- fcs.setup$fcs.channel.map %||% stats::setNames( nm = colnames( fcs.setup$fcs.expr.data ) )
+    panel <- fcs.setup$fcs.panel
+    species <- detect.species( map, panel )$species
+    if ( is.na( species ) ) species <- "human"
+    for ( type in c( "Viable cells", "Single cells", "Cells" ) ) {
+        model <- tryCatch( suppressMessages( build.gating.model(
+            plan.populations( type, map, panel, species, origin.gates = FALSE ), map, panel, species = species ) ),
+            error = function( e ) NULL )
+        if ( !is.null( model ) ) return( model$gate.definitions )
+    }
+    NULL
+}
+
+
+#' Gates needed to reach one gate
+#'
+#' @title Gates Leading To
+#'
+#' @param gate.defs List of gate definitions.
+#' @param name Name of a gate.
+#'
+#' @return The gate definitions of \code{name} and of every gate it depends
+#'   on (\code{\link{gate.dependencies}}).
+#'
+#' @keywords internal
+gates.leading.to <- function( gate.defs, name ) {
+    by.name <- gates.by.name( gate.defs )
+    found <- character( 0 )
+    open <- name
+    while ( length( open ) ) {
+        found <- c( found, open )
+        open <- setdiff( unlist( lapply( by.name[ open ], gate.dependencies ), use.names = FALSE ), found )
+        open <- intersect( open, names( by.name ) )
+    }
+    gate.defs[ names( by.name ) %in% found ]
+}
+
+
+#' Events that the display scales are fitted on
+#'
+#' @title Scaling Events
+#'
+#' @description
+#' Gates the training events down to the viable cells, so that debris,
+#' doublets and dead cells, which spread far below zero, do not set the
+#' scales.  The scatter gates come first.  The viability dye is then scaled
+#' on the cells they leave (\code{fit}), and the viability gate is
+#' calculated on that scale.
+#'
+#' @param fcs.setup Setup from \code{\link{setup.autogating}}.
+#' @param rows Row indices of the events to gate.
+#' @param model Optional gating model.  Its gates down to its anchor
+#'   population (\code{\link{anchor.population}}) are used, with their stored
+#'   boundaries where it has them; without a model, or one without an anchor
+#'   population, \code{\link{clean.up.gates}}.
+#' @param fit Function of a setup, row indices and channels that returns the
+#'   setup with those channels scaled on those events.
+#'
+#' @return List with \code{fcs.setup} (the viability dye rescaled),
+#'   \code{rows} (the events inside), \code{fitted} (channels scaled already)
+#'   and \code{population} (its name, or \code{NULL} when the events could not
+#'   be gated and \code{rows} are all of them).
+#'
+#' @keywords internal
+scaling.events <- function( fcs.setup, rows, model = NULL, fit = function( fcs.setup, rows, channels ) fcs.setup ) {
+    panel <- fcs.setup$fcs.panel
+    ungated <- list( fcs.setup = fcs.setup, rows = rows, fitted = character( 0 ), population = NULL )
+    done <- list()
+    # A population the user marked as the anchor may lie below gates on
+    # markers without a scale yet.
+    unmarked <- function( gate.defs ) lapply( gate.defs, function( g ) {
+        g$populations <- lapply( g$populations, function( p ) { p$anchor <- NULL; p } )
+        g
+    } )
+    anchor <- if ( !is.null( model ) ) anchor.population( unmarked( model$gate.definitions ), panel )
+    if ( is.null( anchor ) ) model <- NULL
+    if ( !is.null( anchor ) ) {
+        model <- prepare.model( model, fcs.setup )$model
+        gate.defs <- model$gate.definitions
+        done <- model$trained.boundaries
+    } else {
+        gate.defs <- clean.up.gates( fcs.setup )
+        if ( is.null( gate.defs ) ) return( ungated )
+        anchor <- anchor.population( gate.defs, panel )
+        if ( is.null( anchor ) ) return( ungated )
+    }
+    at <- parse.population.key( anchor, vapply( gate.defs, `[[`, "", "gate.name" ) )
+    chain <- gates.leading.to( gate.defs, at[ 1L ] )
+    names( chain ) <- vapply( chain, `[[`, "", "gate.name" )
+    if ( length( missing.gate.channels( chain, colnames( fcs.setup$fcs.expr.data ) ) ) ) return( ungated )
+    done <- done[ intersect( names( done ), names( chain ) ) ]
+    tissue <- unname( sample.tissue( fcs.setup )[ as.character( fcs.setup$fcs.event.sample[ rows ] ) ] )
+    train <- function( fs, gates, done ) {
+        params <- fs$ap$transform.params
+        train.boundaries( gates, fs$fcs.expr.data[ rows, , drop = FALSE ], done = done,
+                          transforms = params[ lengths( params ) > 0L ], tissue = if ( length( tissue ) ) tissue )
+    }
+
+    last <- chain[[ at[ 1L ] ]]
+    dyes <- intersect( viability.channels( referenced.channels( last ), panel ), colnames( fcs.setup$fcs.expr.data ) )
+    fitted <- character( 0 )
+    if ( length( dyes ) && !( at[ 1L ] %in% names( done ) ) ) {
+        above <- chain[ names( chain ) != at[ 1L ] ]
+        before <- seq_along( rows )
+        if ( length( above ) ) {
+            result <- train( fcs.setup, above, done )
+            done <- result$boundaries
+            if ( has.value( last$parent.gate ) )
+                before <- result$events[[ last$parent.gate ]][[ last$parent.popul ]]
+        }
+        if ( length( before ) >= ag.defaults$scaling.min.events ) {
+            fcs.setup <- fit( fcs.setup, rows[ before ], dyes )
+            fitted <- dyes
+            if ( !is.null( model ) ) {              # shapes drawn on the dye move with its scale
+                params <- fcs.setup$ap$transform.params
+                moved <- remap.model( list( gate.definitions = chain, trained.boundaries = done, transforms = model$transforms ),
+                                      params[ lengths( params ) > 0L ] )$model
+                chain <- moved$gate.definitions
+                done <- moved$trained.boundaries
+            }
+        }
+    }
+    inside <- train( fcs.setup, chain, done )$events[[ at[ 1L ] ]][[ at[ 2L ] ]]
+    if ( length( inside ) < ag.defaults$scaling.min.events ) return( ungated )
+    list( fcs.setup = fcs.setup, rows = rows[ inside ], fitted = fitted, population = at[ 2L ] )
+}
+
+
 #' Logicle widths fitted to the data
 #'
 #' @title Auto-Transform
@@ -478,21 +768,40 @@ parks.moore.w <- function( x, top, decades, headroom = ag.defaults$auto.w.headro
 #' Sets the logicle width W of every logicle channel of a setup from its
 #' own events (\code{\link{parks.moore.w}} on the raw values of the
 #' \code{events}, read per sample), keeping T, M and A, and re-expresses
-#' all events on the new transforms.  Pass the events of a cells or
-#' singlets population: off-scale and debris events spread far below zero
-#' and widen W (Honeychrome fits W on its Singlets or Cells population).
+#' all events on the new transforms.  By default the events are gated
+#' first (\code{\link{scaling.events}}), because debris, doublets and dead
+#' cells spread far below zero and widen W: the scatter gates, then the
+#' viability gate on the dye's own fitted scale, then every other channel
+#' fitted on the viable cells.  A message names the population used.
 #' A channel with no negative population in any sample (under 1\% of the
 #' events below zero) is left unchanged, with a message naming it.
 #' \code{\link{define.gates}} and \code{\link{run.autogating}} convert a
 #' model's boundaries to these transforms (\code{\link{remap.model}}).
 #'
+#' With \code{rule = "robust"}, the spread of the negatives is that of the
+#' population nearest zero (\code{\link{robust.reference}}) instead of the 5th
+#' percentile of all events below zero, so dead cells and debris among the
+#' \code{events} hardly change it.  A channel without negatives then takes
+#' the median reference of the other channels where that is smaller than its
+#' own.  With \code{zero.position}, M is fitted too, so that zero and the room
+#' for the negatives are the same on every fitted channel: use it to compare
+#' experiments or instruments.
+#'
 #' @param fcs.setup Setup from \code{\link{setup.autogating}}.
-#' @param events Row indices (or logical) of the events W is fitted on;
-#'   \code{NULL} (default) uses every event.
+#' @param events Row indices (or logical) of the events W is fitted on,
+#'   without gating; \code{TRUE} for every event.  \code{NULL} (default)
+#'   gates \code{ap$events.per.sample} events of each sample down to the
+#'   viable cells.
 #' @param channels Channels to fit (default every logicle channel).
 #' @param headroom Passed to \code{\link{parks.moore.w}}.
 #' @param samples Samples whose events W is fitted on (default every
 #'   loaded sample).
+#' @param model Gating model whose scatter and viability gates are used
+#'   instead of those made from the panel.  Only without \code{events}.
+#' @param rule \code{"percentile"} (default), the rule of
+#'   \code{\link{parks.moore.w}}, or \code{"robust"}.
+#' @param zero.position Place of zero on the display (0 to 1, for example
+#'   0.2), or \code{NULL} (default) to keep M.  Needs \code{rule = "robust"}.
 #'
 #' @return The setup with \code{fcs.expr.data} and \code{ap$transform},
 #'   \code{ap$transform.inv} and \code{ap$transform.params} replaced on the
@@ -500,29 +809,89 @@ parks.moore.w <- function( x, top, decades, headroom = ag.defaults$auto.w.headro
 #'
 #' @export
 auto.transform <- function( fcs.setup, events = NULL, channels = NULL,
-                            headroom = ag.defaults$auto.w.headroom, samples = NULL ) {
+                            headroom = ag.defaults$auto.w.headroom, samples = NULL,
+                            model = NULL,
+                            rule = c( "percentile", "robust" ), zero.position = NULL ) {
+    rule <- match.arg( rule )
+    if ( !is.null( zero.position ) ) {
+        if ( rule != "robust" )
+            stop( "zero.position needs rule = \"robust\"." )
+        if ( !( length( zero.position ) == 1L && isTRUE( zero.position > 0 && zero.position < 0.5 ) ) )
+            stop( "zero.position must be one number between 0 and 0.5." )
+    }
     n <- nrow( fcs.setup$fcs.expr.data )
-    rows <- if ( is.null( events ) ) seq_len( n ) else if ( is.logical( events ) ) which( events ) else events
     by.sample <- fcs.setup$fcs.event.sample
     if ( length( by.sample ) != n )
-        by.sample <- factor( rep( "all", n ) )
-    if ( !is.null( samples ) ) {
-        unknown <- setdiff( samples, levels( by.sample ) )
-        if ( length( unknown ) )
-            stop( "Samples not in the setup: ", paste( unknown, collapse = ", " ) )
-        rows <- rows[ by.sample[ rows ] %in% samples ]
-    }
-    groups <- droplevels( by.sample[ rows ] )
+        by.sample <- fcs.setup$fcs.event.sample <- factor( rep( "all", n ) )
+    unknown <- setdiff( samples, levels( by.sample ) )
+    if ( length( unknown ) )
+        stop( "Samples not in the setup: ", paste( unknown, collapse = ", " ) )
+    if ( !is.null( events ) && !is.null( model ) )
+        stop( "Give either events or model." )
     params <- fcs.setup$ap$transform.params
     is.logicle <- vapply( params, function( p ) !is.null( p ) && identical( as.numeric( p$id ), 1 ), logical( 1 ) )
     chans <- intersect( names( params )[ is.logicle ], colnames( fcs.setup$fcs.expr.data ) )
     if ( !is.null( channels ) )
         chans <- intersect( chans, channels )
+    fit <- function( fcs.setup, rows, channels )
+        fit.widths( fcs.setup, rows, intersect( chans, channels ), headroom, rule, zero.position )
+
+    if ( !is.null( events ) ) {
+        rows <- if ( isTRUE( events ) ) seq_len( n ) else if ( is.logical( events ) ) which( events ) else events
+        if ( !is.null( samples ) )
+            rows <- rows[ by.sample[ rows ] %in% samples ]
+        return( fit( fcs.setup, rows, chans ) )
+    }
+    fcs.setup$fcs.event.n <- n
+    rows <- training.events( fcs.setup, samples %||% levels( droplevels( by.sample ) ),
+                             as.integer( fcs.setup$ap$events.per.sample %||% 50000L ), fcs.setup$ap$seed %||% 1L )$rows
+    gated <- scaling.events( fcs.setup, rows, model, fit )
+    if ( is.null( gated$population ) )
+        message( "Scales fitted on all events: the scatter and viability gates could not be calculated." )
+    else
+        message( sprintf( "Scales fitted on %s (%.0f%% of the events)%s.", gated$population,
+                          100 * length( gated$rows ) / length( rows ),
+                          if ( length( gated$fitted ) ) paste0( ", ", paste( gated$fitted, collapse = ", " ), " on the cells before that gate" ) else "" ) )
+    fit( gated$fcs.setup, gated$rows, setdiff( chans, gated$fitted ) )
+}
+
+
+#' Fit the logicle widths of some channels on some events
+#'
+#' @title Fit Widths
+#'
+#' @inheritParams auto.transform
+#' @param rows Row indices of the events.
+#' @param chans Logicle channels to fit.
+#'
+#' @return The setup with those channels rescaled.
+#'
+#' @keywords internal
+fit.widths <- function( fcs.setup, rows, chans, headroom, rule, zero.position ) {
+    params <- fcs.setup$ap$transform.params
+    groups <- droplevels( fcs.setup$fcs.event.sample[ rows ] )
     skipped <- character( 0 )
+    raw.by.sample <- function( ch )
+        split( fcs.setup$ap$transform.inv[[ ch ]]( fcs.setup$fcs.expr.data[ rows, ch ] ), groups )
+    if ( rule == "robust" ) {
+        found <- lapply( stats::setNames( chans, chans ), function( ch ) robust.reference( raw.by.sample( ch ) ) )
+        found <- found[ !vapply( found, function( f ) is.null( f$r ), logical( 1 ) ) ]
+        known <- vapply( found, `[[`, logical( 1 ), "negatives" )
+        typical <- stats::median( vapply( found[ known ], `[[`, numeric( 1 ), "r" ) )
+        for ( ch in names( found ) ) {
+            r <- found[[ ch ]]$r
+            if ( !known[[ ch ]] ) r <- min( r, typical, na.rm = TRUE )
+            fcs.setup <- retransform.channel( fcs.setup, ch,
+                reference.to.logicle( r, params[[ ch ]], headroom, zero.position ) )
+        }
+        skipped <- setdiff( chans, names( found ) )
+        if ( length( skipped ) )
+            message( "Left unchanged, with too few events: ", paste( skipped, collapse = ", " ), "." )
+        return( fcs.setup )
+    }
     for ( ch in chans ) {
         p <- params[[ ch ]]
-        raw <- fcs.setup$ap$transform.inv[[ ch ]]( fcs.setup$fcs.expr.data[ rows, ch ] )
-        w <- parks.moore.w( split( raw, groups ), as.numeric( p$scale.t ), as.numeric( p$logicle.m ), headroom )
+        w <- parks.moore.w( raw.by.sample( ch ), as.numeric( p$scale.t ), as.numeric( p$logicle.m ), headroom )
         if ( is.null( w ) ) {
             skipped <- c( skipped, ch )
             next

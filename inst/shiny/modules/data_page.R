@@ -303,7 +303,7 @@ data.page.server <- function( id, engine, cytometer, saved = NULL, kept = NULL )
 }
 
 # The scales an experiment starts on: those of its transformation CSV, else
-# logicle widths fitted to the training events of each channel.
+# logicle widths fitted to the viable cells of the training events.
 starting.scales <- function( fcs.setup ) {
     if ( has.value( fcs.setup$ap$transformation.filename ) ) fcs.setup else auto.transform( fcs.setup )
 }

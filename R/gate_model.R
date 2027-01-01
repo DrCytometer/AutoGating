@@ -68,6 +68,10 @@ ag.quadrant.regions <- c( "x-y-", "x+y-", "x-y+", "x+y+" )
 # Auto-transform defaults:
 #   auto.w.headroom, auto.w.min.negative.fraction, auto.w.min.negative.events
 #       see parks.moore.w and negative.reference
+#   robust.w.min.events, robust.w.peak.min, robust.w.reach
+#       see robust.reference, peak.nearest.zero and negative.population
+#   scaling.min.events
+#       fewest gated events that scales are fitted on (scaling.events)
 # Polygon conversion between transforms (display scale, an axis spans about
 # 0 to 1):
 #   densify.spacing     longest piece of an edge before conversion
@@ -109,6 +113,10 @@ ag.defaults <- list(
     auto.w.headroom       = 2,
     auto.w.min.negative.fraction = 0.01,
     auto.w.min.negative.events   = 50L,
+    robust.w.min.events   = 100L,
+    robust.w.peak.min     = 0.05,
+    scaling.min.events    = 1000L,
+    robust.w.reach        = 5,
     densify.spacing       = 1 / 256,
     simplify.tolerance    = 1e-4
 )
@@ -749,7 +757,8 @@ population.regions <- function( gate.def, boundary = NULL ) {
 #' @description
 #' Channels whose fluorophore is a viability dye in AutoSpectral's
 #' fluorophore database (\code{is.viability}), matched by name and
-#' synonyms.  With a panel, each antigen is looked up by its dye as well.
+#' synonyms, and channels named Viability, Live/Dead or the like.  With a
+#' panel, each antigen is looked up by its dye as well.
 #'
 #' @param channels Character vector of channel (antigen) names.
 #' @param panel Optional panel \code{data.frame} with \code{dye} and
@@ -766,13 +775,14 @@ viability.channels <- function( channels, panel = NULL ) {
         return( character( 0 ) )
     db.file <- system.file( "extdata", "fluorophore_database.csv", package = "AutoSpectral" )
     if ( db.file == "" )
-        return( character( 0 ) )
+        return( channels[ plain.marker( channels ) == "VIABILITY" ] )
     lookup <- channels
     if ( !is.null( panel ) ) {
         dye <- panel$dye[ match( channels, panel$antigen ) ]
         lookup <- ifelse( is.na( dye ), channels, dye )
     }
-    channels[ vapply( lookup, is.viability.dye, logical( 1 ), db.file ) |
+    channels[ plain.marker( channels ) == "VIABILITY" |
+              vapply( lookup, is.viability.dye, logical( 1 ), db.file ) |
               vapply( channels, is.viability.dye, logical( 1 ), db.file ) ]
 }
 
