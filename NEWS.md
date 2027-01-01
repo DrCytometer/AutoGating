@@ -14,11 +14,6 @@
   zero, so dead cells and debris among the events no longer squash a channel. With
   `zero.position = 0.2`, zero also sits at the same place on every channel, which makes scales from
   different instruments comparable. The default rule is unchanged.
-
-# AutoGating 0.5.2
-
-## New
-
 * Time QC points out samples in which the signal jumps through much of the file, which it keeps
   because the jumps look usual for that file. `review.time.qc()` draws them with a proposed
   second cut and asks about each one. Only the cuts you approve, listed in
@@ -29,19 +24,9 @@
   and give `fcs.setup$fcs.channel.map` to the functions that work from marker names. In the
   app, it is **Stacked markers written with** on the Setup page. `stacked.markers()` reads a list
   of antigens. Names that contain the sign, such as PD-1 and F4/80, stay whole.
-* `citation( "AutoGating" )` gives the reference for the package. GitHub and Zenodo read the
-  same details from `CITATION.cff`.
-* The scripts of the paper are in `scripts/paper`: Figures 1 to 3, the HPAP benchmark and the
-  reproducibility test on mouse spleens.
 
 ## Changed
 
-* Backgating no longer moves a gate for cells told only by a missing marker. In a panel
-  without CD8, CD8 T cells can be named as the CD4- T cells (`gate_markers` "CD4-" in a gating
-  plan). Found again without CD3, these also include B cells, and the CD3 threshold could move
-  down to take them in. Such a cell type, and the populations below it, now count for a gate
-  above it only if a marker between the two is positive on them. Models built before keep the
-  old behaviour until they are built again.
 * Three thresholds of gates built from marker names. Models built before keep their
   thresholds until they are built again.
     * A threshold borrowed from other lymphocytes is compared with the cells it divides. If
@@ -61,6 +46,24 @@
 * Time QC (`ap$time.qc`) no longer removes most of a steady acquisition when the cytometer
   records time in coarse steps, such as 10 ms. Rounding of the time stamps was taken for an
   uneven flow. Differences in flow rate that two steps of the clock explain are now ignored.
+
+# AutoGating 0.5.2
+
+## New
+
+* `citation( "AutoGating" )` gives the reference for the package. GitHub and Zenodo read the
+  same details from `CITATION.cff`.
+* The scripts of the paper are in `scripts/paper`: Figures 1 to 3, the HPAP benchmark and the
+  reproducibility test on mouse spleens.
+
+## Changed
+
+* Backgating no longer moves a gate for cells told only by a missing marker. In a panel
+  without CD8, CD8 T cells can be named as the CD4- T cells (`gate_markers` "CD4-" in a gating
+  plan). Found again without CD3, these also include B cells, and the CD3 threshold could move
+  down to take them in. Such a cell type, and the populations below it, now count for a gate
+  above it only if a marker between the two is positive on them. Models built before keep the
+  old behaviour until they are built again.
 
 # AutoGating 0.5.1
 
