@@ -278,7 +278,8 @@ curve.on.channel <- function( gate.def, entries, channel, cond ) {
 #'
 #' @keywords internal
 resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
-    gate.def <- events.above.parent( without.naive.cells( gate.def, result, ctx ), data, result, by.name )
+    gate.def <- without.naive.cells( own.threshold.first( gate.def, data, result ), result, ctx )
+    gate.def <- events.above.parent( gate.def, data, result, by.name )
     sources <- replicate.sources( gate.def )
     if ( length( sources ) == 0L )
         return( list( gate.def = gate.def, reason = "" ) )
@@ -464,6 +465,45 @@ without.naive.cells <- function( gate.def, result, ctx ) {
         set( paste0( "mixture.cut", s ), src$otherwise$cut )
         if ( is.null( axis.tail.fraction( gate.def, axis, NULL ) ) ) set( paste0( "tail.fraction", s ), src$otherwise$tail )
         if ( nzchar( s ) ) set( paste0( "algorithm", s ), src$otherwise$algorithm ) else gate.def$algorithm <- src$otherwise$algorithm
+    }
+    gate.def
+}
+
+
+#' Thresholds taken from another population only where the gate's own fails
+#'
+#' @title Own Threshold First
+#'
+#' @description
+#' Where nearly all cells of a gate lack a marker, a threshold calculated on them can
+#' fall below them.  A replicated threshold whose source has an \code{own} algorithm is
+#' first calculated with it on the cells of the gate's parent.  It is used when it lies
+#' above the median of the source population, whose cells lack the marker.  Otherwise
+#' the threshold of the source population is used.
+#'
+#' @inheritParams resolve.replicates
+#'
+#' @return The gate definition.
+#'
+#' @keywords internal
+own.threshold.first <- function( gate.def, data, result ) {
+    sources <- replicate.sources( gate.def )
+    for ( axis in names( sources ) ) {
+        own <- sources[[ axis ]]$own
+        channel <- axis.channel( gate.def, axis )
+        if ( !has.value( own ) || !( channel %in% colnames( data ) ) ) next
+        key <- parse.population.key( sources[[ axis ]]$population )
+        rows <- list( result$events[[ gate.def$parent.gate ]][[ gate.def$parent.popul ]],
+                      result$events[[ key[ 1L ] ]][[ key[ 2L ] ]] )
+        if ( any( lengths( rows ) < ag.defaults$min.events ) ) next
+        values <- trim.events( data[ rows[[ 1L ]], channel ], trim.quantile( gate.def$gate.param ) )
+        if ( length( values ) < ag.defaults$min.events ) next
+        t <- tryCatch( compute.threshold( values, own, list() ), error = function( e ) NA_real_ )
+        if ( !is.finite( t ) || t < stats::median( data[ rows[[ 2L ]], channel ] ) ) next
+        s <- if ( identical( gate.def$gate.type, "2dsep" ) ) paste0( ".", axis ) else ""
+        gate.def$gate.param[ c( paste0( "replicate.", axis ), paste0( "tail.fraction", s ) ) ] <- NULL
+        gate.def$gate.param[[ paste0( "expected.", axis ) ]] <- own
+        if ( nzchar( s ) ) gate.def$gate.param[[ paste0( "algorithm", s ) ]] <- own else gate.def$algorithm <- own
     }
     gate.def
 }
@@ -773,7 +813,7 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
                 status$message <- "no stored boundary"
             }
         } else {
-            start <- without.naive.cells( eff, result, ctx )
+            start <- without.naive.cells( own.threshold.first( eff, data, result ), result, ctx )
             few.naive <- ctx$notes
             ctx$notes <- character( 0 )
             above <- tryCatch( thresholds.from.above( start, data, result, by.name, ctx ),

@@ -212,15 +212,34 @@ test_that( "CD56 of human dendritic cells is cut on B cells", {
                                                       as.list( map ), species = species ) )$gate.definitions
         g <- Filter( function( g ) "DC" %in% names( g$populations ), defs )[[ 1L ]]
         axis <- if ( g$gate.marker.x == "CD56" ) "x" else "y"
-        list( from = g$gate.param[[ paste0( "replicate.", axis ) ]], algorithm = g$gate.param[[ paste0( "algorithm.", axis ) ]],
+        list( from = g$gate.param[[ paste0( "replicate.", axis ) ]],
+              algorithm = g$gate.param[[ paste0( "algorithm.", axis ) ]],
               tail = g$gate.param[[ paste0( "tail.fraction.", axis ) ]] )
     }
     with.b <- dc( c( "B cell", "DC" ) )
     expect_equal( with.b$from$algorithm, "robust_tail" )
     expect_equal( parse.population.key( with.b$from$population )[ 2L ], "B cell" )
+    expect_equal( with.b$from$own, "blend" )
     expect_equal( with.b$tail, 1e-2 )
     expect_equal( dc( "DC" )$algorithm, "blend" )
     expect_null( dc( "DC" )$tail )
+} )
+
+test_that( "a gate's own threshold is used unless it falls below cells that lack the marker", {
+    set.seed( 4 )
+    n <- 2000L
+    data <- cbind( CD56 = c( stats::rnorm( n, 0.3, 0.05 ), stats::rnorm( n, 0.3, 0.05 ), stats::rnorm( n, 0.8, 0.05 ) ) )
+    g <- list( gate.name = "DC", gate.type = "1dsep", gate.marker.x = "CD56", parent.gate = "a", parent.popul = "b",
+               algorithm = "replicate", gate.param = list( tail.fraction = 1e-2,
+                   replicate.x = list( population = "r/B cell", algorithm = "robust_tail", own = "mixture" ) ) )
+    result <- function( parent ) list( events = list( a = list( b = parent ), r = list( `B cell` = seq_len( n ) ) ) )
+    two <- own.threshold.first( g, data, result( n + seq_len( 2L * n ) ) )
+    expect_equal( two$algorithm, "mixture" )
+    expect_null( two$gate.param$replicate.x )
+    # A few dim cells pull the cut below the cells that lack the marker.
+    data[ n + 1:400, "CD56" ] <- stats::rnorm( 400L, -0.3, 0.05 )
+    one <- own.threshold.first( g, data, result( n + seq_len( n ) ) )
+    expect_equal( one, g )
 } )
 
 test_that( "rare cell types get a second cut on the lineage markers they lack", {
