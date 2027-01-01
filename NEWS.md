@@ -119,7 +119,9 @@
   used. With fewer than 100 naive cells, as in gut alone, thresholds are calculated as before, with
   a note. This needs the naive cells among the populations of the model. Markers that naive cells
   carry (CD127, CD27, CD28), markers with a rule of their own and manual thresholds are left as they
-  were. In your own gates, choose the algorithm `upper_edge`; the calculation is
+  were. The edge is read in each training sample, and the upper quartile of the samples is the
+  threshold, so samples with more background are covered too. A note names markers whose background
+  differs clearly between samples. In your own gates, choose the algorithm `upper_edge`; the calculation is
   `threshold.upper.edge()`. Models built before keep their thresholds until they are built again.
 
 ## Changed

@@ -16,7 +16,8 @@ run.gating(
   transforms = NULL,
   borrow.below = 0L,
   tissue = NULL,
-  tail.fraction = NULL
+  tail.fraction = NULL,
+  sample = NULL
 )
 }
 \arguments{
@@ -59,6 +60,10 @@ its tissue.  \code{NULL} or "" when not known.}
 \item{tail.fraction}{Tail fraction of the thresholds whose gate has none of
 its own (\code{\link{set.tail.fraction}}).  \code{NULL} is the default,
 0.0001.}
+
+\item{sample}{Sample of each event.  Thresholds taken from naive T cells are
+calculated on each sample and combined (\code{\link{edge.over.samples}});
+\code{NULL} calculates them on all events together.}
 }
 \value{
 Gating result (see the file header of \code{gate_application.R}).

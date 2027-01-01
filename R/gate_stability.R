@@ -252,7 +252,7 @@ gate.stability <- function( model, ts, n.splits = 10L, min.overlap = 0.5, max.ev
         in.half <- ts$donor %in% use
         result <- list( boundaries = list(),
                         events = lapply( reference.events, lapply, function( i ) i[ in.half[ i ] ] ) )
-        ctx <- gate.context( axis.limits, model$transforms, model$application$tail.fraction )
+        ctx <- gate.context( axis.limits, model$transforms, model$application$tail.fraction, ts$sample )
         for ( g in gate.defs ) {
             name <- g$gate.name
             if ( is.null( parents[[ name ]] ) ) next

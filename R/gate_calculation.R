@@ -52,15 +52,18 @@
 #' @param tail.fraction Tail fraction of the thresholds without one of their
 #'   own.
 #'
+#' @param sample Sample of each event, or \code{NULL} when not known.
+#'
 #' @return Environment with \code{axis.limits}, \code{transforms},
-#'   \code{tail.fraction} and \code{notes}.
+#'   \code{tail.fraction}, \code{sample} and \code{notes}.
 #'
 #' @keywords internal
-gate.context <- function( axis.limits = NULL, transforms = NULL, tail.fraction = ag.defaults$tail.fraction ) {
+gate.context <- function( axis.limits = NULL, transforms = NULL, tail.fraction = ag.defaults$tail.fraction, sample = NULL ) {
     ctx <- new.env( parent = emptyenv() )
     ctx$axis.limits <- axis.limits %||% list()
     ctx$transforms  <- transforms %||% list()
     ctx$tail.fraction <- tail.fraction %||% ag.defaults$tail.fraction
+    ctx$sample      <- sample
     ctx$notes       <- character( 0 )
     ctx
 }

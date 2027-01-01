@@ -544,7 +544,7 @@ backgate.move <- function( rows, distance, events, parent, settings = ag.backgat
 #'   are.
 #' @param borrow.below See \code{\link{train.boundaries}}.
 #' @param max.rounds Largest number of rounds.
-#' @param tissue Tissue of each event (see \code{\link{run.gating}}).
+#' @param tissue,sample Tissue and sample of each event (see \code{\link{run.gating}}).
 #'
 #' @return List: \code{model} with the moves in its gate definitions,
 #'   \code{result} as from \code{\link{train.boundaries}}, \code{moves} and
@@ -557,7 +557,7 @@ backgate.move <- function( rows, distance, events, parent, settings = ag.backgat
 #'
 #' @export
 backgate <- function( model, data, transforms = model$transforms, done = NULL, borrow.below = 0L,
-                      max.rounds = ag.backgate$max.rounds, tissue = NULL ) {
+                      max.rounds = ag.backgate$max.rounds, tissue = NULL, sample = NULL ) {
     settings <- ag.backgate
     defs <- choose.lead.markers( model$gate.definitions, data, transforms, done, tissue )$gate.defs
     naive <- vapply( Filter( has.naive.cut, defs ), function( g ) g$gate.name, character( 1 ) )
@@ -584,7 +584,7 @@ backgate <- function( model, data, transforms = model$transforms, done = NULL, b
 
     fit <- function() train.boundaries( unname( defs ), data, done = done, transforms = transforms,
                                         borrow.below = borrow.below, tissue = tissue,
-                                        tail.fraction = model$application$tail.fraction )
+                                        tail.fraction = model$application$tail.fraction, sample = sample )
     result <- fit()
     moves <- first <- checks <- NULL
     returned <- character( 0 )

@@ -787,7 +787,8 @@ threshold.naive <- function( x, other = NULL ) {
 # groups of cells where the density between them falls below the share valley of the
 # lower one and each side holds the share group of the cells; min.events: fewest naive
 # cells used; few.events: with fewer, a note says so; carried: a threshold this far above
-# that of the naive cells of the other lineage means that naive cells carry the marker.
+# that of the naive cells of the other lineage means that naive cells carry the marker;
+# samples: quantile of the samples' own edges that is used.
 ag.edge <- list(
     tail       = 1e-3,
     peak       = 0.05,
@@ -795,7 +796,8 @@ ag.edge <- list(
     group      = 0.1,
     min.events = 100L,
     few.events = 500L,
-    carried    = 0.08
+    carried    = 0.08,
+    samples    = 0.75
 )
 
 

@@ -70,13 +70,14 @@ gating.engine <- function( note, saved = list() ) {
         model$gate.definitions <- without.control.thresholds( model$gate.definitions, untrained )
         result <- withProgress( message = if ( check ) "Calculating and checking gates" else "Calculating gates", value = 0.5, {
             if ( check ) {
-                checked <- backgate( model, rv$ts$data, borrow.below = rv$ap$borrow.below %||% 0L, tissue = rv$ts$tissue )
+                checked <- backgate( model, rv$ts$data, borrow.below = rv$ap$borrow.below %||% 0L,
+                                     tissue = rv$ts$tissue, sample = rv$ts$sample )
                 model <- checked$model
                 report.moves( checked$moves )
                 checked$result
             } else train.boundaries( model$gate.definitions, rv$ts$data, done = model$trained.boundaries,
                                      transforms = model$transforms, borrow.below = rv$ap$borrow.below %||% 0L, tissue = rv$ts$tissue,
-                                     tail.fraction = model$application$tail.fraction )
+                                     tail.fraction = model$application$tail.fraction, sample = rv$ts$sample )
         } )
         set <- apply.control.thresholds( model, result, untrained, rv$fcs.setup, rv$ap, rv$ts )
         model <- set$model

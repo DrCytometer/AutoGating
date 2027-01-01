@@ -350,14 +350,23 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
                 return( fail( sprintf( "reference population %s has too few events", src$population ) ) )
             calc <- crop.to.region( values, params$axis.lo, params$axis.hi )
             if ( length( calc ) < ag.defaults$min.events ) calc <- values
-            t <- compute.threshold( calc, algo, params )
+            edges <- if ( algo == "upper_edge" ) edges.by.sample( data[ idx, channel ], ctx$sample[ idx ], q, params )
+            t <- if ( length( edges ) ) edge.over.samples( edges ) else compute.threshold( calc, algo, params )
+            if ( length( edges ) && stats::IQR( edges ) > ag.edge$carried )
+                ctx$notes <- c( ctx$notes, sprintf( "%s: the background of %s differs between samples (upper edge %.2f to %.2f); train per batch if the samples were stained or measured in batches",
+                                                    channel, key[ 2L ], min( edges ), max( edges ) ) )
             beside <- src$beside$population
             if ( has.value( beside ) ) {
                 k <- parse.population.key( beside )
-                other <- trim.events( data[ result$events[[ k[ 1L ] ]][[ k[ 2L ] ]], channel ], q )
+                rows <- result$events[[ k[ 1L ] ]][[ k[ 2L ] ]]
+                other <- trim.events( data[ rows, channel ], q )
                 if ( length( other ) >= ag.edge$min.events ) {
-                    t.other <- compute.threshold( crop.to.region( other, params$axis.lo, params$axis.hi ), algo, params )
-                    if ( t - t.other > ag.edge$carried ) {
+                    edges.other <- if ( length( edges ) ) edges.by.sample( data[ rows, channel ], ctx$sample[ rows ], q, params )
+                    both <- intersect( names( edges ), names( edges.other ) )
+                    t.other <- if ( length( edges.other ) ) edge.over.samples( edges.other ) else
+                        compute.threshold( crop.to.region( other, params$axis.lo, params$axis.hi ), algo, params )
+                    higher <- if ( length( both ) ) stats::median( edges[ both ] - edges.other[ both ] ) else t - t.other
+                    if ( higher > ag.edge$carried && t.other < t ) {
                         ctx$notes <- c( ctx$notes, sprintf( "%s: %s carry it; threshold of %s", channel, key[ 2L ], k[ 2L ] ) )
                         t <- t.other
                     }
@@ -371,6 +380,53 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
     out$gate.param <- gp
     list( gate.def = out, reason = "" )
 }
+
+
+#' Upper edges of the naive cells of each sample
+#'
+#' @title Edges by Sample
+#'
+#' @param x Values of the naive cells.
+#' @param sample Sample of each value, or \code{NULL}.
+#' @param q Trimming quantile (\code{\link{trim.events}}).
+#' @param params Parameters of the threshold, with \code{axis.lo} and
+#'   \code{axis.hi}.
+#'
+#' @return Named numeric vector, one edge for each sample with at least
+#'   \code{ag.edge$min.events} cells; \code{NULL} with fewer than two such samples.
+#'
+#' @keywords internal
+edges.by.sample <- function( x, sample, q, params ) {
+    if ( length( sample ) != length( x ) ) return( NULL )
+    parts <- split( x, as.character( sample ) )
+    parts <- parts[ lengths( parts ) >= ag.edge$min.events ]
+    if ( length( parts ) < 2L ) return( NULL )
+    vapply( parts, function( v ) {
+        v <- trim.events( v, q )
+        inside <- crop.to.region( v, params$axis.lo, params$axis.hi )
+        compute.threshold( if ( length( inside ) < ag.defaults$min.events ) v else inside, "upper_edge", params )
+    }, numeric( 1 ) )
+}
+
+
+#' One threshold from the upper edges of several samples
+#'
+#' @title Edge over Samples
+#'
+#' @description
+#' The background of a marker can differ between samples, with the staining or the
+#' instrument.  The peak of all cells together is that of the samples with the least
+#' background, and a threshold read from it makes most naive cells of the others
+#' positive.  The upper quartile of the samples' own edges lies above the
+#' background of three samples in four, and a single odd sample does not set it.
+#'
+#' @param edges Numeric vector from \code{\link{edges.by.sample}}.
+#'
+#' @return Numeric threshold.
+#'
+#' @keywords internal
+edge.over.samples <- function( edges )
+    stats::quantile( edges, ag.edge$samples, names = FALSE )
 
 
 #' Thresholds of naive T cells where there are too few of them
@@ -655,6 +711,9 @@ boundary.drift <- function( gate.def, boundary, reference ) {
 #' @param tail.fraction Tail fraction of the thresholds whose gate has none of
 #'   its own (\code{\link{set.tail.fraction}}).  \code{NULL} is the default,
 #'   0.0001.
+#' @param sample Sample of each event.  Thresholds taken from naive T cells are
+#'   calculated on each sample and combined (\code{\link{edge.over.samples}});
+#'   \code{NULL} calculates them on all events together.
 #'
 #' @return Gating result (see the file header of \code{gate_application.R}).
 #'
@@ -662,12 +721,12 @@ boundary.drift <- function( gate.def, boundary, reference ) {
 run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
                         default.mode = "fixed", drift.limit = ag.defaults$drift.limit,
                         drift.action = "flag", axis.limits = NULL, transforms = NULL,
-                        borrow.below = 0L, tissue = NULL, tail.fraction = NULL ) {
+                        borrow.below = 0L, tissue = NULL, tail.fraction = NULL, sample = NULL ) {
     n <- nrow( data )
     by.name <- gates.by.name( gate.defs )
     if ( is.null( axis.limits ) && length( transforms ) )
         axis.limits <- lapply( transforms[ lengths( transforms ) > 0L ], function( p ) c( 0, 1 ) )
-    ctx <- gate.context( axis.limits, transforms, tail.fraction )
+    ctx <- gate.context( axis.limits, transforms, tail.fraction, sample )
     result <- list( boundaries = list(), events = list(), parent.events = list(),
                     status = list() )
     all.rows <- seq_len( n )
@@ -841,16 +900,16 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
 #' @export
 train.boundaries <- function( gate.defs, data, axis.limits = NULL, done = NULL,
                               transforms = NULL, borrow.below = 0L, tissue = NULL,
-                              tail.fraction = NULL ) {
+                              tail.fraction = NULL, sample = NULL ) {
     if ( length( done ) == 0L )
         return( run.gating( gate.defs, data, reference = NULL, axis.limits = axis.limits,
                             transforms = transforms, borrow.below = borrow.below, tissue = tissue,
-                            tail.fraction = tail.fraction ) )
+                            tail.fraction = tail.fraction, sample = sample ) )
     nm <- vapply( gate.defs, function( g ) g$gate.name, character( 1 ) )
     modes <- stats::setNames( as.list( ifelse( nm %in% names( done ), "fixed", "recalculate" ) ), nm )
     result <- run.gating( gate.defs, data, reference = done, modes = modes,
                           axis.limits = axis.limits, transforms = transforms,
-                          borrow.below = borrow.below, tissue = tissue, tail.fraction = tail.fraction )
+                          borrow.below = borrow.below, tissue = tissue, tail.fraction = tail.fraction, sample = sample )
     for ( g in names( result$status ) )
         if ( result$status[[ g ]]$source %in% c( "recalculated", "fixed" ) )
             result$status[[ g ]]$source <- "trained"

@@ -121,6 +121,56 @@ test_that( "trained subsets have one threshold, and clearly lower naive cells of
     expect_match( messages( r ), "naive8 carry it; threshold of naive" )
 } )
 
+# Naive cells of eight samples, two of them with more background
+several <- function( shift = rep( c( 0, 0.15 ), c( 6L, 2L ) ), n = 1500L ) {
+    set.seed( 1 )
+    parts <- lapply( shift, function( s ) {
+        d <- cells( n.naive = n )
+        d[ , "PD-1" ] <- d[ , "PD-1" ] + s
+        d[ d[ , "cells" ] %in% c( 0, 2 ), "PD-1" ] <- rnorm( n + 3000L, 0.3 + s, 0.05 )
+        d
+    } )
+    list( data = do.call( rbind, parts ), sample = rep( paste0( "s", seq_along( parts ) ), vapply( parts, nrow, 1L ) ) )
+}
+
+test_that( "one threshold lies above the background of most samples", {
+    params <- list( tail.fraction = 1e-3, axis.lo = -1, axis.hi = 2 )
+    edges <- edges.by.sample( c( rnorm( 2000, 0.3, 0.05 ), rnorm( 2000, 0.5, 0.05 ), rnorm( 20, 0.9, 0.05 ) ),
+                              rep( c( "a", "b", "c" ), c( 2000, 2000, 20 ) ), 0, params )
+    expect_named( edges, c( "a", "b" ) )
+    expect_equal( unname( diff( edges ) ), 0.2, tolerance = 0.15 )
+    expect_null( edges.by.sample( rnorm( 2000 ), rep( "a", 2000 ), 0, params ) )
+    expect_null( edges.by.sample( rnorm( 2000 ), NULL, 0, params ) )
+    # one odd sample in eight does not set it
+    expect_equal( edge.over.samples( c( rep( 0.4, 7 ), 0.9 ) ), 0.4 )
+    expect_gt( edge.over.samples( c( rep( 0.4, 4 ), rep( 0.6, 4 ) ) ), 0.55 )
+} )
+
+test_that( "samples with more background are seen in training", {
+    gated <- function( x, sample ) run.gating( defs, x$data, sample = sample, mode = "calculate",
+                                               axis.limits = list( cells = c( -0.1, 3.1 ), `PD-1` = c( 0, 1.2 ) ) )
+    x <- several( rep( c( 0, 0.15 ), c( 4L, 4L ) ) )
+    r <- gated( x, x$sample )
+    high <- x$sample == "s8" & x$data[ , "cells" ] == 0
+    expect_lt( mean( x$data[ high, "PD-1" ] > at( r, "a" ) ), 0.02 )
+    expect_match( messages( r ), "background of naive differs between samples" )
+    # the same background everywhere: as without samples, and no note
+    x <- several( rep( 0, 6L ) )
+    r <- gated( x, x$sample )
+    expect_equal( at( r, "a" ), at( gated( x, NULL ), "a" ), tolerance = 0.03 )
+    expect_no_match( messages( r ), "differs between samples" )
+} )
+
+test_that( "the other lineage is compared within the samples", {
+    x <- several( rep( 0, 4L ) )
+    eight <- x$data[ , "cells" ] == 2
+    # CD8 naive cells that carry the marker in every sample take the CD4 threshold
+    x$data[ eight, "PD-1" ] <- x$data[ eight, "PD-1" ] + 0.2
+    r <- run.gating( defs, x$data, sample = x$sample, mode = "calculate", axis.limits = list( cells = c( -0.1, 3.1 ), `PD-1` = c( 0, 1.2 ) ) )
+    expect_equal( at( r, "c" ), at( r, "a" ) )
+    expect_match( messages( r ), "naive8 carry it" )
+} )
+
 test_that( "with too few naive cells the earlier method is used", {
     r <- trained( cells( n.naive = 60L ) )
     expect_match( messages( r ), "only 60 cells of naive, too few for its threshold" )

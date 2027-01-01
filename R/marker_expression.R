@@ -936,8 +936,9 @@ shared.naive.tail <- function( gate.def ) {
 #' carry (\code{ag.expression$on.naive}, or more than \code{ag.expression$majority} percent
 #' of them by the expression table).
 #'
-#' When the gates are trained, the threshold of the other lineage's naive cells is used
-#' where it is more than \code{ag.edge$carried} lower: naive CD8 T cells of mice carry
+#' When the gates are trained, the edge is read in each sample and the upper quartile is
+#' used (\code{\link{edge.over.samples}}).  The threshold of the other lineage's naive cells is
+#' used where their edge is more than \code{ag.edge$carried} lower in the same samples: naive CD8 T cells of mice carry
 #' CD103.  With fewer than \code{ag.edge$min.events} naive cells, the threshold is
 #' calculated as it would be without this rule (\code{\link{without.naive.cells}}).
 #'

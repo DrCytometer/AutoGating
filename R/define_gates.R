@@ -159,7 +159,7 @@ prepare.model <- function( model, fcs.setup ) {
 #' @param ap Autogating parameter object.
 #'
 #' @return List with samples, events.per.sample, seed, rows, per.sample,
-#'   donor (of each pooled event), data (the pooled events) and messages.
+#'   donor and sample (of each pooled event), data (the pooled events) and messages.
 #'
 #' @export
 training.set <- function( fcs.setup, ap ) {
@@ -172,6 +172,7 @@ training.set <- function( fcs.setup, ap ) {
     list( samples = samples, events.per.sample = events.per.sample, seed = ap$seed,
           rows = tr$rows, per.sample = tr$per.sample,
           tissue = unname( sample.tissue( fcs.setup )[ as.character( fcs.setup$fcs.event.sample[ tr$rows ] ) ] ),
+          sample = as.character( fcs.setup$fcs.event.sample[ tr$rows ] ),
           donor = unname( fcs.setup$fcs.sample.donor[ as.character( fcs.setup$fcs.event.sample[ tr$rows ] ) ] ),
           data = fcs.setup$fcs.expr.data[ tr$rows, , drop = FALSE ], messages = messages )
 }
@@ -453,14 +454,15 @@ define.gates <- function( fcs.setup, ap, model = NULL, retrain = FALSE ) {
                       length( to.train ), length( ts$rows ), length( ts$samples ) ) )
     model$gate.definitions <- gate.defs <- without.control.thresholds( gate.defs, to.train )
     if ( isTRUE( model$metadata$backgating ) ) {
-        checked <- backgate( model, ts$data, done = done, borrow.below = ap$borrow.below %||% 0L, tissue = ts$tissue )
+        checked <- backgate( model, ts$data, done = done, borrow.below = ap$borrow.below %||% 0L,
+                             tissue = ts$tissue, sample = ts$sample )
         model <- checked$model
         result <- checked$result
         report.moves( checked$moves )
     } else
         result <- train.boundaries( gate.defs, ts$data, done = done, transforms = model$transforms,
                                     borrow.below = ap$borrow.below %||% 0L, tissue = ts$tissue,
-                                    tail.fraction = model$application$tail.fraction )
+                                    tail.fraction = model$application$tail.fraction, sample = ts$sample )
     set <- apply.control.thresholds( model, result, to.train, fcs.setup, ap, ts )
     model <- set$model
     result <- set$result

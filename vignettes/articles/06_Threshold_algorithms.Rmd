@@ -80,9 +80,11 @@ Naive T cells hardly carry activation markers, and their negative peak is narrow
 
 The algorithm is `upper_edge`. It measures the width on the upper side of the peak, at half its height, where the few positive cells do not reach. At most 0.1% of the naive cells are expected above it; a larger tail fraction moves it down, a smaller one has no effect. If the naive cells form two clear groups, as Ly6C does on CD8 T cells of mice, the cut is the dip between them.
 
+The background of a marker often differs between samples, with the staining or the instrument. The peak of all naive cells together is then that of the samples with the least background, and a threshold read from it would make most naive cells of the other samples positive. The edge is therefore read in every training sample with at least 100 naive cells, and the threshold is the upper quartile: it lies above the background of three samples in four, and a single odd sample does not set it. Where the edges differ by more than 0.08 on the display scale between the lower and the upper quartile, a note in the status of the gate gives their range. Dim positive cells are then lost in the samples with little background. Train per batch if the difference comes from batches.
+
 - The model must gate the naive cells of the lineage (CD44 and CD62L in mice, CD45RA and CCR7 in humans). Without them, thresholds are calculated as for other markers.
 - With fewer than 100 naive cells in the training events, the gate falls back to the method it would have had, and a note says so. Gut samples alone often have too few. Train them together with spleen or lymph nodes.
-- Where naive cells carry the marker, their edge is too high. If the naive cells of the other lineage end clearly lower, that threshold is used, with a note. CD103 on CD8 T cells of mice is an example.
+- Where naive cells carry the marker, their edge is too high. If the naive cells of the other lineage end clearly lower in the same samples, that threshold is used, with a note. CD103 on CD8 T cells of mice is an example.
 - Markers that naive cells carry, such as CD127, CD27 and CD28, markers with a rule of their own, and thresholds you set by hand are left as they are.
 
 To set it up for a gate of your own, choose `replicate`, the population of naive cells as its source, and `upper_edge` as the algorithm on that population.

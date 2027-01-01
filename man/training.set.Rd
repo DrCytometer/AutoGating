@@ -13,7 +13,7 @@ training.set(fcs.setup, ap)
 }
 \value{
 List with samples, events.per.sample, seed, rows, per.sample,
-donor (of each pooled event), data (the pooled events) and messages.
+donor and sample (of each pooled event), data (the pooled events) and messages.
 }
 \description{
 The samples marked \code{gate.calculation} in the experiment file (every

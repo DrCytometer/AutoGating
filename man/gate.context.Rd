@@ -7,7 +7,8 @@
 gate.context(
   axis.limits = NULL,
   transforms = NULL,
-  tail.fraction = ag.defaults$tail.fraction
+  tail.fraction = ag.defaults$tail.fraction,
+  sample = NULL
 )
 }
 \arguments{
@@ -20,10 +21,12 @@ range).}
 
 \item{tail.fraction}{Tail fraction of the thresholds without one of their
 own.}
+
+\item{sample}{Sample of each event, or \code{NULL} when not known.}
 }
 \value{
 Environment with \code{axis.limits}, \code{transforms},
-\code{tail.fraction} and \code{notes}.
+\code{tail.fraction}, \code{sample} and \code{notes}.
 }
 \description{
 New calculation context

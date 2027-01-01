@@ -437,7 +437,7 @@ apply.control.thresholds <- function( model, result, gates, fcs.setup, ap, ts ) 
         again <- intersect( c( name, gates.below( model, name ) ), gates )
         fresh <- train.boundaries( model$gate.definitions, ts$data, done = result$boundaries[ setdiff( names( result$boundaries ), again ) ],
                                    transforms = model$transforms, borrow.below = ap$borrow.below %||% 0L, tissue = ts$tissue,
-                                   tail.fraction = model$application$tail.fraction )
+                                   tail.fraction = model$application$tail.fraction, sample = ts$sample )
         # Gates applied as they were keep what their training said of them.
         for ( g.kept in setdiff( names( fresh$status ), again ) ) fresh$status[ g.kept ] <- result$status[ g.kept ]
         result <- fresh

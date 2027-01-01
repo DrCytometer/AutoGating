@@ -11,7 +11,8 @@ backgate(
   done = NULL,
   borrow.below = 0L,
   max.rounds = ag.backgate$max.rounds,
-  tissue = NULL
+  tissue = NULL,
+  sample = NULL
 )
 }
 \arguments{
@@ -28,7 +29,7 @@ are.}
 
 \item{max.rounds}{Largest number of rounds.}
 
-\item{tissue}{Tissue of each event (see \code{\link{run.gating}}).}
+\item{tissue, sample}{Tissue and sample of each event (see \code{\link{run.gating}}).}
 }
 \value{
 List: \code{model} with the moves in its gate definitions,
