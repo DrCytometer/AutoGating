@@ -184,6 +184,19 @@ test_that( "CD15 separates granulocytes before the natural killer gate, but not 
     expect_equal( unname( parents( markers ) ), c( FALSE, FALSE, FALSE ) )
 } )
 
+test_that( "CD14+ cells are kept out of human eosinophils, not out of neutrophils", {
+    gates <- function( markers, cell ) {
+        map <- stats::setNames( as.list( markers ), markers )
+        plan <- plan.populations( c( "T cell", "B cell", "Neutrophil", "Eosinophil" ), map, species = "human" )
+        defs <- suppressMessages( build.gating.model( plan, map, species = "human" ) )$gate.definitions
+        Filter( function( d ) cell %in% names( d$populations ), defs )[[ 1L ]]
+    }
+    markers <- c( "CD45", "CD3", "CD19", "CD16", "CD15" )
+    expect_equal( gates( c( markers, "CD14" ), "Eosinophil" )$gate.marker.x, "CD14" )
+    expect_setequal( unlist( gates( c( markers, "CD14" ), "Neutrophil" )[ c( "gate.marker.x", "gate.marker.y" ) ] ), c( "CD15", "CD16" ) )
+    expect_true( "Neutrophil" %in% names( gates( markers, "Eosinophil" )$populations ) )
+} )
+
 test_that( "CD15 is cut on T cells, and the human CD19 and CD14 thresholds are never raised", {
     build <- function( cells, markers, species = "human" ) {
         map <- stats::setNames( as.list( markers ), markers )

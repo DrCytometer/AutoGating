@@ -83,6 +83,9 @@
 * Human granulocytes are parted from NK cells and dendritic cells at the robust tail of the T cells in
   CD15, which lack it. The mixture used before could fall among the NK cells, and changed with the
   cells drawn for training. It is still used where the model has no T cells, and for CD66b.
+* Human eosinophils found by CD15 or CD66b without CD16 are also gated as CD14-, where CD14 is stained.
+  Monocytes carry a little CD15 and were counted as eosinophils too. Neutrophils are gated as before, as
+  many of them carry some CD14.
 * Backgating no longer raises the CD19 threshold of human panels, which had let B cells with little
   CD19 into the dendritic cells. It can still lower it.
 * Backgating no longer raises the CD14 threshold of human panels either. Monocytes share the other markers
