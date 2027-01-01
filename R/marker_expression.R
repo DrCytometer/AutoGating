@@ -766,7 +766,10 @@ ag.marker.rules <- list(
 # Markers whose threshold backgating can lower but not raise.  B cells with little CD19
 # lie just above the threshold.  A few of them among rare cells that should lack CD19,
 # such as basophils, would pull it up, and more of them would reach the dendritic cells.
-ag.never.raised <- list( human = "CD19", mouse = character( 0 ) )
+# Monocytes share every marker of conventional dendritic cells but CD14, and outnumber
+# them: found without CD14, these cells are mostly monocytes, and the threshold would
+# move up to the far edge of the monocytes.
+ag.never.raised <- list( human = c( "CD19", "CD14" ), mouse = character( 0 ) )
 
 
 # Fraction of the negative cells left above a tail threshold, by the population

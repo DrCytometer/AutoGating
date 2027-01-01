@@ -184,7 +184,7 @@ test_that( "CD15 separates granulocytes before the natural killer gate, but not 
     expect_equal( unname( parents( markers ) ), c( FALSE, FALSE, FALSE ) )
 } )
 
-test_that( "CD15 is cut on T cells, and the human CD19 threshold is never raised", {
+test_that( "CD15 is cut on T cells, and the human CD19 and CD14 thresholds are never raised", {
     build <- function( cells, markers, species = "human" ) {
         map <- stats::setNames( as.list( markers ), markers )
         defs <- suppressMessages( build.gating.model( plan.populations( cells, map, species = species ), map, species = species ) )$gate.definitions
@@ -201,6 +201,8 @@ test_that( "CD15 is cut on T cells, and the human CD19 threshold is never raised
     b <- build( c( "T cell", "B cell" ), human )( "B cell" )
     expect_true( b$gate.param[[ on.cd19( b ) ]] )
     expect_null( b$gate.param[[ setdiff( c( "never.raised.x", "never.raised.y" ), on.cd19( b ) ) ]] )
+    d <- build( c( "B cell", "DC", "cDC" ), c( human, "HLA-DR", "CD11c" ) )( "HLA-DR+CD14-" )
+    expect_true( d$gate.param[[ paste0( "never.raised.", if ( d$gate.marker.x == "CD14" ) "x" else "y" ) ]] )
     b <- build( c( "T cell", "B cell" ), c( "CD3", "CD19" ), "mouse" )( "B cell" )
     expect_null( b$gate.param[[ on.cd19( b ) ]] )
 } )
