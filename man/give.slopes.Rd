@@ -14,7 +14,8 @@ give.slopes(gate.def, channel.map = list())
 \value{
 The definition with the shape "sloped" on each threshold axis that is
 seen against another marker, where no shape is set, and
-\code{slope.negatives} "auto" where it is not set.  Scatter channels, and a
+\code{slope.negatives} "auto" where it is not set ("gap" for both thresholds of
+the pairs in \code{ag.gap.markers}).  Scatter channels, and a
 threshold calculated on one side of the other (\code{within.x},
 \code{within.y}), stay straight, and so do the pairs in
 \code{ag.straight.markers}.

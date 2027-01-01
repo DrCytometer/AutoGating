@@ -51,6 +51,16 @@ test_that( "axis ranges follow the panel type of each channel", {
     low <- figure.axes( setup, ap, wide )$CD4$limits
     expect_lt( low[ 1L ], lgc$forward( -5000 ) )
     expect_equal( low[ 2L ], lgc$forward( 4200000 ) )
+    # On a narrow scale the axis starts at 0 on the display, or little below it.
+    narrow <- list( id = 1L, scale.t = 262144, logicle.w = 0.45, logicle.m = 4.42, logicle.a = 0 )
+    nrw <- make.transform( narrow )
+    setup$ap$transform$CD4 <- nrw$forward
+    setup$ap$transform.inv$CD4 <- nrw$inverse
+    setup$ap$transform.params$CD4 <- narrow
+    expect_lt( nrw$forward( -5000 ), -0.1 )
+    expect_equal( figure.axes( setup, ap, data )$CD4$limits[ 1L ], 0 )
+    dead <- cbind( `SSC-A` = 0.3, CD4 = nrw$forward( c( rep( 100, 900 ), rep( -50000, 100 ) ) ), Time = 1:1000 )
+    expect_equal( figure.axes( setup, ap, dead )$CD4$limits[ 1L ], -ag.axis.room )
 } )
 
 test_that( "population labels sit in the outer corner of their region", {

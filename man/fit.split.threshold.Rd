@@ -53,8 +53,9 @@ is not known, or with \code{slope.level}.
 \item Above the upper point the slope eases off to flat, within one
 spread of the negatives (\code{\link{negative.spread}}).
 }
-With \code{slope.negatives = "auto"} there is no boundary, so that the gate
-keeps its straight threshold, in two cases.  The robust tail above the split
+With \code{slope.negatives = "auto"} the boundary follows the gap between the
+two populations instead (\code{\link{density.path}}), in three cases.  One side
+has too few cells.  The robust tail above the split
 is lower than the threshold below it, so that the boundary would have to
 fall.  Or the cells above the split do not show the negatives: their density
 peak is above the straight threshold (two markers of the same cells, such as
@@ -62,6 +63,8 @@ CD19 and CD20) or more than \code{ag.slope$auto.shift} spreads of the negatives
 from the peak of all negatives, or one of the two points lies more than
 \code{ag.slope$line.fall} spreads below or \code{ag.slope$auto.rise} above
 the straight threshold.
+In all cases, the line is lower beside the cells negative for both markers
+(\code{\link{lower.beside.negatives}}).
 
 With \code{slope.negatives = "split"} the brightest and dimmest events are not left out unless
 \code{quantile.trim}, \code{axis.lo} or \code{axis.hi} is set: the positive cells of

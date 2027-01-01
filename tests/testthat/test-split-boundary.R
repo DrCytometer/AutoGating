@@ -163,7 +163,7 @@ test_that( "the gate form keeps a split boundary", {
     expect_identical( gate.from.form( v, g )$gate.param$slope.negatives, "split" )
 } )
 
-test_that( "the default slope is kept only where both sides show the negatives", {
+test_that( "the default slope follows the gap where one side does not show the negatives", {
     set.seed( 5 )
     n <- 20000L
     other <- stats::runif( n ) < 0.4
@@ -173,16 +173,41 @@ test_that( "the default slope is kept only where both sides show the negatives",
     positive <- stats::runif( n ) < 0.05
     # The background is wider on the cells positive for the other marker.
     wider <- ifelse( positive, stats::rnorm( n, 0.7, 0.04 ), stats::rnorm( n, 0.25, ifelse( other, 0.035, 0.03 ) ) )
-    expect_equal( fit( wider )$knots, fit( wider, "split" )$knots )
+    on.positive <- function( fit ) curve.values( fit$knots, seq( 0.6, 0.8, 0.05 ) )
+    expect_equal( on.positive( fit( wider ) ), on.positive( fit( wider, "split" ) ), tolerance = 1e-6 )
     expect_gt( curve.values( fit( wider )$knots, 0.7 ), curve.values( fit( wider )$knots, 0.25 ) )
     # Both markers are on the same cells.
     same <- ifelse( other, stats::rnorm( n, 0.7, 0.04 ), background )
-    expect_null( fit( same )$knots )
-    expect_match( fit( same )$note, "do not show the negatives" )
+    along <- function( v ) density.path( v, cond, compute.threshold( v, "robust_tail", list() ) )
+    expect_equal( on.positive( fit( same ) ), on.positive( along( same ) ), tolerance = 1e-3 )
+    expect_identical( fit( same )$note, "" )
     # The background is narrower there.
     narrower <- stats::rnorm( n, 0.25, ifelse( other, 0.025, 0.03 ) )
-    expect_null( fit( narrower )$knots )
-    expect_match( fit( narrower )$note, "no higher" )
+    expect_equal( on.positive( fit( narrower ) ), on.positive( along( narrower ) ), tolerance = 1e-3 )
+} )
+
+test_that( "each side of the other marker has a cut of its own, joined by a curve", {
+    # CD4 and CD8 T cells and a few cells without either. CD4 spreads on the CD8 T cells.
+    set.seed( 7 )
+    cd4 <- c( stats::rnorm( 10000L, 0.65, 0.03 ), stats::rnorm( 9000L, 0.2, 0.07 ), stats::rnorm( 600L, 0.16, 0.03 ) )
+    cd8 <- c( stats::rnorm( 10000L, 0.25, 0.04 ), stats::rnorm( 9000L, 0.72, 0.04 ), stats::rnorm( 600L, 0.25, 0.04 ) )
+    fit <- function( ... ) fit.sloped.threshold( cd4, cd8, "mixture", list( slope.negatives = "auto", ... ) )$knots
+    knots <- fit()
+    straight <- compute.threshold( cd4, "mixture", list() )
+    without <- cd8 < 0.5 & cd4 < straight
+    expect_equal( curve.values( knots, 0.2 ), threshold.robust.tail( cd4[ without ], ag.defaults$tail.fraction ), tolerance = 0.02 )
+    expect_lt( curve.values( knots, 0.2 ), straight - 0.08 )
+    expect_equal( curve.values( knots, 0.7 ), curve.values( knots[ , c( 1L, 3L ) ], 0.7 ) )
+    expect_true( all( diff( curve.values( knots, seq( 0.25, 0.48, 0.01 ) ) ) > -1e-3 ) )
+    # A move up takes the lower part back before it moves the rest.
+    moved <- shift.knots( knots, 0.05 )
+    expect_equal( curve.values( moved, 0.2 ), curve.values( knots, 0.2 ) + 0.05 )
+    expect_equal( curve.values( moved, 0.7 ), curve.values( knots, 0.7 ) )
+    lowered <- max( knots[ , 3L ] - knots[ , 2L ] )
+    expect_equal( shift.knots( knots, lowered + 0.01 )[ , 2L ], knots[ , 3L ] + 0.01 )
+    expect_equal( shift.knots( knots, -0.02 )[ , 2L ], knots[ , 2L ] - 0.02 )
+    # Too few cells without either marker.
+    expect_equal( ncol( fit( slope.min.events = 5000 ) ), 2L )
 } )
 
 test_that( "gates on two markers slope by default, except on scatter and within one side", {

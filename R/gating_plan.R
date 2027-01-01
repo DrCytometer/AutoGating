@@ -1091,6 +1091,11 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
                                  if ( cells && !is.null( landmarks ) ) list( gate.param = c(
                                      list( landmarks = landmarks ), if ( sample != "default" ) list( sample = sample ) ) ) ), type )
                 on$scatter <- c( on$scatter, id )
+                if ( cells && is.null( landmarks ) ) {
+                    note( i, "no lymphocyte marker is stained to find the cells by; the gate is a rectangle" )
+                    message( sprintf( "Gate for '%s' is a rectangle: no lymphocyte marker is stained to find the cells by.",
+                                      plan$population[ i ] ) )
+                }
                 break
             }
             if ( is.na( key ) ) {
@@ -1227,6 +1232,15 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
     }
 
     defs <- give.lead.marker( defs, types, stained, species )
+    passed <- pass.down.thresholds( defs, types, map, reason )
+    defs <- passed$gate.defs
+    reason <- passed$reason
+    for ( k in seq_along( defs ) ) {
+        name <- defs[[ k ]]$gate.name
+        naive <- naive.threshold( list( gate.def = defs[[ k ]], reason = reason[[ name ]] ), defs, map, types, table )
+        defs[[ k ]] <- naive$gate.def
+        if ( length( naive$reason ) ) reason[[ name ]] <- naive$reason
+    }
     defs <- replicate.origin.gates( defs, origin )
 
     model <- new.agmodel( defs, channel.map = as.list( map ), metadata = list( species = species, backgating = TRUE ) )

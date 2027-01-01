@@ -107,6 +107,9 @@ axis.ticks <- function( params, limits, forward, inverse, min.gap = 0.05 ) {
 # The share of events below the axis from which the axis is extended.
 ag.axis.below <- 0.005
 
+# The furthest below 0 on the display that the axis of a logicle scale starts.
+ag.axis.room <- 0.1
+
 
 #' Axes of the gate figures
 #'
@@ -116,7 +119,9 @@ ag.axis.below <- 0.005
 #' Title, display limits and ticks of every channel, from the panel type
 #' and transform of each channel (see the file header of
 #' \code{gate_figures.R}).  A fluorescence axis starts below \code{expr.min}
-#' when more than 0.5\% of the events lie below it.
+#' when more than 0.5\% of the events lie below it.  On a logicle scale it
+#' starts no lower than 0 on the display, or 0.1 below that with such events:
+#' a raw value can lie far to the left on a narrow scale.
 #'
 #' @param fcs.setup Named list returned by \code{\link{setup.autogating}}.
 #' @param ap Autogating parameter object (\code{figure.limits}).
@@ -150,9 +155,13 @@ figure.axes <- function( fcs.setup, ap, data = fcs.setup$fcs.expr.data ) {
         if ( !all( is.finite( limits ) ) || diff( limits ) <= 0 )
             limits <- c( 0, 1 )
         if ( kind == "fluorescence" ) {
+            # A fixed raw value lies far to the left on a narrow scale, and so do dead cells.
+            fitted <- identical( as.numeric( params$id ), 1 )
+            if ( fitted && limits[ 2L ] > 0 ) limits[ 1L ] <- max( limits[ 1L ], 0 )
             x <- data[ is.finite( data[ , ch ] ), ch ]
             if ( length( x ) && mean( x < limits[ 1L ] ) > ag.axis.below )
-                limits[ 1L ] <- stats::quantile( x, 0.001, names = FALSE )
+                limits[ 1L ] <- max( stats::quantile( x, 0.001, names = FALSE ),
+                                     if ( fitted ) -ag.axis.room else -Inf )
         }
         ticks <- axis.ticks( params, limits, forward, inverse )
         title <- if ( !is.null( titles ) && ch %in% names( titles ) ) titles[[ ch ]] else ch

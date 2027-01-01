@@ -560,12 +560,17 @@ backgate <- function( model, data, transforms = model$transforms, done = NULL, b
                       max.rounds = ag.backgate$max.rounds, tissue = NULL ) {
     settings <- ag.backgate
     defs <- choose.lead.markers( model$gate.definitions, data, transforms, done, tissue )$gate.defs
+    naive <- vapply( Filter( has.naive.cut, defs ), function( g ) g$gate.name, character( 1 ) )
+    passed.down <- function( g, axis ) axis.algorithm( g, axis ) == "replicate" &&
+        ( isTRUE( g$gate.param[[ paste0( "replicate.", axis ) ]]$gate %in% naive ) ||
+          identical( g$gate.param[[ paste0( "replicate.", axis ) ]]$algorithm, "upper_edge" ) )
     movable <- function( g, axis ) if ( axis == "ratio" ) !( g$gate.name %in% names( done ) ) && !has.value( g$replicate.of ) else
         !( g$gate.name %in% names( done ) ) &&
         gate.type.of( g ) %in% ag.threshold.types && !identical( g$gate.type, "replicate" ) &&
         !has.value( g$replicate.of ) && !identical( g$algorithm, "imported" ) &&
         !has.value( g$gate.param[[ paste0( "fixed.threshold.", axis ) ]] ) &&
-        !( "separate" %in% c( g$gate.param[[ paste0( "mixture.cut.", axis ) ]], if ( axis == "x" ) g$gate.param$mixture.cut ) ) &&
+        !( any( c( "separate", "naive" ) %in% c( g$gate.param[[ paste0( "mixture.cut.", axis ) ]], if ( axis == "x" ) g$gate.param$mixture.cut ) ) ) &&
+        !passed.down( g, axis ) &&
         !is.matrix( g$gate.param[[ paste0( "fixed.curve.", axis ) ]] ) && !isTRUE( g$gate.param$clean.up ) &&
         !isTRUE( g$gate.param[[ paste0( "settled.", axis ) ]] )
     names( defs ) <- vapply( defs, function( g ) g$gate.name, character( 1 ) )

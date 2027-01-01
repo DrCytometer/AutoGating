@@ -46,14 +46,14 @@
 ag.gate.types <- c( "singlets", "1dsep", "2dsep", "free", "replicate" )
 ag.threshold.types <- c( "1dsep", "2dsep" )
 ag.polygon.types <- c( "singlets", "free" )
-ag.threshold.algorithms <- c( "blend", "mixture", "robust_tail", "tail", "positive_tail", "otsu",
+ag.threshold.algorithms <- c( "blend", "mixture", "robust_tail", "tail", "positive_tail", "upper_edge", "otsu",
                               "bimodal", "kde_min" )
 ag.algorithms.by.type <- list(
     singlets  = c( "singlets", "singlets_mixture", "imported" ),
-    `1dsep`   = c( "blend", "mixture", "robust_tail", "tail", "positive_tail", "replicate", "otsu", "bimodal",
-                   "kde_min", "imported" ),
-    `2dsep`   = c( "blend", "mixture", "robust_tail", "tail", "positive_tail", "replicate", "otsu", "bimodal",
-                   "kde_min", "imported" ),
+    `1dsep`   = c( "blend", "mixture", "robust_tail", "tail", "positive_tail", "upper_edge", "replicate", "otsu",
+                   "bimodal", "kde_min", "imported" ),
+    `2dsep`   = c( "blend", "mixture", "robust_tail", "tail", "positive_tail", "upper_edge", "replicate", "otsu",
+                   "bimodal", "kde_min", "imported" ),
     free      = c( "cells", "landmarks", "lymphocytes", "not_debris", "all", "imported" ),
     replicate = "replicate"
 )
@@ -327,8 +327,8 @@ default.populations.for.type <- function( gate.type ) {
 #' @title Default Axis Crop
 #'
 #' @description
-#' \code{tail}, \code{robust_tail} and \code{blend} use the events below the
-#' negative population's peak, so they start uncropped; other algorithms drop
+#' \code{tail}, \code{robust_tail}, \code{blend} and \code{upper_edge} use the whole
+#' negative population, so they start uncropped; other algorithms drop
 #' the lowest 1\% of the range.
 #'
 #' @param algorithm Character algorithm name.
@@ -337,7 +337,7 @@ default.populations.for.type <- function( gate.type ) {
 #'
 #' @keywords internal
 default.axis.lo <- function( algorithm ) {
-    if ( algorithm %in% c( "tail", "robust_tail", "blend" ) ) 0 else 0.01
+    if ( algorithm %in% c( "tail", "robust_tail", "blend", "upper_edge" ) ) 0 else 0.01
 }
 
 
@@ -493,6 +493,30 @@ parse.population.key <- function( key, gates = NULL ) {
 safe.name <- function( name ) gsub( "/", "\u2215", as.character( name ), fixed = TRUE )
 
 
+#' Parts of a replicate source that name a gate or population
+#'
+#' @title Map Source Parts
+#'
+#' @description
+#' A threshold taken from naive T cells (\code{\link{naive.threshold}}) also names the
+#' naive cells of the other lineage (\code{beside}) and the source it has where there
+#' are too few naive cells (\code{otherwise$replicate}).
+#'
+#' @param src Replicate source, or \code{NULL}.
+#' @param fn Function of a list with \code{gate} or \code{population}.
+#'
+#' @return \code{src} with \code{fn} applied to itself and to these parts.
+#'
+#' @keywords internal
+map.source.parts <- function( src, fn ) {
+    if ( !is.list( src ) ) return( src )
+    src <- fn( src )
+    if ( is.list( src$beside ) ) src$beside <- fn( src$beside )
+    if ( is.list( src$otherwise$replicate ) ) src$otherwise$replicate <- fn( src$otherwise$replicate )
+    src
+}
+
+
 #' Gates a gate depends on
 #'
 #' @title Gate Dependencies
@@ -507,9 +531,11 @@ gate.dependencies <- function( gate.def ) {
     deps <- c( gate.def$parent.gate, gate.def$origin.gate )
     for ( src in replicate.sources( gate.def ) ) {
         if ( is.null( src ) ) next
-        if ( has.value( src$gate ) ) deps <- c( deps, src$gate )
-        else if ( has.value( src$population ) )
-            deps <- c( deps, parse.population.key( src$population )[ 1 ] )
+        map.source.parts( src, function( part ) {
+            deps <<- c( deps, if ( has.value( part$gate ) ) part$gate
+                        else if ( has.value( part$population ) ) parse.population.key( part$population )[ 1 ] )
+            part
+        } )
     }
     unique( deps[ vapply( deps, has.value, logical( 1 ) ) ] )
 }

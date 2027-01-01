@@ -20,6 +20,9 @@
 #            fitted; the threshold is where two components are equally
 #            dense: the lowest and highest ("outer"), the lowest two
 #            ("lower") or the highest two ("upper").
+#   upper_edge  robust_tail read from the upper side of the peak: the upper edge
+#            of cells that are nearly all negative, such as naive T cells for an
+#            activation marker.  Their lower side can be wider or narrower.
 #   kde_min  the lowest point of the density between its two highest
 #            peaks; bimodal is the same rule.
 #   otsu     the histogram split that maximises the between-class variance
@@ -36,6 +39,28 @@
 # GaussianMixture). It does not reproduce scikit-learn's random k-means++
 # start, so thresholds can differ from Honeychrome's in the last digits of
 # a converged fit.
+
+
+# Settings of threshold.naive().  min.events: fewest cells on the side with the
+# naive cells; peak, other.peak: lowest density peak counted among these cells and
+# among the others, as a share of the highest; peak.events: with fewer cells than
+# peak.events / peak, a memory peak counts from the share peak.events / cells, so that
+# a few stray cells do not make one; below: spreads of the memory cells
+# between their peak and that of the naive ones; main: lowest peak that counts as
+# naive, as a share of the highest of these; tail: share of the naive cells beyond
+# the furthest threshold; groups: place of the upper mixture component between the
+# naive (0) and the memory peak (1) up to which the edge, and from which the mixture,
+# is used.
+ag.naive <- list(
+    min.events  = 50L,
+    peak        = 0.05,
+    other.peak  = 0.25,
+    peak.events = 100L,
+    below       = 2,
+    main        = 0.5,
+    tail        = 0.01,
+    groups      = c( 0.4, 0.6 )
+)
 
 
 #' Drop events outside interior quantiles
@@ -692,6 +717,132 @@ threshold.without.negatives <- function( x, threshold, zero ) {
 }
 
 
+#' Threshold between naive and memory T cells
+#'
+#' @title Naive Cell Threshold
+#'
+#' @description
+#' CD44 on the CD62L+ cells, which hold the naive cells and a varying share of
+#' central memory cells.  Memory cells are bright: their place is the brightest
+#' density peak of either the CD62L+ or the CD62L- cells.  Naive cells are the
+#' brightest main peak of the CD62L+ cells clearly below it, so that two levels of
+#' CD44 on naive cells are not taken for naive and memory cells.
+#' \itemize{
+#'   \item Where the CD62L+ cells are nearly all naive, the threshold is the upper edge
+#'     of the naive peak, as many spreads above it as below the memory peak and at
+#'     most at \code{ag.naive$tail} of the naive cells.
+#'   \item Where they are in two groups, the upper of them nearer to the memory than to
+#'     the naive peak and with at least \code{ag.naive$peak} of the cells, it is the
+#'     crossing of their 2-component mixture.
+#' }
+#' In between, by the place of the upper component, the two are averaged.  Spreads
+#' are read from the upper half of each peak: the cells below the naive peak are no
+#' mirror image of those above it.
+#'
+#' @param x Values of the cells on the side with the naive cells (CD62L+).
+#' @param other Values of the other cells of the gate (CD62L-), or \code{NULL}.
+#'
+#' @return Numeric threshold; \code{NA} where \code{x} has fewer than
+#'   \code{ag.naive$min.events} events or no peak below the memory cells.
+#'
+#' @export
+threshold.naive <- function( x, other = NULL ) {
+    x <- as.numeric( x )
+    other <- as.numeric( other )
+    if ( length( x ) < ag.naive$min.events || length( other ) < ag.defaults$min.events ) return( NA_real_ )
+    peaks <- function( values, min.height ) {
+        if ( !( diff( range( values ) ) > 0 ) ) return( data.frame( at = numeric( 0 ), height = numeric( 0 ), spread = numeric( 0 ) ) )
+        k <- kde.grid( values )
+        at <- find.peaks( k$density )
+        at <- at[ k$density[ at ] >= min.height * max( k$density ) ]
+        half <- vapply( at, function( i ) {
+            down <- which( k$density[ -seq_len( i ) ] <= k$density[ i ] / 2 )
+            k$grid[ if ( length( down ) ) i + down[ 1L ] else length( k$grid ) ] }, numeric( 1 ) )
+        data.frame( at = k$grid[ at ], height = k$density[ at ],
+                    spread = ( half - k$grid[ at ] ) / sqrt( 2 * log( 2 ) ) )
+    }
+    own <- peaks( x, ag.naive$peak )
+    bright <- rbind( own[ own$height >= min( 1, ag.naive$peak.events / length( x ) ) * max( own$height, 0 ), ],
+                     peaks( other, ag.naive$other.peak ) )
+    if ( nrow( own ) == 0L ) return( NA_real_ )
+    memory <- bright[ which.max( bright$at ), ]
+    own <- own[ own$at < memory$at - ag.naive$below * memory$spread, ]
+    if ( nrow( own ) == 0L ) return( NA_real_ )
+    own <- own[ own$height >= ag.naive$main * max( own$height ), ]
+    naive <- own[ which.max( own$at ), ]
+
+    edge <- min( naive$at + stats::qnorm( 1 - ag.naive$tail ) * naive$spread,
+                 ( naive$at * memory$spread + memory$at * naive$spread ) / ( naive$spread + memory$spread ) )
+    fit <- fit.mixture( x, 2L )
+    upper <- ( max( fit$mean ) - naive$at ) / ( memory$at - naive$at )
+    if ( fit$weight[ which.max( fit$mean ) ] < ag.naive$peak ) upper <- 0
+    w <- min( 1, max( 0, ( upper - ag.naive$groups[ 1L ] ) / diff( ag.naive$groups ) ) )
+    if ( w == 0 ) edge else w * mixture.crossing( fit ) + ( 1 - w ) * edge
+}
+
+
+# Settings of threshold.upper.edge() and of the thresholds taken from naive T cells
+# (naive.threshold()).  tail: smallest share of the cells beyond the edge; peak: lowest
+# density peak counted, as a share of the highest; valley, group: two peaks are two
+# groups of cells where the density between them falls below the share valley of the
+# lower one and each side holds the share group of the cells; min.events: fewest naive
+# cells used; few.events: with fewer, a note says so; carried: a threshold this far above
+# that of the naive cells of the other lineage means that naive cells carry the marker.
+ag.edge <- list(
+    tail       = 1e-3,
+    peak       = 0.05,
+    valley     = 0.8,
+    group      = 0.1,
+    min.events = 100L,
+    few.events = 500L,
+    carried    = 0.08
+)
+
+
+#' Upper edge of cells that are nearly all negative
+#'
+#' @title Upper Edge Threshold
+#'
+#' @description
+#' For cells that hardly carry a marker, such as naive T cells for an activation
+#' marker: \eqn{peak + z_{1 - f} s}, with the spread \eqn{s} read at half the height of
+#' the peak on its upper side.  The few positive cells among them do not reach that
+#' height.  Where the cells are in two clear groups (Ly6C on naive CD8 T cells), the
+#' threshold is the lowest point of the density between them.
+#'
+#' @param x Numeric vector.
+#' @param tail.fraction Share \eqn{f} of the cells above the threshold; at least
+#'   \code{ag.edge$tail}.
+#'
+#' @return Numeric threshold.
+#'
+#' @export
+threshold.upper.edge <- function( x, tail.fraction = ag.defaults$tail.fraction ) {
+    x <- as.numeric( x )
+    if ( length( x ) < ag.defaults$min.events || !( diff( range( x ) ) > 0 ) )
+        return( if ( length( x ) ) stats::median( x ) else 0 )
+    k <- kde.grid( x )
+    peaks <- find.peaks( k$density )
+    peaks <- peaks[ k$density[ peaks ] >= ag.edge$peak * max( k$density ) ]
+    if ( length( peaks ) == 0L ) peaks <- which.max( k$density )
+    main <- peaks[ which.max( k$density[ peaks ] ) ]
+    valleys <- vapply( setdiff( peaks, main ), function( p ) {
+        between <- min( p, main ):max( p, main )
+        at <- between[ which.min( k$density[ between ] ) ]
+        above <- mean( x > k$grid[ at ] )
+        apart <- k$density[ at ] < ag.edge$valley * k$density[ p ] && min( above, 1 - above ) > ag.edge$group
+        if ( apart ) at else NA_integer_
+    }, integer( 1 ) )
+    valleys <- valleys[ !is.na( valleys ) ]
+    if ( length( valleys ) )
+        return( k$grid[ valleys[ which.min( k$density[ valleys ] ) ] ] )
+    down <- which( k$density[ -seq_len( main ) ] <= k$density[ main ] / 2 )
+    half <- k$grid[ if ( length( down ) ) main + down[ 1L ] else length( k$grid ) ]
+    f <- min( max( tail.fraction, ag.edge$tail ), 0.5 )
+    k$grid[ main ] + stats::qnorm( 1 - f ) * ( half - k$grid[ main ] ) / sqrt( 2 * log( 2 ) )
+}
+
+
 #' Run a threshold algorithm
 #'
 #' @title Compute Threshold
@@ -705,7 +856,10 @@ threshold.without.negatives <- function( x, threshold, zero ) {
 #'   \code{\link{threshold.separate}}; "edge" does the same but else cuts at the
 #'   lower edge of the cells themselves, "below" always cuts there,
 #'   and "parted" where the dip test finds one group (\code{\link{threshold.parted}}); "brightest" is
-#'   \code{\link{threshold.brightest}}).
+#'   \code{\link{threshold.brightest}}; "naive" cuts between naive and memory cells, see
+#'   \code{\link{threshold.naive}}, or is the blend of all cells where that finds no naive
+#'   cells), and \code{other.cells}, the values of the cells on the other side of the
+#'   second marker.
 #'
 #' @return Numeric threshold.
 #'
@@ -716,15 +870,22 @@ compute.threshold <- function( x, algorithm, params = list() ) {
     cut <- as.character( params[[ "mixture.cut" ]] %||% "outer" )
     switch( algorithm,
         kde_min = threshold.kde.min( x ),
-        mixture = switch( cut, separate = threshold.separate( x, params[[ "other.cells" ]] ), edge = threshold.separate( x ),
-                          parted = threshold.parted( x ),
-                          below = threshold.positive.tail( x, ag.resident$below ),
-                          brightest = threshold.brightest( x, params[[ "brighter" ]] ),
-                          threshold.mixture( x, nc, cut ) ),
+        mixture = switch( cut,
+            separate = threshold.separate( x, params[[ "other.cells" ]] ),
+            edge = threshold.separate( x ),
+            parted = threshold.parted( x ),
+            below = threshold.positive.tail( x, ag.resident$below ),
+            brightest = threshold.brightest( x, params[[ "brighter" ]] ),
+            naive = {
+                t <- threshold.naive( x, params[[ "other.cells" ]] )
+                if ( is.finite( t ) ) t else threshold.blend( c( x, params[[ "other.cells" ]] ), tf )
+            },
+            threshold.mixture( x, nc, cut ) ),
         otsu    = threshold.otsu( x ),
         bimodal = threshold.kde.min( x ),
         robust_tail = threshold.robust.tail( x, tf ),
         positive_tail = threshold.positive.tail( x, tf ),
+        upper_edge = threshold.upper.edge( x, tf ),
         blend   = threshold.blend( x, tf ),
         threshold.tail( x, tf ) )
 }

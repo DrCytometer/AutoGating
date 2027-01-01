@@ -18,7 +18,10 @@ components only where they are clearly apart, see
 \code{\link{threshold.separate}}; "edge" does the same but else cuts at the
 lower edge of the cells themselves, "below" always cuts there,
 and "parted" where the dip test finds one group (\code{\link{threshold.parted}}); "brightest" is
-\code{\link{threshold.brightest}}).}
+\code{\link{threshold.brightest}}; "naive" cuts between naive and memory cells, see
+\code{\link{threshold.naive}}, or is the blend of all cells where that finds no naive
+cells), and \code{other.cells}, the values of the cells on the other side of the
+second marker.}
 }
 \value{
 Numeric threshold.

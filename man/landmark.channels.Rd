@@ -13,9 +13,9 @@ landmark.channels(stained, species = "human")
 }
 \value{
 List with \code{markers} (named list marker -> channel) for human,
-\code{lymphoid} and \code{myeloid} (the same, first choice first) for mouse;
+\code{lymphoid} and, where stained, \code{myeloid} (the same, first choice first) for mouse;
 \code{viability} and \code{cd45} (channel, where stained).  \code{NULL}
-unless CD3 and CD14 (human) or a marker of each list (mouse) are stained.
+when no lymphocyte marker is stained.
 }
 \description{
 Landmark channels of a panel

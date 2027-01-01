@@ -103,9 +103,49 @@
   and give `fcs.setup$fcs.channel.map` to the functions that work from marker names. In the
   app, it is **Stacked markers written with** on the Setup page. `stacked.markers()` reads a list
   of antigens. Names that contain the sign, such as PD-1 and F4/80, stay whole.
+* CD44 against CD62L on mouse T cells has a rule of its own in gates built from marker names.
+  CD62L is cut first, and CD44 is then calculated on the CD62L+ cells: the upper edge of the
+  naive cells where nearly all are naive (lymphoid organs of young mice), and the crossing of two
+  components where many are central or virtual memory cells (old mice, CD8 T cells). With too few
+  CD62L+ cells it is the blend of all cells, with a note. CD4 and CD8 T cells have their own
+  thresholds, and the gates below them, such as Tregs, copy these. Use it in your own gates with
+  `mixture.cut.x = "naive"` and `within.x = "+"`; the calculation is `threshold.naive()`.
+  Models built before keep their thresholds until they are built again.
+* Activation markers on T cells, such as PD-1, ICOS and CD69, take their thresholds from naive
+  T cells in gates built from marker names, for mouse and human panels. The upper edge of the
+  naive cells is calculated once for CD4 and once for CD8 and used for every subset (central and
+  effector memory, resident, regulatory), so subsets can be compared directly. Where naive cells
+  carry the marker themselves (CD103 on mouse CD8 T cells), the threshold of the other lineage is
+  used. With fewer than 100 naive cells, as in gut alone, thresholds are calculated as before, with
+  a note. This needs the naive cells among the populations of the model. Markers that naive cells
+  carry (CD127, CD27, CD28), markers with a rule of their own and manual thresholds are left as they
+  were. In your own gates, choose the algorithm `upper_edge`; the calculation is
+  `threshold.upper.edge()`. Models built before keep their thresholds until they are built again.
 
 ## Changed
 
+* The Cells gate of mouse panels without a myeloid marker is drawn from landmarks too. The viable
+  cells without a lymphocyte marker stand in for the myeloid cells. It was a rectangle before.
+* The axes of gate figures start at the lower end of each channel's scale, or a little below it
+  where many events lie there. They started at a fixed raw value before, which stretched
+  channels with a narrow scale.
+* Thresholds of gates on two markers now bend where they stayed straight before. A sloped threshold
+  followed the edge of the negative cells, and fell back to a straight line where the cells
+  positive for the other marker showed none, as with CD4 and CD8. It now follows the gap between
+  the populations there: the path with the fewest cells near the straight threshold, which it
+  matches in height on average. CD44 and CD62L always follow the gap; CD44 stays as calculated on
+  the CD62L+ side and bends on the other. In your own gates, use
+  `slope.negatives = "gap"`; the calculation is `density.path()`. Gates built before keep their
+  setting, but those with `slope.negatives = "auto"` bend when they are trained again.
+* Each side of the other marker has a cut of its own, except in CD44 and CD62L gates. Both markers
+  are first cut on all cells. Beside the cells negative for the other marker there is no spillover
+  spread, so the threshold there is the tail of the cells negative for both, such as the CD4- CD8- T
+  cells. A curve joins it to the higher threshold on the positive side. Where
+  backgating moves such a threshold up, the lower side moves first.
+* The Cells gate of human panels without CD3 or CD14 is drawn from landmarks too, with the lymphocyte
+  markers there are. Without CD14, the viable cells without any marker stand in for the
+  monocytes. Only panels without a lymphocyte marker get a rectangle now. The gating plan says
+  so, and training names every Cells gate that became a rectangle, with the reason.
 * The licence is now the GNU Affero General Public License, version 3 or later, the same as that of
   AutoSpectral, which the package uses. Versions up to 0.5.2 stay under the MIT licence.
 * Three thresholds of gates built from marker names. Models built before keep their
@@ -122,6 +162,8 @@
 
 ## Fixed
 
+* `remap.model()` no longer stops with an error at a sloped threshold whose last points lie far
+  beyond the scale.
 * Marker rules that name no population to calculate on (CD123, TCRgd in mice) no longer take
   one whose cell type was not recognised.
 * Time QC (`ap$time.qc`) no longer removes most of a steady acquisition when the cytometer

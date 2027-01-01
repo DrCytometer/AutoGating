@@ -361,3 +361,31 @@ test_that( "a sloped mixture threshold falls at most one spread below the straig
     expect_true( all( diff( knots[ , 2 ] ) >= 0 ) )
     expect_gt( min( knots[ , 2 ] ), t0 - 0.09 )
 } )
+
+test_that( "a sloped threshold with knots far beyond the scale can be remapped", {
+    from <- list( id = 1L, scale.t = 262144, logicle.w = 1.26, logicle.m = 4.42, logicle.a = 0 )
+    to <- list( id = 1L, scale.t = 262144, logicle.w = 0.7, logicle.m = 3.48, logicle.a = 0 )
+    gate <- list( gate.name = "g", gate.type = "2dsep", gate.marker.x = "a", gate.marker.y = "b",
+                  populations = list( neg = list( region = "x-y-" ), pos = list( region = "x-y+" ) ) )
+    knots <- cbind( c( 0.2, 0.6, 400 ), c( 0.4, 0.5, 0.5 ) )
+    entry <- list( threshold.x = 0.5, threshold.y = 0.4, curve.y = knots, region = "x-y+",
+                   boundary = cbind( c( 0.2, 0.6, 400 ), c( 0.4, 0.5, 0.5 ) ) )
+    moved <- remap.boundaries( list( gate ), list( g = list( pos = entry ) ), list( a = from, b = from ), list( a = to, b = to ) )$boundaries$g$pos
+    convert <- function( v ) make.transform( to )$forward( make.transform( from )$inverse( v ) )
+    expect_true( all( is.finite( moved$curve.y ) ) && all( is.finite( moved$boundary ) ) )
+    expect_equal( curve.values( moved$curve.y, convert( c( 0.2, 0.6 ) ) ), convert( c( 0.4, 0.5 ) ), tolerance = 1e-6 )
+} )
+
+test_that( "CD44 and CD62L get thresholds along the gap, also within one side", {
+    g <- list( gate.name = "g", gate.type = "2dsep", gate.marker.x = "a", gate.marker.y = "b",
+               populations = list( naive = list( region = "x-y+" ) ), gate.param = list() )
+    for ( within in list( NULL, "+" ) ) {
+        g$gate.param$within.x <- within
+        gp <- give.slopes( g, list( a = "CD44", b = "CD62L" ) )$gate.param
+        expect_identical( gp[ c( "boundary.shape.x", "boundary.shape.y" ) ],
+                          list( boundary.shape.x = "sloped", boundary.shape.y = "sloped" ) )
+        expect_identical( gp$slope.negatives, "gap" )
+    }
+    g$gate.param <- list()
+    expect_identical( give.slopes( g, list( a = "CD4", b = "CD8" ) )$gate.param$boundary.shape.y, "sloped" )
+} )

@@ -28,7 +28,9 @@
 #                         calculates it on that population with
 #                         replicate.algorithm
 #   mixture               per axis, for the mixture algorithm: "2" components,
-#                         or 3 with the cut "3.lower", "3.upper" or "3.outer"
+#                         or 3 with the cut "3.lower", "3.upper" or "3.outer";
+#                         "2.separate" and "2.naive" for the cuts of
+#                         threshold.separate() and threshold.naive()
 #   width.sd              singlets band half-width (robust SDs)
 #   debris.algorithm, edge.density   cells gate
 #   debris.fsc.weight     not_debris gate: forward-scatter weight of its
@@ -151,7 +153,8 @@ gate.form.values <- function( gate.def = NULL, mode = "fixed" ) {
             v[[ if ( two ) paste0( "algorithm.", axis ) else "algorithm" ]]
         v[[ paste0( "mixture.", axis ) ]] <- if ( ( two || axis == "x" ) && isTRUE( components == 3 ) &&
                                                   identical( in.use, "mixture" ) )
-            paste0( "3.", gp[[ paste0( "mixture.cut", s ) ]] %||% "outer" ) else "2"
+            paste0( "3.", gp[[ paste0( "mixture.cut", s ) ]] %||% "outer" )
+            else paste( c( "2", intersect( gp[[ paste0( "mixture.cut", s ) ]], c( "separate", "naive" ) ) ), collapse = "." )
         shape <- gp[[ paste0( "boundary.shape", s ) ]]
         v[[ paste0( "boundary.shape.", axis ) ]] <-
             if ( ( two || axis == "x" ) && isTRUE( shape %in% c( "sloped", "hinge", "curve" ) ) ) "sloped"
@@ -224,9 +227,8 @@ gate.from.form <- function( v, old = NULL ) {
                 !identical( axis.algorithm( old, axis ), "replicate" )
             if ( borrowed ) mixture <- "2"
             if ( !is.null( mixture ) ) {
-                three <- startsWith( mixture, "3." )
-                gp[[ paste0( "mixture.components", s ) ]] <- if ( three ) 3L
-                gp[[ paste0( "mixture.cut", s ) ]] <- if ( three ) substring( mixture, 3L )
+                gp[[ paste0( "mixture.components", s ) ]] <- if ( startsWith( mixture, "3." ) ) 3L
+                gp[[ paste0( "mixture.cut", s ) ]] <- if ( nchar( mixture ) > 2L ) substring( mixture, 3L )
             }
             shape <- v[[ paste0( "boundary.shape.", axis ) ]]
             if ( !is.null( shape ) ) {
@@ -240,11 +242,15 @@ gate.from.form <- function( v, old = NULL ) {
             # A threshold changed by hand no longer comes from a control.
             if ( !isTRUE( all.equal( before, gp[[ paste0( "fixed.threshold.", axis ) ]], tolerance = 1e-4 ) ) ) gp[[ from.control ]] <- NULL
             src <- v[[ paste0( "replicate.", axis ) ]] %||% ""
+            from <- old$gate.param[[ paste0( "replicate.", axis ) ]]
             gp[[ paste0( "replicate.", axis ) ]] <- if ( identical( algo, "replicate" ) ) {
                 if ( startsWith( src, "gate:" ) ) list( gate = substring( src, 6L ) )
                 else if ( startsWith( src, "population:" ) )
-                    list( population = substring( src, 12L ),
-                          algorithm = v[[ paste0( "replicate.algorithm.", axis ) ]] %||% "mixture" )
+                    c( list( population = substring( src, 12L ),
+                             algorithm = v[[ paste0( "replicate.algorithm.", axis ) ]] %||% "mixture" ),
+                       if ( identical( from$population, substring( src, 12L ) ) &&
+                            identical( from$algorithm, v[[ paste0( "replicate.algorithm.", axis ) ]] ) )
+                           from[ intersect( c( "beside", "otherwise" ), names( from ) ) ] )
                 else stop( sprintf( "Axis %s replicates a threshold: choose its source.", axis ) )
             } else NULL
         }
@@ -382,9 +388,11 @@ put.gate <- function( model, gate.def, old.name = NULL, mode = NULL ) {
         for ( axis in c( "x", "y" ) ) {
             src <- g$gate.param[[ paste0( "replicate.", axis ) ]]
             if ( !is.list( src ) ) next
-            if ( identical( src$gate, old.name ) ) src$gate <- new.name
-            if ( has.value( src$population ) ) src$population <- rename.key( src$population )
-            g$gate.param[[ paste0( "replicate.", axis ) ]] <- src
+            g$gate.param[[ paste0( "replicate.", axis ) ]] <- map.source.parts( src, function( part ) {
+                if ( identical( part$gate, old.name ) ) part$gate <- new.name
+                if ( has.value( part$population ) ) part$population <- rename.key( part$population )
+                part
+            } )
         }
         if ( length( g$stats.parent ) )
             g$stats.parent <- lapply( g$stats.parent, rename.key )
@@ -452,6 +460,14 @@ drop.gate <- function( model, name ) {
     model$trained.boundaries <- model$trained.boundaries[ setdiff( names( model$trained.boundaries ), removed ) ]
     model$application$mode.per.gate <-
         model$application$mode.per.gate[ setdiff( names( model$application$mode.per.gate ), removed ) ]
+    # a threshold taken from naive T cells can do without the other lineage's
+    gone <- function( part ) ( part$gate %||% parse.population.key( part$population )[ 1L ] ) %in% removed
+    for ( i in seq_along( model$gate.definitions ) ) for ( r in c( "replicate.x", "replicate.y" ) ) {
+        src <- model$gate.definitions[[ i ]]$gate.param[[ r ]]
+        if ( is.list( src$beside ) && gone( src$beside ) ) model$gate.definitions[[ i ]]$gate.param[[ r ]]$beside <- NULL
+        if ( is.list( src$otherwise$replicate ) && gone( src$otherwise$replicate ) )
+            model$gate.definitions[[ i ]]$gate.param[[ r ]]$otherwise <- NULL
+    }
     broken <- character( 0 )
     for ( g in model$gate.definitions )
         if ( any( gate.dependencies( g ) %in% removed ) ) broken <- c( broken, g$gate.name )

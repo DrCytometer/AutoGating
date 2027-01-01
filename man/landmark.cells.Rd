@@ -25,7 +25,10 @@ Events on scale on both scatter channels that are viable, CD45+ and positive
 for a landmark marker, each cut by \code{\link{threshold.mixture}} on the events
 left by the one before.  Events positive for both the lymphoid and the myeloid
 landmark (\code{\link{landmark.roles}}) are left out, and NK and monocyte
-landmarks (CD16, CD56) are taken from the CD3- cells.
+landmarks (CD16, CD56) are taken from the cells without the lymphoid one.  In a
+panel without a myeloid marker (mouse) or CD14 (human), the cells negative for
+every marker are the \code{unmarked} landmark, which takes the place of the
+myeloid one.
 }
 \details{
 Landmark cells among ungated events

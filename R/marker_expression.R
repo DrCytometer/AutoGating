@@ -62,6 +62,11 @@
 #      the CD4 Tconv cells (ag.expression$steadier), or, where the model does not
 #      gate those, of the population above: copied from their gate on the marker,
 #      or, without one, calculated on them by 1 to 4.
+#   6. Activation markers on CD4 and CD8 T cells: where the model gates the naive cells
+#      of the lineage, the threshold is the upper edge of the naive cells
+#      (naive.threshold()), the same for all its subsets, regulatory T cells
+#      included.  Markers that most naive cells carry (ag.expression$on.naive, and by
+#      the table) and markers with a rule of their own are left to 1 to 5.
 # A marker without an entry gets the blend algorithm.
 #
 # A threshold calculated on the parent itself, or by rule 5 on a steadier
@@ -76,7 +81,10 @@ ag.expression <- list(
     high.margin   = 2,
     high.positive = 5,
     lymphocytes   = c( "T cell", "B cell", "NK" ),
-    steadier      = c( MAIT = "CD4 Tconv" )
+    steadier      = c( MAIT = "CD4 Tconv" ),
+    naive         = list( CD4 = "Na\u00efve CD4 Tconv", CD8 = c( "Na\u00efve CD8", "Na\u00efve CD8 Tconv" ) ),
+    on.naive      = c( "CD2", "CD3", "TCRab", "TCRbeta", "CD5", "CD6", "CD7", "CD27", "CD28", "CD31", "CD45", "CD45RA",
+                       "CD45RB", "CD62L", "CD90", "CD90.2", "CD127", "CCR7", "Bcl-2", "LEF1", "TCF1" )
 )
 
 
@@ -319,6 +327,7 @@ recommend.algorithm <- function( gate.def, gate.defs, channel.map, cell.types = 
     types[ names( own ) ] <- own
     chosen <- recommend.for.types( gate.def, gate.defs, channel.map, types, table )
     chosen <- threshold.from.steadier( chosen, gate.defs, channel.map, types, table )
+    chosen <- naive.threshold( chosen, gate.defs, channel.map, types, table )
     apply.origin.rules( chosen$gate.def, origin.channels( stained.channels( channel.map ) ), chosen$reason )
 }
 
@@ -604,12 +613,22 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 #              algorithm is used where there is no dip (checked.on.parent())
 #   rare       the same for a group so small that the dip shows only among the cells
 #              beyond the edge of the negative ones (dip.beyond.edge())
+#   pass.down  the gates below the same CD4 or CD8 T cells copy both thresholds of
+#              the gate instead of calculating their own (pass.down.thresholds())
 # CD45 divides the viable cells by a mixture: debris, erythrocytes and tissue
 # cells can outnumber the leukocytes.  Without a viability gate above it, it is
 # cut at the edge of the negative events, so that cells with little CD45
 # (monocytes, basophils) are kept.
 # CCR7 has three levels on memory CD4 T cells (absent, intermediate on central
 # memory, high) and CD45RA three on CD8 T cells; the lowest two are parted.
+# CD44 of the mouse rises gradually on CD4 T cells, and the naive cells alone have
+# two levels in some stains, so neither all T cells nor a mixture show where the
+# memory cells begin.  It does show on the CD62L+ cells, nearly all naive in the
+# lymphoid organs of young mice and in two groups where central memory is common
+# (threshold.naive()).  In tissues hardly any T cell carries CD62L, and a mixture
+# would divide the negative ones, so CD62L is cut by the blend.  CD4 and CD8 T cells
+# each have thresholds of their own; regulatory T cells, which are less clearly
+# divided, and other gates below them copy these.
 # CD123 leaves a gap below basophils and plasmacytoid dendritic cells that is
 # found more reliably than the edge of the negative cells, which are a mixture
 # of cell types.  Most conventional dendritic cells carry CD1c, so its negative
@@ -683,6 +702,10 @@ ag.marker.rules <- list(
           within = c( CD45RA = "-", CD45RO = "+" ) ),
     list( marker = "CCR7", on = c( "CD8", "CD8 Tconv" ), algorithm = "mixture", within = c( CD45RA = "-", CD45RO = "+" ) ),
     list( marker = "CD45RA", on = c( "CD8", "CD8 Tconv" ), algorithm = "mixture", components = 3L, cut = "lower" ),
+    list( marker = "CD44", on = c( "CD4", "CD4 Tconv", "CD8", "CD8 Tconv" ), species = "mouse", algorithm = "mixture",
+          cut = "naive", within = c( CD62L = "+", CCR7 = "+" ), pass.down = TRUE ),
+    list( marker = "CD62L", on = c( "CD4", "CD4 Tconv" ), species = "mouse", algorithm = "blend", beside = "CD44" ),
+    list( marker = "CD62L", on = c( "CD8", "CD8 Tconv" ), species = "mouse", algorithm = "blend", beside = "CD44", from = "T cell" ),
     list( marker = "CD15", on = "Non-T non-B", species = "human", algorithm = "mixture" ),
     list( marker = "CD66b", on = "Non-T non-B", species = "human", algorithm = "mixture" ),
     list( marker = "CD123", on = c( "Non-T non-B", "Non-granulocyte", "DC" ), algorithm = "kde_min" ),
@@ -770,6 +793,7 @@ apply.tail.fractions <- function( gate.def, types, species = "human" ) {
     listed <- ag.tail.fractions[[ species ]]
     fraction <- listed[ names( listed ) %in% types[ keys ] ]
     if ( length( fraction ) ) gate.def$gate.param$tail.fraction <- max( fraction )
+    gate.def <- shared.naive.tail( gate.def )
     gate.def
 }
 
@@ -844,3 +868,192 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
     out$gate.def <- gate.def
     out
 }
+
+
+#' Lineage of the T cells that a gate divides
+#'
+#' @title T Cell Lineage
+#'
+#' @param gate.def Gate definition.
+#' @param gate.defs List of gate definitions of the hierarchy.
+#' @param types Named character vector, population key to cell type.
+#'
+#' @return "CD4" or "CD8" for a threshold gate below one of them, else "".
+#'
+#' @keywords internal
+t.cell.lineage <- function( gate.def, gate.defs, types ) {
+    if ( !( gate.type.of( gate.def ) %in% ag.threshold.types ) || !has.value( gate.def$parent.gate ) ) return( "" )
+    line <- parent.line( gate.def, gate.defs, types )
+    found <- intersect( c( "CD4", "CD8" ), sub( " Tconv$", "", line[ !is.na( line ) ] ) )
+    if ( length( found ) == 1L ) found else ""
+}
+
+
+#' Keep the thresholds taken from naive T cells the same for all subsets
+#'
+#' @title Shared Naive Tail
+#'
+#' @description
+#' Some populations have a tail fraction of their own (\code{ag.tail.fractions}).  On a
+#' threshold taken from naive T cells (\code{\link{naive.threshold}}) it would make the
+#' threshold of one subset differ from that of the others, so it is kept in
+#' \code{otherwise$tail}, for samples with too few naive cells.
+#'
+#' @param gate.def Gate definition.
+#'
+#' @return The gate definition.
+#'
+#' @keywords internal
+shared.naive.tail <- function( gate.def ) {
+    gp <- gate.def$gate.param
+    axes <- threshold.axes( gate.def )
+    naive <- Filter( function( a ) is.list( gp[[ paste0( "replicate.", a ) ]]$otherwise ), axes )
+    own <- lapply( stats::setNames( axes, axes ), function( a ) axis.tail.fraction( gate.def, a, NULL ) )
+    if ( length( naive ) == 0L || all( lengths( own[ naive ] ) == 0L ) ) return( gate.def )
+    gp[ c( "tail.fraction", paste0( "tail.fraction.", axes ) ) ] <- NULL
+    for ( a in axes )
+        if ( a %in% naive ) gp[[ paste0( "replicate.", a ) ]]$otherwise$tail <- own[[ a ]]
+        else gp[[ paste0( "tail.fraction.", a ) ]] <- own[[ a ]]
+    gate.def$gate.param <- gp
+    gate.def
+}
+
+
+#' Take the thresholds of activation markers from naive T cells
+#'
+#' @title Threshold of Naive Cells
+#'
+#' @description
+#' Naive T cells hardly carry activation markers, so their upper edge
+#' (\code{\link{threshold.upper.edge}}) is steadier than a threshold calculated on
+#' activated cells.  It is calculated once for CD4 (on the naive CD4 Tconv cells) and
+#' once for CD8, and every subset of the lineage uses it, so that the subsets can be
+#' compared.
+#'
+#' Left as they are: thresholds set by hand, with a rule for the marker or on one side of
+#' the gate's other marker; the markers that the gate of the naive cells uses, or that a
+#' gate above it uses; the brighter part of positive cells; and markers that naive cells
+#' carry (\code{ag.expression$on.naive}, or more than \code{ag.expression$majority} percent
+#' of them by the expression table).
+#'
+#' When the gates are trained, the threshold of the other lineage's naive cells is used
+#' where it is more than \code{ag.edge$carried} lower: naive CD8 T cells of mice carry
+#' CD103.  With fewer than \code{ag.edge$min.events} naive cells, the threshold is
+#' calculated as it would be without this rule (\code{\link{without.naive.cells}}).
+#'
+#' @inheritParams threshold.from.steadier
+#'
+#' @return \code{chosen}, with the thresholds concerned calculated on naive cells.
+#'
+#' @keywords internal
+naive.threshold <- function( chosen, gate.defs, channel.map, types, table ) {
+    g <- chosen$gate.def
+    lineage <- t.cell.lineage( g, gate.defs, types )
+    if ( !nzchar( lineage ) || identical( g$algorithm, "imported" ) ) return( chosen )
+    by.name <- gates.by.name( gate.defs )
+    naive <- vapply( names( ag.expression$naive ), function( l ) {
+        keys <- independent.populations( names( types )[ types %in% ag.expression$naive[[ l ]] ], g, gate.defs )
+        c( keys, NA_character_ )[ 1L ] }, character( 1 ) )
+    own <- naive[[ lineage ]]
+    if ( is.na( own ) ) return( chosen )
+    beside <- naive[[ setdiff( names( naive ), lineage ) ]]
+    source <- by.name[[ parse.population.key( own, by.name )[ 1L ] ]]
+    taken <- c( unlist( source[ c( "gate.marker.x", "gate.marker.y" ) ] ), origin.channels( stained.channels( channel.map ) ) )
+    line <- c( types[ own ], parent.line( source, gate.defs, types ) )
+    gp <- g$gate.param %||% list()
+    two <- identical( g$gate.type, "2dsep" )
+    if ( identical( gp$slope.negatives, "split" ) || has.value( gp$outline ) || isTRUE( gp$clean.up ) ) return( chosen )
+    for ( axis in threshold.axes( g ) ) {
+        channel <- axis.channel( g, axis )
+        s <- if ( two ) paste0( ".", axis ) else ""
+        ours <- function( name ) gp[[ paste0( name, axis ) ]]
+        cut <- gp[[ paste0( "mixture.cut", s ) ]]
+        antigen <- as.character( channel.map[[ channel ]] %||% channel )
+        markers <- plain.marker( strsplit( antigen, "_", fixed = TRUE )[[ 1L ]] )
+        if ( channel %in% taken || any( markers %in% plain.marker( ag.expression$on.naive ) ) ||
+             has.value( ours( "fixed.threshold." ) ) || is.matrix( ours( "fixed.curve." ) ) ||
+             has.value( ours( "within." ) ) || has.value( ours( "bright.group." ) ) ||
+             identical( cut, "upper" ) || identical( cut, "naive" ) ||
+             isTRUE( startsWith( as.character( chosen$reason[ axis ] ), "rule for " ) ) ||
+             is.list( ours( "replicate." )$otherwise ) ) next
+        entries <- lapply( line[ !is.na( line ) ], expression.entry, table = table, antigen = antigen )
+        nearest <- Filter( Negate( is.null ), entries )
+        if ( length( nearest ) && nearest[[ 1L ]]$percent_positive > ag.expression$majority ) next
+        otherwise <- Filter( Negate( is.null ), list(
+            algorithm = axis.algorithm( g, axis ), replicate = ours( "replicate." ), expected = ours( "expected." ),
+            borrowed = ours( "borrowed." ), components = gp[[ paste0( "mixture.components", s ) ]], cut = cut ) )
+        gp[ c( paste0( c( "expected.", "borrowed." ), axis ), paste0( c( "mixture.components", "mixture.cut" ), s ) ) ] <- NULL
+        gp[[ paste0( "replicate.", axis ) ]] <- c( list( population = own, algorithm = "upper_edge" ),
+            if ( !is.na( beside ) ) list( beside = list( population = beside ) ), list( otherwise = otherwise ) )
+        if ( two ) {
+            gp[[ paste0( "algorithm.", axis ) ]] <- "replicate"
+            gp[[ boundary.shape.key( g, axis ) ]] <- "straight"
+        } else g$algorithm <- "replicate"
+        chosen$reason[[ axis ]] <- sprintf( "upper edge of the naive %s T cells, the same for all %s T cells", lineage, lineage )
+    }
+    g$gate.param <- gp
+    if ( two ) g$algorithm <- gp$algorithm.x %||% g$algorithm
+    chosen$gate.def <- shared.naive.tail( g )
+    chosen
+}
+
+
+#' Copy thresholds to the gates below the same T cells
+#'
+#' @title Pass Thresholds Down
+#'
+#' @description
+#' A rule with \code{pass.down} (CD44 in \code{ag.marker.rules}) sets the two
+#' thresholds of a gate for a lineage, CD4 or CD8 T cells.  Every other threshold gate
+#' of that lineage copies them for the same channels, unless the gate with the
+#' rule depends on it.
+#'
+#' @param gate.defs List of gate definitions with their algorithms chosen.
+#' @param types Named character vector, population key to cell type.
+#' @param channel.map Named list channel -> marker name.
+#' @param reason Named list gate -> named character vector axis -> reason.
+#'
+#' @return List with \code{gate.defs} and \code{reason}.
+#'
+#' @keywords internal
+pass.down.thresholds <- function( gate.defs, types, channel.map, reason = list() ) {
+    lineage <- vapply( gate.defs, t.cell.lineage, "", gate.defs = gate.defs, types = types )
+    sources <- which( vapply( gate.defs, has.naive.cut, logical( 1 ) ) & nzchar( lineage ) )
+    for ( from in unique( lineage[ sources ] ) ) {
+        source <- gate.defs[[ sources[ lineage[ sources ] == from ][ 1L ] ]]
+        given <- vapply( threshold.axes( source ), function( a ) axis.channel( source, a ), "" )
+        for ( k in which( lineage == from ) ) {
+            g <- gate.defs[[ k ]]
+            if ( g$gate.name == source$gate.name ||
+                 length( independent.populations( population.key( source$gate.name, "" ), g, gate.defs ) ) == 0L ) next
+            two <- identical( g$gate.type, "2dsep" )
+            s <- function( axis ) if ( two ) paste0( ".", axis ) else ""
+            for ( axis in threshold.axes( g ) ) {
+                channel <- axis.channel( g, axis )
+                if ( !( channel %in% given ) || has.value( g$gate.param[[ paste0( "fixed.threshold.", axis ) ]] ) ) next
+                g$gate.param[ c( paste0( c( "expected.", "borrowed.", "bright.group.", "rare.group.", "within." ), axis ),
+                                 paste0( c( "mixture.components", "mixture.cut" ), s( axis ) ) ) ] <- NULL
+                g$gate.param[[ paste0( "replicate.", axis ) ]] <- list( gate = source$gate.name )
+                if ( two ) g$gate.param[[ paste0( "algorithm.", axis ) ]] <- "replicate" else g$algorithm <- "replicate"
+                reason[[ g$gate.name ]][[ axis ]] <- sprintf( "%s threshold of the %s T cells", channel.map[[ channel ]] %||% channel, from )
+            }
+            if ( two ) g$algorithm <- g$gate.param$algorithm.x %||% g$algorithm
+            gate.defs[[ k ]] <- g
+        }
+    }
+    list( gate.defs = gate.defs, reason = reason )
+}
+
+
+#' Whether a gate cuts between naive and memory cells
+#'
+#' @title Has Naive Cut
+#'
+#' @param gate.def Gate definition.
+#' @param axes Axes to look at.
+#'
+#' @return \code{TRUE} when one of the axes has the mixture cut "naive".
+#'
+#' @keywords internal
+has.naive.cut <- function( gate.def, axes = c( "x", "y" ) )
+    "naive" %in% unlist( gate.def$gate.param[ paste0( "mixture.cut.", axes ) ] )

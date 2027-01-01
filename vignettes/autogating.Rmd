@@ -128,6 +128,9 @@ Thresholds come from the data of the parent population:
   hardly move it.
 - **positive_tail**: robust_tail turned round, for a marker that nearly all
   cells carry: the lower edge of the positive population.
+- **upper_edge**: the upper edge of cells that are nearly all negative,
+  read from the upper side of their peak. Used on naive T cells to set the
+  thresholds of activation markers for all CD4 or all CD8 T cells.
 - **blend**: between robust_tail and mixture, nearer to the mixture the better
   the two populations separate. The starting choice for a new gate.
 - **kde_min**: the lowest point of the density between the two peaks.

@@ -29,8 +29,8 @@ The gate first finds viable cells with a clear lineage marker (CD3, CD4, CD14, C
 
 | Algorithm | Use it when |
 |---|---|
-| `landmarks` | CD3 and CD14 are stained (human), or a lymphoid and a myeloid marker (mouse). The default. |
-| `cells` | There are no landmarks. A rectangle from the debris cut to where the cells end. |
+| `landmarks` | A lymphocyte marker is stained. CD14 (human) or a myeloid marker (mouse) is used as well where there is one, and otherwise the viable cells without a marker. The default. |
+| `cells` | No lymphocyte marker is stained. A rectangle from the debris cut to where the cells end. |
 | `not_debris` | Only the debris corner should go. Cells of any size stay. |
 | `lymphocytes` | A limit on side scatter is needed below a T-cell gate, as in mouse tissue. |
 
@@ -80,6 +80,10 @@ Quadrants can be joined. `"x+y-|x+y+"` is everything positive for x. Three quadr
 
 Look again at the threshold for CD3 against CD19, or for CD56 against CD16. The line rises to the right. Very bright cells spread more in other channels, so a straight line that is right for the CD19- cells could count some CD19+ cells as CD3+. With `boundary.shape.y = "sloped"` the threshold is calculated separately along the other axis and joined into a curve.
 
+Each side of the other marker has its own cut. CD8 T cells spread on the CD4 axis, and CD8- cells do not, so the CD4 threshold is lower on the CD8- side. There it is the tail of the cells without either marker. A curve joins the two heights.
+
+Some markers exclude each other. Nearly all CD4- T cells are CD8+, so no cells show where the negatives end beside the CD8+ cells. There the threshold bends along the gap between the populations, where there are fewest cells, and keeps the height of the straight threshold. CD44 and CD62L on mouse T cells always follow the gap. Choose this for your own gates with `slope.negatives = "gap"`.
+
 Sloped is the default for lineage gates. Use a straight boundary where the slope would follow real biology and not spread. CD38 against CD24 and CD21 against CD27 on B cells are straight by default for that reason.
 
 ### One threshold after the other
@@ -87,6 +91,14 @@ Sloped is the default for lineage gates. Use a straight boundary where the slope
 ![CCR7 is set on the CD45RA- cells, where both CCR7 populations can be seen, and then used for all cells.](figures/Gates/sequential.png){width=100%}
 
 Sometimes a marker can only be cut in part of the plot. Nearly all CD45RA+ CD4 T cells are CCR7+, so they hide the valley between CCR7- and CCR7+. With `within.x = "-"` the x threshold is calculated only on the cells below the y threshold.
+
+CD44 on mouse T cells works the other way round. It rises gradually on all T cells, but the boundary shows on the CD62L+ cells. Gates built from marker names cut CD62L first, and then CD44 on the CD62L+ cells with `mixture.cut.x = "naive"`:
+
+- In lymph nodes and spleen of young mice nearly all CD62L+ cells are naive. The threshold is their upper edge.
+- In old mice, and on CD8 T cells, many CD62L+ cells are central or virtual memory cells. The threshold is where the two groups cross.
+- With fewer than 50 CD62L+ cells, or no naive peak among them, as in some gut samples, the threshold is calculated on all cells with `blend`, and a note says so. Train such tissues together with spleen or lymph nodes if CD44 is equally bright in them.
+
+CD4 and CD8 T cells each have their own thresholds. Tregs and other gates below them copy these, because Tregs separate less clearly. To give Tregs their own, change the algorithm of their gate.
 
 ## The same gate somewhere else
 

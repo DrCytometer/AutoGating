@@ -277,7 +277,7 @@ curve.on.channel <- function( gate.def, entries, channel, cond ) {
 #'
 #' @keywords internal
 resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
-    gate.def <- events.above.parent( gate.def, data, result, by.name )
+    gate.def <- events.above.parent( without.naive.cells( gate.def, result, ctx ), data, result, by.name )
     sources <- replicate.sources( gate.def )
     if ( length( sources ) == 0L )
         return( list( gate.def = gate.def, reason = "" ) )
@@ -290,6 +290,8 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
         channel <- axis.channel( gate.def, axis )
         cond <- condition.channel( gate.def, axis )
         sloped <- boundary.shape( gate.def, axis ) == "sloped"
+        # A curve along the gap is found on the gate's own cells.
+        gap <- sloped && identical( gp$slope.negatives, "gap" )
         if ( is.null( src ) )
             return( fail( sprintf( "no replicate source chosen for %s", channel ) ) )
         if ( has.value( src$gate ) ) {
@@ -333,7 +335,7 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
                 axis.hi = as.numeric( gp[[ paste0( "axis.hi", suffix ) ]] %||% ag.defaults$axis.hi ) )
             for ( k in c( "slope.slices", "slope.min.events", "slope.body", "slope.negatives", "slope.level" ) )
                 if ( !is.null( gp[[ k ]] ) ) params[[ k ]] <- gp[[ k ]]
-            if ( sloped && !is.null( cond ) && cond %in% colnames( data ) ) {
+            if ( sloped && !gap && !is.null( cond ) && cond %in% colnames( data ) ) {
                 pair <- trim.events( data[ idx, c( channel, cond ), drop = FALSE ], q )
                 knots <- if ( nrow( pair ) >= ag.defaults$min.events )
                     sloped.knots( ctx, gate.def, axis, pair[ , 1 ], pair[ , 2 ], algo, params, suffix )
@@ -348,12 +350,65 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
                 return( fail( sprintf( "reference population %s has too few events", src$population ) ) )
             calc <- crop.to.region( values, params$axis.lo, params$axis.hi )
             if ( length( calc ) < ag.defaults$min.events ) calc <- values
-            t <- scaled.threshold( ctx, compute.threshold( calc, algo, params ), gp, suffix, channel )
+            t <- compute.threshold( calc, algo, params )
+            beside <- src$beside$population
+            if ( has.value( beside ) ) {
+                k <- parse.population.key( beside )
+                other <- trim.events( data[ result$events[[ k[ 1L ] ]][[ k[ 2L ] ]], channel ], q )
+                if ( length( other ) >= ag.edge$min.events ) {
+                    t.other <- compute.threshold( crop.to.region( other, params$axis.lo, params$axis.hi ), algo, params )
+                    if ( t - t.other > ag.edge$carried ) {
+                        ctx$notes <- c( ctx$notes, sprintf( "%s: %s carry it; threshold of %s", channel, key[ 2L ], k[ 2L ] ) )
+                        t <- t.other
+                    }
+                }
+            }
+            t <- scaled.threshold( ctx, t, gp, suffix, channel )
+            if ( gap ) gp[[ paste0( "bend.", axis ) ]] <- TRUE
         }
         gp[[ paste0( "fixed.threshold.", axis ) ]] <- as.numeric( t )
     }
     out$gate.param <- gp
     list( gate.def = out, reason = "" )
+}
+
+
+#' Thresholds of naive T cells where there are too few of them
+#'
+#' @title Without Naive Cells
+#'
+#' @description
+#' A threshold that \code{\link{naive.threshold}} takes from naive T cells keeps in
+#' \code{otherwise} how it would be calculated without them.  With fewer than
+#' \code{ag.edge$min.events} naive cells it is calculated that way.
+#'
+#' @inheritParams resolve.replicates
+#'
+#' @return The gate definition.
+#'
+#' @keywords internal
+without.naive.cells <- function( gate.def, result, ctx ) {
+    sources <- replicate.sources( gate.def )
+    for ( axis in names( sources ) ) {
+        src <- sources[[ axis ]]
+        if ( !is.list( src$otherwise ) ) next
+        key <- parse.population.key( src$population )
+        n <- length( result$events[[ key[ 1L ] ]][[ key[ 2L ] ]] )
+        if ( n < ag.edge$few.events )
+            ctx$notes <- c( ctx$notes, sprintf( if ( n < ag.edge$min.events ) "%s: only %d cells of %s, too few for its threshold"
+                else "%s: threshold rests on only %d cells of %s", axis.channel( gate.def, axis ), n, key[ 2L ] ) )
+        if ( n >= ag.edge$min.events ) next
+        s <- if ( identical( gate.def$gate.type, "2dsep" ) ) paste0( ".", axis ) else ""
+        set <- function( name, value ) gate.def$gate.param[[ name ]] <<- value
+        set( paste0( "replicate.", axis ), src$otherwise$replicate )
+        set( paste0( "expected.", axis ), src$otherwise$expected )
+        set( paste0( "borrowed.", axis ), src$otherwise$borrowed )
+        set( paste0( "mixture.components", s ), src$otherwise$components )
+        set( paste0( "mixture.cut", s ), src$otherwise$cut )
+        if ( is.null( axis.tail.fraction( gate.def, axis, NULL ) ) ) set( paste0( "tail.fraction", s ), src$otherwise$tail )
+        if ( nzchar( s ) ) set( paste0( "algorithm", s ), src$otherwise$algorithm ) else gate.def$algorithm <- src$otherwise$algorithm
+    }
+    gate.def
 }
 
 
@@ -656,8 +711,11 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
                 status$message <- "no stored boundary"
             }
         } else {
-            above <- tryCatch( thresholds.from.above( eff, data, result, by.name, ctx ),
-                               error = function( e ) list( gate.def = eff, axes = character( 0 ) ) )
+            start <- without.naive.cells( eff, result, ctx )
+            few.naive <- ctx$notes
+            ctx$notes <- character( 0 )
+            above <- tryCatch( thresholds.from.above( start, data, result, by.name, ctx ),
+                               error = function( e ) list( gate.def = start, axes = character( 0 ) ) )
             if ( length( above$axes ) ) status$from.above <- above$axes
             checked <- tryCatch( checked.on.parent( above$gate.def, data, result, by.name, ctx ),
                                  error = function( e ) list( gate.def = above$gate.def, text = character( 0 ) ) )
@@ -677,7 +735,7 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
                     status$message <- res$reason
                     list()
                 } else {
-                    notes <- ctx$notes
+                    notes <- unique( c( few.naive, ctx$notes ) )
                     # Where a population of one tissue is, its samples set the thresholds.
                     here <- Reduce( `|`, lapply( Filter( has.value, lapply( gate.def$populations, `[[`, "tissue" ) ),
                                                  lives.here, tissue = tissue[ parent.idx ] ) )

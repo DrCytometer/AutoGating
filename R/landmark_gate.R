@@ -4,11 +4,17 @@
 # cells, so it holds monocytes as well as lymphocytes however the debris lies.
 
 # Landmark markers:
-#   human   all of those in `markers` that are stained; CD3 and CD14 are needed
+#   human   all of those in `human` that are stained, in a panel with CD3 and CD14.
+#           Without one of the two, all of those in `human.other`: the small round
+#           cells are then those of the first lymphocyte marker found on enough
+#           cells, and the viable cells without any marker stand in for the
+#           monocytes where CD14 is not stained
 #   mouse   one marker of lymphocytes and one of myeloid cells: the first of each
 #           list that is stained and found on enough cells.  CD4 and CD11b come
 #           first.  With a CD45 stain, cells without it (tissue cells) do not
-#           count as cells that lack a landmark.  Autofluorescent cells look
+#           count as cells that lack a landmark.  In a panel without a myeloid
+#           marker, the viable cells without any lymphocyte marker stand in for
+#           the myeloid cells.  Autofluorescent cells look
 #           positive for everything, so the lymphocytes are those without the
 #           markers of other lineages, and T cells carry CD3 where it is stained.
 #
@@ -32,6 +38,7 @@
 #                smaller than the T cells
 ag.landmark <- list(
     markers    = list( human = c( "CD3", "CD4", "CD14", "CD16", "CD56" ),
+                       human.other = c( "CD3", "CD4", "CD8", "CD19", "CD20", "CD56", "CD14", "CD16" ),
                        mouse = list( lymphoid = c( "CD4", "CD3", "CD19", "B220", "CD8" ),
                                      myeloid  = c( "CD11b", "Gr-1", "Ly6G", "Ly6C", "F4/80" ) ) ),
     min.events = 100L,
@@ -55,9 +62,9 @@ ag.landmark <- list(
 #' @param species "human" or "mouse".
 #'
 #' @return List with \code{markers} (named list marker -> channel) for human,
-#'   \code{lymphoid} and \code{myeloid} (the same, first choice first) for mouse;
+#'   \code{lymphoid} and, where stained, \code{myeloid} (the same, first choice first) for mouse;
 #'   \code{viability} and \code{cd45} (channel, where stained).  \code{NULL}
-#'   unless CD3 and CD14 (human) or a marker of each list (mouse) are stained.
+#'   when no lymphocyte marker is stained.
 #'
 #' @keywords internal
 landmark.channels <- function( stained, species = "human" ) {
@@ -68,7 +75,9 @@ landmark.channels <- function( stained, species = "human" ) {
     }
     markers <- if ( species == "mouse" ) lapply( ag.landmark$markers$mouse, among )
                else list( markers = among( ag.landmark$markers$human ) )
-    if ( any( lengths( markers ) == 0L ) || ( species != "mouse" && !all( c( "CD3", "CD14" ) %in% names( markers$markers ) ) ) )
+    if ( species != "mouse" && !all( c( "CD3", "CD14" ) %in% names( markers$markers ) ) )
+        markers <- list( markers = among( ag.landmark$markers$human.other ) )
+    if ( !length( setdiff( names( markers[[ 1L ]] ), c( "CD14", "CD16" ) ) ) )
         return( NULL )
     out <- c( markers, list( viability = ch( "VIABILITY" ), cd45 = ch( "CD45" ) ) )
     out[ lengths( out ) > 0L ]
@@ -87,12 +96,17 @@ landmark.channels <- function( stained, species = "human" ) {
 #'
 #' @keywords internal
 landmark.roles <- function( channels, found ) {
-    if ( !is.null( channels$markers ) ) return( c( lymphoid = "CD3", myeloid = "CD14" ) )
     first <- function( markers ) {
         n <- vapply( found[ markers ], sum, numeric( 1 ) )
         markers[ c( which( n >= ag.landmark$min.events ), which.max( n ) )[ 1L ] ]
     }
-    c( lymphoid = first( names( channels$lymphoid ) ), myeloid = first( names( channels$myeloid ) ) )
+    human <- names( channels$markers )
+    if ( all( c( "CD3", "CD14" ) %in% human ) ) return( c( lymphoid = "CD3", myeloid = "CD14" ) )
+    if ( length( human ) )
+        return( c( lymphoid = first( setdiff( human, c( "CD14", "CD16" ) ) ),
+                   myeloid = if ( "CD14" %in% human ) "CD14" else "unmarked" ) )
+    c( lymphoid = first( names( channels$lymphoid ) ),
+       myeloid = if ( length( channels$myeloid ) ) first( names( channels$myeloid ) ) else "unmarked" )
 }
 
 
@@ -125,7 +139,10 @@ give.landmarks <- function( gate.def, channel.map, panel = NULL, species = "huma
 #' for a landmark marker, each cut by \code{\link{threshold.mixture}} on the events
 #' left by the one before.  Events positive for both the lymphoid and the myeloid
 #' landmark (\code{\link{landmark.roles}}) are left out, and NK and monocyte
-#' landmarks (CD16, CD56) are taken from the CD3- cells.
+#' landmarks (CD16, CD56) are taken from the cells without the lymphoid one.  In a
+#' panel without a myeloid marker (mouse) or CD14 (human), the cells negative for
+#' every marker are the \code{unmarked} landmark, which takes the place of the
+#' myeloid one.
 #'
 #' @param data Numeric matrix of events on the display scale.
 #' @param scatter The two scatter channels.
@@ -166,7 +183,10 @@ landmark.cells <- function( data, scatter, channels, transforms = NULL ) {
     if ( !mouse ) live <- leukocytes( live )
     found <- lapply( c( channels$markers, channels$lymphoid, channels$myeloid ),
                      function( ch ) live & data[ , ch ] > cut( ch, live ) )
+    unmarked <- if ( length( channels$myeloid ) == 0L && is.null( channels$markers[[ "CD14" ]] ) )
+        live & !Reduce( `|`, found )
     if ( mouse ) found <- clean.lymphocytes( found )
+    found$unmarked <- unmarked
     roles <- landmark.roles( channels, found )
     if ( mouse ) {
         rare <- sum( found[[ roles[[ "lymphoid" ]] ]] ) < ag.landmark$min.events
@@ -176,7 +196,7 @@ landmark.cells <- function( data, scatter, channels, transforms = NULL ) {
     t.cells <- found[[ roles[[ "lymphoid" ]] ]]
     both <- t.cells & found[[ roles[[ "myeloid" ]] ]]
     found <- lapply( found, function( p ) p & !both )
-    for ( m in intersect( c( "CD16", "CD56" ), names( found ) ) ) found[[ m ]] <- found[[ m ]] & !t.cells
+    for ( m in setdiff( intersect( c( "CD16", "CD56" ), names( found ) ), roles ) ) found[[ m ]] <- found[[ m ]] & !t.cells
     list( on.scale = on, viable = viable, live = live, landmarks = found, roles = roles )
 }
 
@@ -367,7 +387,7 @@ calc.landmark.cells <- function( data, gate.def, ctx, pops ) {
     outside <- beyond & !inside.polygon( forward, side, hull )
     many <- sum( outside ) > ag.landmark$unmarked * sum( whole )
     if ( many && blood ) {
-        cells$landmarks$unmarked <- outside & forward >= lowest
+        cells$landmarks$unmarked <- ( cells$landmarks$unmarked %||% FALSE ) | ( outside & forward >= lowest )
         hull <- outline()
     } else if ( many )
         return( rectangle( "many cells high on side scatter carry no landmark marker;" ) )

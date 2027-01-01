@@ -470,6 +470,11 @@ define.gates <- function( fcs.setup, ap, model = NULL, retrain = FALSE ) {
         if ( isTRUE( s$flag %in% c( "failed", "skipped" ) ) )
             message( sprintf( "Gate '%s' not trained: %s", g, s$message ) )
     }
+    for ( g in names( result$status ) ) {
+        text <- paste( result$status[[ g ]]$message, collapse = "; " )
+        if ( grepl( "a rectangle was used", text, fixed = TRUE ) )
+            message( sprintf( "Gate '%s' is a rectangle, not drawn round the landmark cells: %s", g, text ) )
+    }
     shaped <- vapply( result$status, function( s ) length( s$shape ) > 0L, logical( 1 ) )
     if ( any( shaped ) )
         message( sprintf( "%d gate(s) had a threshold method changed to fit the cells rather than the expected expression (see the gate status).",

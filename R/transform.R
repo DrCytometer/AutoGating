@@ -267,7 +267,8 @@ remap.boundaries <- function( gate.defs, boundaries, src.params, dst.params,
             report[ ch ] <<- "remapped"
             src <- make.transform( sp )
             dst <- make.transform( dp )
-            cache[[ ch ]] <<- function( v ) dst$forward( src$inverse( as.numeric( v ) ) )
+            # Corners of a sloped boundary can lie where no raw value is finite.
+            cache[[ ch ]] <<- function( v ) dst$forward( src$inverse( pmin( pmax( as.numeric( v ), -5 ), 5 ) ) )
         }
         cache[[ ch ]]
     }
@@ -298,6 +299,14 @@ remap.boundaries <- function( gate.defs, boundaries, src.params, dst.params,
                 along <- converter( axis.channel( eff, axis ) )
                 cond <- condition.channel( eff, axis )
                 across <- if ( is.null( cond ) ) NULL else converter( cond )
+                # The last knots of a boundary that eases off can lie beyond any
+                # value that has a raw equivalent.
+                ends <- range( pmin( pmax( knots[ , 1 ], -0.5 ), 1.5 ) )
+                if ( any( knots[ , 1 ] < ends[ 1L ] | knots[ , 1 ] > ends[ 2L ] ) ) {
+                    at <- sort( unique( c( ends, knots[ knots[ , 1 ] > ends[ 1L ] & knots[ , 1 ] < ends[ 2L ], 1 ] ) ) )
+                    knots <- cbind( at, stats::approx( knots[ , 1 ], knots[ , 2 ], at, rule = 2, ties = "ordered" )$y )
+                    dimnames( knots ) <- NULL
+                }
                 if ( !is.null( along ) ) knots[ , 2 ] <- along( knots[ , 2 ] )
                 if ( !is.null( across ) ) knots[ , 1 ] <- across( knots[ , 1 ] )
                 e[[ paste0( "curve.", axis ) ]] <- clean.knots( knots )

@@ -54,7 +54,32 @@ test_that( "the gating plan uses landmarks when CD3 and CD14 are stained, and re
     file <- tempfile( fileext = ".agmodel" )
     write.agmodel( m, file )
     expect_equal( read.agmodel( file )$gate.definitions[[ 1L ]]$gate.param$landmarks, g$gate.param$landmarks )
-    expect_identical( build( map[ names( map ) != "b2" ] )$gate.definitions[[ 1L ]]$algorithm, "cells" )
+    alone <- build( map[ names( map ) != "b2" ] )$gate.definitions[[ 1L ]]
+    expect_identical( alone$algorithm, "landmarks" )
+    expect_identical( alone$gate.param$landmarks, list( markers = list( CD3 = "b1" ), cd45 = "b3" ) )
+} )
+
+test_that( "a panel without a lymphocyte marker gets a rectangle and says so", {
+    map <- list( `FSC-A` = "FSC-A", `FSC-H` = "FSC-H", `SSC-A` = "SSC-A", b1 = "TCRab", b2 = "CD14", b3 = "CD45" )
+    plan <- suppressMessages( plan.populations( "T cell", map ) )
+    expect_message( m <- build.gating.model( plan, map ), "is a rectangle" )
+    expect_identical( m$gate.definitions[[ 1L ]]$algorithm, "cells" )
+} )
+
+test_that( "a human panel without CD3 or CD14 uses the landmarks it has", {
+    d <- make.scatter()
+    without <- function( markers ) {
+        g <- cells.gate()
+        ctx <- gate.context()
+        g$gate.param$landmarks$markers <- markers
+        b <- calculate.gate( d$x, g, ctx )$Cells$boundary
+        expect_false( any( grepl( "rectangle", ctx$notes ) ) )
+        k <- tapply( inside.polygon( d$x[ , "F" ], d$x[ , "S" ], b ), d$kind, mean )
+        expect_gt( min( k[ c( "T", "mono" ) ] ), 0.85 )
+        expect_lt( k[[ "debris" ]], 0.05 )
+    }
+    without( list( CD3 = "A" ) )                  # no CD14
+    without( list( CD19 = "A", CD14 = "B" ) )     # no CD3
 } )
 
 test_that( "granulocytes without a landmark marker keep the rectangle", {
@@ -72,7 +97,8 @@ test_that( "a gate without its landmarks gets those of the panel", {
     map <- list( b1 = "CD3", b2 = "CD14" )
     g <- list( gate.name = "Cells", gate.type = "free", gate.marker.x = "FSC-A", gate.marker.y = "SSC-A", algorithm = "landmarks" )
     expect_identical( give.landmarks( g, map )$gate.param$landmarks$markers, list( CD3 = "b1", CD14 = "b2" ) )
-    expect_null( give.landmarks( g, map[ 1L ] )$gate.param$landmarks )
+    expect_identical( give.landmarks( g, map[ 1L ] )$gate.param$landmarks$markers, list( CD3 = "b1" ) )
+    expect_null( give.landmarks( g, map[ 2L ] )$gate.param$landmarks )
     g$algorithm <- "cells"
     expect_identical( give.landmarks( g, map ), g )
 } )
@@ -118,12 +144,27 @@ test_that( "a mouse landmark that is hardly found is replaced by the next", {
     expect_equal( cells( d$x )[[ "myeloid" ]], "Ly6G" )
 } )
 
+test_that( "without a myeloid marker, viable cells without a lymphocyte marker stand in for myeloid cells", {
+    d <- make.tissue()
+    g <- tissue.gate()
+    g$gate.param$landmarks$myeloid <- list()
+    ctx <- gate.context()
+    b <- calculate.gate( d$x, g, ctx )$Cells$boundary
+    expect_gt( length( unique( b[ , 1L ] ) ), 2L )
+    expect_false( any( grepl( "rectangle", ctx$notes ) ) )
+    k <- tapply( inside.polygon( d$x[ , "F" ], d$x[ , "S" ], b ), d$kind, mean )
+    expect_gt( min( k[ c( "T", "myeloid" ) ] ), 0.9 )
+    expect_lt( max( k[ c( "small", "debris" ) ] ), 0.05 )
+} )
+
 test_that( "mouse panels use one lymphoid and one myeloid landmark", {
     map <- list( `FSC-A` = "FSC-A", `FSC-H` = "FSC-H", `SSC-A` = "SSC-A", b1 = "CD19", b2 = "Ly-6C", b3 = "CD8", b4 = "CD3" )
     m <- suppressMessages( build.gating.model( plan.populations( "B cell", map, species = "mouse" ), map, species = "mouse" ) )
     expect_equal( m$gate.definitions[[ 1L ]]$gate.param$landmarks,
                   list( lymphoid = list( CD3 = "b4", CD19 = "b1", CD8 = "b3" ), myeloid = list( Ly6C = "b2" ) ) )
-    expect_null( landmark.channels( stained.channels( map[ names( map ) != "b2" ] ), "mouse" ) )
+    alone <- landmark.channels( stained.channels( map[ names( map ) != "b2" ] ), "mouse" )
+    expect_equal( alone, list( lymphoid = list( CD3 = "b4", CD19 = "b1", CD8 = "b3" ) ) )
+    expect_null( landmark.channels( stained.channels( map[ c( "FSC-A", "FSC-H", "SSC-A", "b2" ) ] ), "mouse" ) )
 } )
 
 test_that( "whole blood keeps granulocytes smaller than T cells and those without a landmark", {

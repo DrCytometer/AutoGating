@@ -126,9 +126,9 @@ sloped.knots <- function( ctx, gate.def, axis, values, cond, algorithm, params, 
     knots <- fit$knots
     factor <- threshold.factor( gate.def$gate.param, suffix )
     notes <- character( 0 )
-    for ( i in seq_len( nrow( knots ) ) ) {
-        res <- nudge.threshold( knots[ i, 2 ], factor, ctx$transforms[[ channel ]] )
-        knots[ i, 2 ] <- res$threshold
+    for ( k in seq_len( ncol( knots ) )[ -1L ] ) for ( i in seq_len( nrow( knots ) ) ) {
+        res <- nudge.threshold( knots[ i, k ], factor, ctx$transforms[[ channel ]] )
+        knots[ i, k ] <- res$threshold
         if ( nzchar( res$note ) ) notes <- c( notes, res$note )
     }
     if ( length( notes ) )
@@ -139,6 +139,39 @@ sloped.knots <- function( ctx, gate.def, axis, values, cond, algorithm, params, 
                               lim[ 2 ] - lim[ 1 ] )
     }
     knots
+}
+
+
+#' Whether a threshold bends along the gap between two populations
+#'
+#' @title Bends Along Gap
+#'
+#' @param gate.def Gate definition.
+#' @param axis \code{"x"} or \code{"y"}.
+#'
+#' @return \code{TRUE} for a sloped threshold with \code{slope.negatives = "gap"}.
+#'
+#' @keywords internal
+bends.along.gap <- function( gate.def, axis )
+    identical( gate.def$gate.param$slope.negatives, "gap" ) && boundary.shape( gate.def, axis ) == "sloped"
+
+
+#' Knots of a threshold along the gap between two populations
+#'
+#' @title Gap Knots
+#'
+#' @inheritParams sloped.knots
+#' @param pair Two-column matrix: separation channel, other channel.
+#' @param straight Straight threshold.
+#' @param hold As in \code{\link{density.path}}.
+#'
+#' @return Knots, or \code{NULL} (with a note) when the threshold stays straight.
+#'
+#' @keywords internal
+gap.knots <- function( ctx, gate.def, axis, pair, straight, hold = NULL ) {
+    fit <- density.path( pair[ , 1L ], pair[ , 2L ], straight, hold )
+    if ( is.null( fit$knots ) ) ctx$notes <- c( ctx$notes, paste0( axis.channel( gate.def, axis ), ": ", fit$note ) )
+    fit$knots
 }
 
 
@@ -434,13 +467,20 @@ calc.1dsep <- function( data, gate.def, ctx ) {
     if ( is.matrix( fixed.curve ) && !is.null( view ) )
         return( threshold.boundaries( gate.def, fixed.curve[ 1, 2 ], NA_real_, full, view, ctx,
                                       curves = list( x = fixed.curve ) ) )
+    gap <- bends.along.gap( gate.def, "x" ) && !is.null( view )
+    along.gap <- function( t ) {
+        knots <- gap.knots( ctx, gate.def, "x", trim.events( cbind( full, view ), q ), t )
+        threshold.boundaries( gate.def, if ( is.null( knots ) ) t else knots[ 1, 2 ], NA_real_, full, view, ctx,
+                              curves = list( x = knots ) )
+    }
     fixed <- gp[[ "fixed.threshold.x" ]]
+    if ( has.value( fixed ) && gap && isTRUE( gp$bend.x ) ) return( along.gap( as.numeric( fixed ) ) )
     if ( has.value( fixed ) )
         return( threshold.boundaries( gate.def, as.numeric( fixed ), NA_real_, full, NULL, ctx ) )
     if ( identical( gate.def$algorithm, "replicate" ) )
         return( list() )
     algo <- if ( has.value( gate.def$algorithm ) ) gate.def$algorithm else "tail"
-    if ( boundary.shape( gate.def, "x" ) == "sloped" && !is.null( view ) ) {
+    if ( boundary.shape( gate.def, "x" ) == "sloped" && !gap && !is.null( view ) ) {
         pair <- trim.events( cbind( full, view ), q )
         if ( nrow( pair ) >= ag.defaults$min.events ) {
             knots <- sloped.knots( ctx, gate.def, "x", pair[ , 1 ], pair[ , 2 ], algo, gp, "" )
@@ -469,6 +509,7 @@ calc.1dsep <- function( data, gate.def, ctx ) {
         }
     }
     t <- scaled.threshold( ctx, t, gp, "", ch )
+    if ( gap ) return( along.gap( t ) )
     threshold.boundaries( gate.def, t, NA_real_, full, NULL, ctx )
 }
 
@@ -482,6 +523,9 @@ calc.1dsep <- function( data, gate.def, ctx ) {
 #' \code{gate.param$within.x} or \code{within.y} set to "+" or "-", that one
 #' is calculated on the events on that side of the other threshold only
 #' (CCR7 on the CD45RA- cells); with both set, only \code{within.x} counts.
+#' With \code{slope.negatives = "gap"} the thresholds are calculated straight
+#' and then bent along the gap between the populations
+#' (\code{\link{density.path}}).
 #'
 #' @inheritParams calculate.gate
 #'
@@ -542,9 +586,11 @@ calc.2dsep <- function( data, gate.def, ctx ) {
         }
         col <- used[ , k ]
         params <- axis.params( axis, algo )
+        naive <- algo == "mixture" && identical( params$mixture.cut, "naive" )
         if ( nzchar( within[[ k ]] ) ) params$other.cells <- xy[ which( !side ), k ]
         if ( within[[ k ]] == "+" ) params$brighter <- col[ used[ , 3L - k ] >= stats::median( used[ , 3L - k ], na.rm = TRUE ) ]
-        if ( boundary.shape( gate.def, axis ) == "sloped" ) {
+        if ( naive && ( !nzchar( within[[ k ]] ) || nrow( used ) == nrow( xy ) ) ) params$other.cells <- NULL
+        if ( boundary.shape( gate.def, axis ) == "sloped" && !bends.along.gap( gate.def, axis ) ) {
             knots <- sloped.knots( ctx, gate.def, axis, col, used[ , 3L - k ], algo, params,
                                    paste0( ".", axis ) )
             if ( !is.null( knots ) ) {
@@ -555,10 +601,22 @@ calc.2dsep <- function( data, gate.def, ctx ) {
         }
         calc <- crop.to.region( col, params$axis.lo, params$axis.hi )
         if ( length( calc ) < ag.defaults$min.events ) calc <- col
+        if ( naive && !is.finite( threshold.naive( calc, params$other.cells ) ) )
+            ctx$notes <- c( ctx$notes, sprintf( "%s: no clear naive cells on the side given by the other marker; threshold calculated on all cells", ch[ k ] ) )
         t <- compute.threshold( calc, algo, params )
         thresholds[ k ] <- scaled.threshold( ctx, t, gp, paste0( ".", axis ),
                                              axis.channel( gate.def, axis ) )
     }
+    for ( k in 1:2 ) {
+        axis <- c( "x", "y" )[ k ]
+        if ( !bends.along.gap( gate.def, axis ) || is.matrix( curves[[ axis ]] ) ||
+             fixed.axis( axis ) && !isTRUE( gp[[ paste0( "bend.", axis ) ]] ) ) next
+        other <- thresholds[ 3L - k ]
+        side <- within[[ k ]]
+        curves[[ axis ]] <- gap.knots( ctx, gate.def, axis, xy[ , c( k, 3L - k ), drop = FALSE ], thresholds[ k ],
+            if ( nzchar( side ) && is.finite( other ) ) function( v ) if ( side == "+" ) v >= other else v < other )
+    }
+    for ( a in names( curves ) ) thresholds[ match( a, c( "x", "y" ) ) ] <- curves[[ a ]][ 1, 2 ]
     threshold.boundaries( gate.def, thresholds[ 1 ], thresholds[ 2 ],
                           data[ , ch[ 1 ] ], data[ , ch[ 2 ] ], ctx, curves = curves )
 }
@@ -588,7 +646,9 @@ threshold.boundaries <- function( gate.def, tx, ty, x.values = NULL, y.values = 
     shift <- vapply( c( x = "x", y = "y" ), threshold.shift, numeric( 1 ), gate.param = gate.def$gate.param )
     tx <- tx + shift[[ "x" ]]
     ty <- ty + shift[[ "y" ]]
-    for ( a in names( curves ) ) curves[[ a ]][ , 2 ] <- curves[[ a ]][ , 2 ] + shift[[ a ]]
+    for ( a in names( curves ) ) curves[[ a ]] <- shift.knots( curves[[ a ]], shift[[ a ]] )
+    if ( !is.null( curves$x ) ) tx <- curves$x[ 1L, 2L ]
+    if ( !is.null( curves$y ) ) ty <- curves$y[ 1L, 2L ]
     kx <- curves$x
     ky <- curves$y
     xl <- axis.limits.of( ctx, gate.def$gate.marker.x, x.values )

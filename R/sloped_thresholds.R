@@ -20,14 +20,15 @@
 # a population of their own; "split" to threshold the cells negative and
 # positive for the other channel's marker separately and join the two, see
 # fit.split.threshold; "auto", the default of gates on two markers, for the
-# same where both sides show the negatives, and a straight threshold
-# elsewhere), slope.slices, slope.min.events, slope.body.
+# same where both sides show the negatives, and along the gap between the two
+# populations elsewhere; "gap" for a line along that gap everywhere, see
+# density.path), slope.slices, slope.min.events, slope.body.
 # Except with algorithm "tail", the line is moved so that it crosses the
 # algorithm's straight threshold at the negatives' median on the other
 # channel (the algorithms in ag.slope$anchored).
 
 ag.boundary.shapes <- c( "straight", "sloped" )
-ag.slope.negatives <- c( "main", "rare", "split", "auto" )
+ag.slope.negatives <- c( "main", "rare", "split", "auto", "gap" )
 
 # Gates on two markers that get a "split" boundary: the marker with the sloped
 # threshold, the marker that its cells are split on, and the algorithm of the
@@ -56,6 +57,11 @@ ag.straight.markers <- list(
     list( marker = "CD24", against = "CD38" ),
     list( marker = "CD21", against = "CD27" ),
     list( marker = "CD27", against = "CD21" ) )
+
+# Pairs of markers whose thresholds both bend along the gap between the
+# populations (slope.negatives "gap").  T cells lose CD62L as they gain CD44, so
+# few of the cells low for CD62L are low for CD44 and none of the other lines fits.
+ag.gap.markers <- list( c( "CD44", "CD62L" ) )
 
 # Tracing: the main body of the negatives on the other channel runs between
 # its quantiles body and 1 - body, cut into slices of equal width, joined
@@ -782,8 +788,9 @@ fit.sloped.threshold <- function( values, cond, algorithm, params = list() ) {
 #'   \item Above the upper point the slope eases off to flat, within one
 #'     spread of the negatives (\code{\link{negative.spread}}).
 #' }
-#' With \code{slope.negatives = "auto"} there is no boundary, so that the gate
-#' keeps its straight threshold, in two cases.  The robust tail above the split
+#' With \code{slope.negatives = "auto"} the boundary follows the gap between the
+#' two populations instead (\code{\link{density.path}}), in three cases.  One side
+#' has too few cells.  The robust tail above the split
 #' is lower than the threshold below it, so that the boundary would have to
 #' fall.  Or the cells above the split do not show the negatives: their density
 #' peak is above the straight threshold (two markers of the same cells, such as
@@ -791,6 +798,8 @@ fit.sloped.threshold <- function( values, cond, algorithm, params = list() ) {
 #' from the peak of all negatives, or one of the two points lies more than
 #' \code{ag.slope$line.fall} spreads below or \code{ag.slope$auto.rise} above
 #' the straight threshold.
+#' In all cases, the line is lower beside the cells negative for both markers
+#' (\code{\link{lower.beside.negatives}}).
 #'
 #' With \code{slope.negatives = "split"} the brightest and dimmest events are not left out unless
 #' \code{quantile.trim}, \code{axis.lo} or \code{axis.hi} is set: the positive cells of
@@ -818,12 +827,23 @@ fit.split.threshold <- function( values, cond, algorithm, params = list() ) {
     split <- if ( length( cond ) ) threshold.mixture( cond ) else NA_real_
     low <- cond < split
     n <- c( sum( low, na.rm = TRUE ), sum( !low, na.rm = TRUE ) )
+    auto <- identical( params[[ "slope.negatives" ]], "auto" )
+    if ( auto ) {
+        calc <- crop.to.region( values, as.numeric( params[[ "axis.lo" ]] %||% default.axis.lo( algorithm ) ),
+                                as.numeric( params[[ "axis.hi" ]] %||% ag.defaults$axis.hi ) )
+        straight <- compute.threshold( if ( length( calc ) < ag.defaults$min.events ) values else calc, algorithm, params )
+    }
+    tail.fraction <- as.numeric( params[[ "tail.fraction" ]] %||% ag.defaults$tail.fraction )
+    beside <- function( fit ) {
+        fit$knots <- lower.beside.negatives( fit$knots, values, cond, straight, split, tail.fraction, min.events )
+        fit
+    }
+    if ( min( n ) < min.events && auto ) return( beside( density.path( values, cond, straight ) ) )
     if ( min( n ) < min.events )
         return( list( knots = NULL, note = sprintf(
             paste( "%d and %d events on the two sides of the other marker are too few for a",
                    "sloped threshold (at least %d each); a straight threshold was used" ),
             n[ 1L ], n[ 2L ], min.events ) ) )
-    tail.fraction <- as.numeric( params[[ "tail.fraction" ]] %||% ag.defaults$tail.fraction )
     below <- crop.to.region( values[ low ], as.numeric( params[[ "axis.lo" ]] %||% 0 ),
                              as.numeric( params[[ "axis.hi" ]] %||% 1 ) )
     if ( length( below ) < ag.defaults$min.events ) below <- values[ low ]
@@ -838,20 +858,13 @@ fit.split.threshold <- function( values, cond, algorithm, params = list() ) {
     }
     rises <- t.high >= t.low
     t.high <- max( t.high, t.low )
-    if ( identical( params[[ "slope.negatives" ]], "auto" ) ) {
-        calc <- crop.to.region( values, as.numeric( params[[ "axis.lo" ]] %||% default.axis.lo( algorithm ) ),
-                                as.numeric( params[[ "axis.hi" ]] %||% ag.defaults$axis.hi ) )
-        straight <- compute.threshold( if ( length( calc ) < ag.defaults$min.events ) values else calc, algorithm, params )
+    if ( auto ) {
         dim <- values[ values < straight ]
         middle <- if ( length( dim ) ) kde.mode( dim ) else NA_real_
         spread <- if ( length( dim ) >= 20L ) negative.spread( dim, middle ) else NA_real_
         shown <- negatives < straight && abs( negatives - middle ) <= ag.slope$auto.shift * spread &&
             t.low >= straight - ag.slope$line.fall * spread && t.high <= straight + ag.slope$auto.rise * spread
-        if ( !isTRUE( shown && rises ) )
-            return( list( knots = NULL, note = paste(
-                if ( isTRUE( shown ) ) "the negatives reach no higher where the other marker is positive;"
-                else "the cells positive for the other marker do not show the negatives;",
-                "a straight threshold was used" ) ) )
+        if ( !isTRUE( shown && rises ) ) return( beside( density.path( values, cond, straight ) ) )
     }
     c.low <- densest.value( cond[ low ] )
     c.high <- densest.value( cond[ !low ] )
@@ -872,7 +885,75 @@ fit.split.threshold <- function( values, cond, algorithm, params = list() ) {
         along <- seq( 0, 4, length.out = ag.slope$ease.points + 1L )[ -1L ]
         knots <- rbind( knots, cbind( c.high + along * rise / slope, t.high + rise * ( 1 - exp( -along ) ) ) )
     }
-    list( knots = clean.knots( knots ), note = "" )
+    fit <- list( knots = clean.knots( knots ), note = "" )
+    if ( auto ) beside( fit ) else fit
+}
+
+
+#' Lower threshold for the cells negative for the other marker
+#'
+#' @title Lower Beside Negatives
+#'
+#' @description
+#' The cells negative for the other marker carry none of its spillover spread, so
+#' their negatives reach less far up than those of all cells: CD4- CD8- T cells end
+#' well below the CD8 T cells on CD4.  Each marker has one cut for all cells, which
+#' tells the two sides of the other marker apart.  On the side negative for the
+#' other marker, the threshold is then the robust tail
+#' (\code{\link{threshold.robust.tail}}) of the cells negative for both, where that
+#' is lower than the line.  From the densest place of these cells on the other channel
+#' the line bends up, and it joins the line as it was at the cut of the other
+#' marker.
+#'
+#' @param knots Knots of the sloped threshold, or \code{NULL}.
+#' @inheritParams fit.split.threshold
+#' @param straight Cut of the marker on all cells.
+#' @param split Cut of the other marker on all cells.
+#' @param tail.fraction Tail fraction.
+#' @param min.events Fewest cells negative for both markers.
+#'
+#' @return Knots with the line as it was in a third column
+#'   (\code{\link{shift.knots}}), or unchanged with too few cells negative for both
+#'   markers or a tail that is not lower.
+#'
+#' @keywords internal
+lower.beside.negatives <- function( knots, values, cond, straight, split, tail.fraction, min.events ) {
+    both <- which( values < straight & cond < split )
+    if ( is.null( knots ) || length( both ) < min.events ) return( knots )
+    level <- threshold.robust.tail( values[ both ], tail.fraction )
+    start <- kde.mode( cond[ both ] )
+    if ( !isTRUE( level < curve.values( knots, start ) && start < split ) ) return( knots )
+    share <- seq( 0, 1, length.out = ag.slope$ease.points + 1L )
+    at <- start + share * ( split - start )
+    line <- curve.values( knots, at )
+    weight <- share^2 * ( 3 - 2 * share )
+    as.it.was <- knots[ , c( 1L, 2L, 2L ), drop = FALSE ]
+    rbind( as.it.was[ knots[ , 1L ] < start & knots[ , 2L ] < level, , drop = FALSE ],
+           cbind( at, pmin( line, level ) * ( 1 - weight ) + line * weight, line, deparse.level = 0 ),
+           as.it.was[ knots[ , 1L ] > split, , drop = FALSE ] )
+}
+
+
+#' Move a sloped threshold
+#'
+#' @title Shift Knots
+#'
+#' @description
+#' Backgating moves a threshold that cuts into a population.  Where a line was
+#' lowered beside the cells negative for both markers
+#' (\code{\link{lower.beside.negatives}}), a move up first takes that back: the rest of
+#' the line keeps its place until the lowered part has reached it.
+#'
+#' @param knots Knots, with the line before it was lowered in a third column if it was.
+#' @param shift Move.
+#'
+#' @return Knots in two columns.
+#'
+#' @keywords internal
+shift.knots <- function( knots, shift ) {
+    if ( ncol( knots ) < 3L || shift <= 0 ) return( cbind( knots[ , 1L ], knots[ , 2L ] + shift ) )
+    lowered <- max( knots[ , 3L ] - knots[ , 2L ] )
+    cbind( knots[ , 1L ], pmin( knots[ , 3L ], knots[ , 2L ] + shift ) + max( 0, shift - lowered ) )
 }
 
 
@@ -984,7 +1065,8 @@ give.split.boundary <- function( gate.def, rule ) {
 #'
 #' @return The definition with the shape "sloped" on each threshold axis that is
 #'   seen against another marker, where no shape is set, and
-#'   \code{slope.negatives} "auto" where it is not set.  Scatter channels, and a
+#'   \code{slope.negatives} "auto" where it is not set ("gap" for both thresholds of
+#'   the pairs in \code{ag.gap.markers}).  Scatter channels, and a
 #'   threshold calculated on one side of the other (\code{within.x},
 #'   \code{within.y}), stay straight, and so do the pairs in
 #'   \code{ag.straight.markers}.
@@ -996,6 +1078,16 @@ give.slopes <- function( gate.def, channel.map = list() ) {
         marker.of( ch[ 1L ] ) == plain.marker( p$marker ) && marker.of( ch[ 2L ] ) == plain.marker( p$against ), logical( 1 ) ) )
     gp <- gate.def$gate.param %||% list()
     given <- FALSE
+    if ( identical( gate.def$gate.type, "2dsep" ) && is.null( gp$slope.negatives ) ) {
+        markers <- marker.of( gate.def$gate.marker.x )
+        markers[ 2L ] <- marker.of( gate.def$gate.marker.y )
+        if ( any( vapply( ag.gap.markers, function( p ) setequal( markers, plain.marker( p ) ), logical( 1 ) ) ) ) {
+            for ( key in c( "boundary.shape.x", "boundary.shape.y" ) ) if ( is.null( gp[[ key ]] ) ) gp[[ key ]] <- "sloped"
+            gp$slope.negatives <- "gap"
+            gate.def$gate.param <- gp
+            return( gate.def )
+        }
+    }
     for ( a in threshold.axes( gate.def ) ) {
         channels <- c( axis.channel( gate.def, a ), condition.channel( gate.def, a ) )
         key <- boundary.shape.key( gate.def, a )

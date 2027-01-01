@@ -13,7 +13,7 @@
 # height of sloped ones.  A straight mixture, Otsu or density valley threshold
 # does not depend on it, nor do the scatter gates.
 
-ag.tail.algorithms <- c( "tail", "robust_tail", "positive_tail", "blend" )
+ag.tail.algorithms <- c( "tail", "robust_tail", "positive_tail", "blend", "upper_edge" )
 
 
 #' Tail fraction of one threshold
