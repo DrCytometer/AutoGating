@@ -39,9 +39,10 @@ The cells negative for the other marker carry none of its spillover spread, so
 their negatives reach less far up than those of all cells: CD4- CD8- T cells end
 well below the CD8 T cells on CD4.  Each marker has one cut for all cells, which
 tells the two sides of the other marker apart.  On the side negative for the
-other marker, the threshold is then the robust tail
-(\code{\link{threshold.robust.tail}}) of the cells negative for both, where that
-is lower than the line.  From the densest place of these cells on the other channel
+other marker, the threshold is then the robust tail of the cells negative for both,
+where that is lower than the line.  Unlike in \code{\link{threshold.robust.tail}}, the
+tail is always measured from their highest density peak, since a few dimmer cells
+can form a small peak below it.  From the densest place of these cells on the other channel
 the line bends up, and it joins the line as it was at the cut of the other
 marker.
 }

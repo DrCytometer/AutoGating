@@ -229,3 +229,13 @@ test_that( "gates on two markers slope by default, except on scatter and within 
     g$gate.marker.y <- "SSC-A"
     expect_identical( give.slopes( g ), g )
 } )
+
+test_that( "the line beside the negatives stays above them when a few dimmer cells form a peak of their own", {
+    set.seed( 1 )
+    value <- c( stats::rnorm( 3000L, 0.28, 0.04 ), stats::rnorm( 150L, 0.05, 0.015 ) )
+    other <- stats::rnorm( length( value ), 0.3, 0.05 )
+    line <- rbind( c( 0, 0.5 ), c( 1, 0.6 ) )
+    lowered <- lower.beside.negatives( line, value, other, 0.5, 0.58, 0.01, 100L )
+    expect_lt( curve.values( lowered, 0.3 ), 0.5 )
+    expect_lt( mean( value > curve.values( lowered, 0.3 ) ), 0.02 )
+} )

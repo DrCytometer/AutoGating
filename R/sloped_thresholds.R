@@ -905,9 +905,10 @@ fit.split.threshold <- function( values, cond, algorithm, params = list() ) {
 #' their negatives reach less far up than those of all cells: CD4- CD8- T cells end
 #' well below the CD8 T cells on CD4.  Each marker has one cut for all cells, which
 #' tells the two sides of the other marker apart.  On the side negative for the
-#' other marker, the threshold is then the robust tail
-#' (\code{\link{threshold.robust.tail}}) of the cells negative for both, where that
-#' is lower than the line.  From the densest place of these cells on the other channel
+#' other marker, the threshold is then the robust tail of the cells negative for both,
+#' where that is lower than the line.  Unlike in \code{\link{threshold.robust.tail}}, the
+#' tail is always measured from their highest density peak, since a few dimmer cells
+#' can form a small peak below it.  From the densest place of these cells on the other channel
 #' the line bends up, and it joins the line as it was at the cut of the other
 #' marker.
 #'
@@ -926,7 +927,8 @@ fit.split.threshold <- function( values, cond, algorithm, params = list() ) {
 lower.beside.negatives <- function( knots, values, cond, straight, split, tail.fraction, min.events ) {
     both <- which( values < straight & cond < split )
     if ( is.null( knots ) || length( both ) < min.events ) return( knots )
-    level <- threshold.robust.tail( values[ both ], tail.fraction )
+    peak <- kde.mode( values[ both ] )
+    level <- peak + stats::qnorm( 1 - min( max( tail.fraction, 1e-12 ), 0.5 ) ) * negative.spread( values[ both ], peak )
     start <- kde.mode( cond[ both ] )
     if ( !isTRUE( level < curve.values( knots, start ) && start < split ) ) return( knots )
     share <- seq( 0, 1, length.out = ag.slope$ease.points + 1L )

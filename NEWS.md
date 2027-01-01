@@ -87,6 +87,9 @@
   CD19 into the dendritic cells. It can still lower it.
 * Backgating no longer raises the CD14 threshold of human panels either. Monocytes share the other markers
   of conventional dendritic cells, and could pull it up until most of them were gated as dendritic cells.
+* A sloped threshold is lowered beside the cells negative for both markers to the tail of their main peak. It
+  was measured from a small peak of dimmer cells where there was one, and could then fall into the negative
+  cells: the CD16 threshold of human monocytes did so in some samples.
 * CD56 of human dendritic cells is cut at the robust tail of the B cells, which lack it, where the cut made
   on the dendritic cells themselves falls below the middle of the B cells. Models trained on few samples
   could lose nearly all dendritic cells there.
