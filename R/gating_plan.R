@@ -252,6 +252,8 @@ usable.definition <- function( type, db, stained, known = character( 0 ), above 
         if ( startsWith( option, "not " ) ) {
             other <- substring( option, 5L )
             from <- db[ other, "gate_parent" ]
+            # A parent of cells with either of two signs leaves out others than X.
+            if ( grepl( "(^|\\|)any ", db[ from, "gate_markers" ] ) ) from <- db[ from, "gate_parent" ]
             # Without the markers of a gate that only leaves cells out, such as
             # granulocytes, its parent takes its place.
             skipped <- !grepl( "+", db[ from, "gate_markers" ], fixed = TRUE ) &&
@@ -267,8 +269,10 @@ usable.definition <- function( type, db, stained, known = character( 0 ), above 
             if ( "CD452" %in% names( stained ) ) return( "any CD45.1+;CD45.2+" )
             next
         }
-        s <- parse.signs( option )
+        any.of <- startsWith( option, "any " )
+        s <- parse.signs( sub( "^any ", "", option ) )
         if ( !all( plain.marker( names( s ) ) %in% names( stained ) ) ) next
+        if ( any.of ) return( option )
         # Macrophages are autofluorescent, which a dump channel shows as staining.
         if ( length( s ) > 1L && "DUMP" %in% plain.marker( names( s ) ) && identical( attr( db, "species" ), "mouse" ) &&
              any( plain.marker( c( "F4/80", "CD64" ) ) %in% names( stained ) ) ) next
@@ -279,6 +283,19 @@ usable.definition <- function( type, db, stained, known = character( 0 ), above 
     }
     NA_character_
 }
+
+
+#' Quadrants that share a side with one quadrant
+#'
+#' @title Any Quadrants
+#'
+#' @param region Quadrant where both signs hold, such as "x+y-".
+#'
+#' @return The quadrants where at least one of the two signs holds, joined by "|".
+#'
+#' @keywords internal
+any.quadrants <- function( region )
+    paste( setdiff( ag.quadrant.regions, chartr( "+-", "-+", region ) ), collapse = "|" )
 
 
 #' Cell type told only by the missing marker of another type
@@ -1102,7 +1119,8 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
         } else if ( startsWith( definition, "any " ) ) {
             key <- by.signs( on, parse.signs( substring( definition, 5L ) ), plan$population[ i ], type )
             if ( is.na( key ) ) note( i, "not built: two of its markers share a dye" ) else
-                gates[[ gate.of( key ) ]]$populations[[ name.of( key ) ]]$region <- "x+y+|x+y-|x-y+"
+                gates[[ gate.of( key ) ]]$populations[[ name.of( key ) ]]$region <-
+                    any.quadrants( gates[[ gate.of( key ) ]]$populations[[ name.of( key ) ]]$region )
         } else if ( startsWith( definition, "clean " ) ) {
             before <- names( gates )
             key <- by.signs( on, parse.signs( substring( definition, 7L ) ), plan$population[ i ], type )
@@ -1208,6 +1226,7 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
         reason[[ name ]] <- steadier$reason
     }
 
+    defs <- give.lead.marker( defs, types, stained, species )
     defs <- replicate.origin.gates( defs, origin )
 
     model <- new.agmodel( defs, channel.map = as.list( map ), metadata = list( species = species, backgating = TRUE ) )

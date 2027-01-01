@@ -22,10 +22,13 @@ Resident Kupffer cell,mouse,Liver,Kupffer cell,TIM-4+
 Monocyte-derived Kupffer cell,mouse,Liver,Kupffer cell,TIM-4-
 Monocyte-derived liver Mac,mouse,Liver,Macrophage,CLEC4F-;CD11b+|CLEC2-;CD11b+|VSIG4-;CD11b+|TIM-4-;CD11b+
 Lipid-associated liver Mac,mouse,Liver,Monocyte-derived liver Mac,CD9+;CD63+|CD9+;TREM2+|CD9+|TREM2+
-Intestinal Mac,mouse,Gut,Macrophage,MHCII+;Ly6C-|MHCII+
+Intestinal Mac,mouse,Gut,Macrophage,Siglec F-;MHCII+;Ly6C-|MHCII+;Ly6C-|Siglec F-;MHCII+|MHCII+
 TIM-4+CD4+ Intestinal Mac,mouse,Gut,Intestinal Mac,TIM-4+;CD4+
 TIM-4-CD4+ Intestinal Mac,mouse,Gut,Intestinal Mac,TIM-4-;CD4+
 TIM-4-CD4- Intestinal Mac,mouse,Gut,Intestinal Mac,TIM-4-;CD4-
+CD103+CD11b- DC,mouse,Gut,cDC,CD103+;CD11b-
+CD103+CD11b+ DC,mouse,Gut,cDC,CD103+;CD11b+
+CD103-CD11b+ DC,mouse,Gut,cDC,CD103-;CD11b+
 Dermal Mac,mouse,Skin,Macrophage,CD24-|Ly6C-|CCR2-
 MHCII+ Dermal Mac,mouse,Skin,Dermal Mac,MHCII+
 MHCII- Dermal Mac,mouse,Skin,Dermal Mac,MHCII-

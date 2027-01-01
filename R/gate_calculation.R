@@ -543,6 +543,7 @@ calc.2dsep <- function( data, gate.def, ctx ) {
         col <- used[ , k ]
         params <- axis.params( axis, algo )
         if ( nzchar( within[[ k ]] ) ) params$other.cells <- xy[ which( !side ), k ]
+        if ( within[[ k ]] == "+" ) params$brighter <- col[ used[ , 3L - k ] >= stats::median( used[ , 3L - k ], na.rm = TRUE ) ]
         if ( boundary.shape( gate.def, axis ) == "sloped" ) {
             knots <- sloped.knots( ctx, gate.def, axis, col, used[ , 3L - k ], algo, params,
                                    paste0( ".", axis ) )

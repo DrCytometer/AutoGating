@@ -559,7 +559,7 @@ backgate.move <- function( rows, distance, events, parent, settings = ag.backgat
 backgate <- function( model, data, transforms = model$transforms, done = NULL, borrow.below = 0L,
                       max.rounds = ag.backgate$max.rounds, tissue = NULL ) {
     settings <- ag.backgate
-    defs <- model$gate.definitions
+    defs <- choose.lead.markers( model$gate.definitions, data, transforms, done, tissue )$gate.defs
     movable <- function( g, axis ) if ( axis == "ratio" ) !( g$gate.name %in% names( done ) ) && !has.value( g$replicate.of ) else
         !( g$gate.name %in% names( done ) ) &&
         gate.type.of( g ) %in% ag.threshold.types && !identical( g$gate.type, "replicate" ) &&

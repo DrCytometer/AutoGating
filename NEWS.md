@@ -14,6 +14,20 @@
 * Expected expression of 24 markers on mouse macrophages, monocytes, granulocytes and dendritic
   cells, from two public data sets of lung, liver and gut.
 
+* The best macrophage marker of your mouse panel leads the macrophage gate. With two or more of CD64,
+  F4/80 and CD206, training compares them on the cells that are not T cells, B cells or neutrophils,
+  in each tissue. Hartigan's dip test finds which one divides the cells best into two groups. Of
+  markers that do it about equally well, the one with more positive cells leads. The second marker is
+  CD64 or F4/80 where one is left, and divides the cells further only where it also shows two groups.
+  Without a clear winner the gate needs both CD64 and F4/80, or starts from the one of them that is
+  stained. A message names the marker and tells when another one is better in a single tissue.
+  To let each tissue have its own, give the tissue as batch and start `define.gates.by.batch()` from
+  the model before training. The choice stays when you train the gates again. New dependency: the `diptest` package.
+* Mouse eosinophils are kept out of the macrophages where Siglec F is stained. Siglec F+ cells stay
+  only if they carry CD64, as alveolar macrophages do. Gut macrophages must be Siglec F-.
+* CD103 and CD11b subsets of gut dendritic cells, and a preset with them: gut macrophages and
+  dendritic cells.
+
 ## Changed
 
 * `convert.imported.gates()` keeps a gate as drawn when calculated thresholds would lose one of its

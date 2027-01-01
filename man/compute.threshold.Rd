@@ -16,7 +16,8 @@ compute.threshold(x, algorithm, params = list())
 \code{mixture.components}, \code{mixture.cut} ("separate" cuts between two
 components only where they are clearly apart, see
 \code{\link{threshold.separate}}; "edge" does the same but else cuts at the
-lower edge of the cells themselves; "brightest" is
+lower edge of the cells themselves, "below" always cuts there,
+and "parted" where the dip test finds one group (\code{\link{threshold.parted}}); "brightest" is
 \code{\link{threshold.brightest}}).}
 }
 \value{

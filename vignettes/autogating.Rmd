@@ -207,6 +207,17 @@ plan <- plan.populations( strsplit( lung$populations[ 1 ], ";" )[[ 1 ]],
                           markers, fcs.setup$fcs.panel, species = "mouse" )
 ```
 
+Where at least two of CD64, F4/80 and CD206 are stained on mouse cells, training picks the
+marker that divides the cells best (Hartigan's dip test, which measures how far a distribution
+is from one with a single peak) and gates the macrophages by it first. A message names the
+marker, and any tissue where another one is better. The best marker can differ between tissues,
+as F4/80 is bright on Kupffer cells and dim in the lung. To give each tissue its own, write the
+tissue in the `batch` column of the experiment file and start from the model before training:
+
+```{r}
+models <- define.gates.by.batch( fcs.setup, ap, build.gating.model( plan, markers, fcs.setup$fcs.panel, species = "mouse" ) )
+```
+
 ## Editing in the app
 
 `autogating.app()` opens the model in a browser. Its Setup page makes gates in

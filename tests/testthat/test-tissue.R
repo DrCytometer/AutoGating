@@ -158,6 +158,12 @@ test_that( "the brightest group is cut off only where it is one", {
     groups <- c( negative, rnorm( 1000, 0.45, 0.04 ), rnorm( 800, 0.75, 0.04 ) )
     cut <- threshold.brightest( groups )
     expect_true( cut > 0.52 && cut < 0.68 )
+    # A group that only blurs the others' upper side shows among the cells brighter in a second marker.
+    blurred <- c( rnorm( 20000, 0.5, 0.12 ), rnorm( 300, 0.85, 0.04 ) )
+    bright <- c( rnorm( 2000, 0.5, 0.06 ), rnorm( 300, 0.85, 0.04 ) )
+    expect_lt( threshold.brightest( blurred, bright ), 0.8 )
+    expect_gt( threshold.brightest( blurred, bright ), 0.6 )
+    expect_gt( threshold.brightest( blurred ), threshold.brightest( blurred, bright ) )
     # Without bright cells the cut stays above nearly all of the others.
     expect_lt( mean( negative > threshold.brightest( negative ) ), 0.01 )
 } )

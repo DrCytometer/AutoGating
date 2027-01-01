@@ -703,7 +703,8 @@ threshold.without.negatives <- function( x, threshold, zero ) {
 #'   \code{mixture.components}, \code{mixture.cut} ("separate" cuts between two
 #'   components only where they are clearly apart, see
 #'   \code{\link{threshold.separate}}; "edge" does the same but else cuts at the
-#'   lower edge of the cells themselves; "brightest" is
+#'   lower edge of the cells themselves, "below" always cuts there,
+#'   and "parted" where the dip test finds one group (\code{\link{threshold.parted}}); "brightest" is
 #'   \code{\link{threshold.brightest}}).
 #'
 #' @return Numeric threshold.
@@ -716,7 +717,9 @@ compute.threshold <- function( x, algorithm, params = list() ) {
     switch( algorithm,
         kde_min = threshold.kde.min( x ),
         mixture = switch( cut, separate = threshold.separate( x, params[[ "other.cells" ]] ), edge = threshold.separate( x ),
-                          brightest = threshold.brightest( x ),
+                          parted = threshold.parted( x ),
+                          below = threshold.positive.tail( x, ag.resident$below ),
+                          brightest = threshold.brightest( x, params[[ "brighter" ]] ),
                           threshold.mixture( x, nc, cut ) ),
         otsu    = threshold.otsu( x ),
         bimodal = threshold.kde.min( x ),

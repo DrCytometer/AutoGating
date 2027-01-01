@@ -1,0 +1,268 @@
+# lead_marker.R
+#
+# The marker that leads the macrophage gate.
+#
+# CD64, F4/80 and CD206 all tell macrophages of the mouse from other cells, but
+# which of them does it best depends on the tissue and the panel: F4/80 on Kupffer
+# cells, CD64 in the lung, CD206 where the other two stain weakly.  Where at least
+# two are stained, the cells decide when the gates are trained.
+#
+# The markers are compared on the cells that are neither T cells, B cells nor
+# neutrophils (on the parent of the macrophages in a model without that population),
+# in each tissue by itself: macrophages are too rare among all
+# leukocytes, and tissues mixed together can look like two groups.
+#   1. Hartigan's dip test.  Its statistic is the distance between the distribution
+#      and the nearest one with a single peak.  It grows with the gap between two
+#      groups and with the size of the smaller one.  A marker is considered where
+#      the test rejects a single peak in at least one tissue (level).
+#   2. Of the markers whose mean statistic over the tissues is close to the highest
+#      (close), the one with the highest fraction of positive cells leads.
+# The lead marker is cut between the two groups.  Each of the other markers is on
+# cells that are not macrophages (F4/80 on eosinophils, CD64 and F4/80 on monocytes,
+# F4/80 on dendritic cells of the gut), and the second marker leaves these out: among the
+# cells that carry the lead marker it is cut between two groups, or below all of
+# them where the dip test finds one.  A dim marker, as F4/80 often is in the lung
+# (doi:10.1165/rcmb.2013-0086MA), then takes no macrophages away.  CD206 is missing on many macrophages, so as the second
+# marker it leaves none out.
+# Where no marker has two groups, a gate of CD64 and F4/80 stays as the marker rules
+# set it, and one with CD206 is led by its classical marker.
+# A choice is kept: gates trained again, or for another batch, have the same markers.
+#
+# Settings:
+#   level       significance level of the dip test
+#   close       smallest mean statistic that competes, as a share of the highest
+#   min.events  fewest cells of a tissue
+#   max.events  most cells of a tissue that are tested
+ag.lead <- list(
+    markers    = c( "CD64", "F4/80", "CD206" ),
+    classical  = c( "CD64", "F4/80" ),
+    level      = 0.01,
+    close      = 0.75,
+    min.events = 200L,
+    max.events = 20000L
+)
+
+
+#' Gates whose lead marker is chosen from the cells
+#'
+#' @title Give Lead Marker
+#'
+#' @description
+#' Marks the macrophage gate, and the gate of the cells that are left without
+#' macrophages, for \code{\link{choose.lead.markers}}.
+#'
+#' @param gate.defs List of gate definitions.
+#' @param types Named character vector, population key to cell type.
+#' @param stained Result of \code{\link{stained.channels}}.
+#' @param species "human" or "mouse".
+#'
+#' @return The gate definitions, those concerned with \code{gate.param$lead}: the
+#'   \code{channels} of the markers and the \code{population} they are compared on.
+#'   Training adds the chosen \code{marker}.
+#'
+#' @keywords internal
+give.lead.marker <- function( gate.defs, types, stained, species ) {
+    markers <- Filter( function( m ) plain.marker( m ) %in% names( stained ), ag.lead$markers )
+    if ( species != "mouse" || length( markers ) < 2L ) return( gate.defs )
+    channels <- stats::setNames( unlist( stained[ plain.marker( markers ) ] ), markers )
+    on <- NULL
+    for ( type in c( "Non-neutrophil", "Non-T non-B" ) ) {
+        keys <- names( types )[ types %in% type ]
+        keys <- keys[ sub( "^.*/", "", keys ) == type ]
+        if ( is.null( on ) && length( keys ) ) on <- keys[ 1L ]
+    }
+    lapply( gate.defs, function( g ) {
+        named <- intersect( names( g$populations ), c( "Macrophage", "Non-macrophage" ) )
+        if ( length( named ) && identical( g$gate.type, "2dsep" ) && all( c( g$gate.marker.x, g$gate.marker.y ) %in% channels ) )
+            g$gate.param$lead <- list( channels = as.list( channels ),
+                                       population = on %||% if ( has.value( g$parent.gate ) ) paste0( g$parent.gate, "/", g$parent.popul ) )
+        g
+    } )
+}
+
+
+#' Hartigan's dip test on a sample of the values
+#'
+#' @title Dip of Values
+#'
+#' @param x Values of a marker, all finite.
+#'
+#' @return Named numeric vector: \code{dip}, the statistic, and \code{p}.
+#'
+#' @keywords internal
+dip.of.values <- function( x ) {
+    n <- length( x )
+    test <- diptest::dip.test( x[ unique( round( seq( 1, n, length.out = min( n, ag.lead$max.events ) ) ) ) ] )
+    c( dip = unname( test$statistic ), p = test$p.value )
+}
+
+
+#' Threshold between two groups, or below a single one
+#'
+#' @title Parted Threshold
+#'
+#' @param x Values of the marker.
+#'
+#' @return Where the dip test rejects a single peak, the crossing of two normal
+#'   components, else the lower edge of the values.
+#'
+#' @keywords internal
+threshold.parted <- function( x ) {
+    x <- as.numeric( x )
+    x <- x[ is.finite( x ) ]
+    if ( length( x ) >= ag.lead$min.events && dip.of.values( x )[[ "p" ]] < ag.lead$level ) return( threshold.mixture( x, 2L ) )
+    threshold.positive.tail( x, ag.resident$below )
+}
+
+
+#' How well markers divide cells into two groups
+#'
+#' @title Compare Lead Markers
+#'
+#' @param data Matrix of the cells, display scale.
+#' @param channels Named character vector, marker to channel.
+#' @param tissue Tissue of each cell, or \code{NULL}.
+#'
+#' @return Data frame, one row per marker and tissue: \code{marker}, \code{tissue},
+#'   \code{dip}, \code{p} and \code{fraction}, the share of positive cells.
+#'
+#' @keywords internal
+compare.lead.markers <- function( data, channels, tissue = NULL ) {
+    tissue <- if ( is.null( tissue ) ) rep( "", nrow( data ) ) else ifelse( is.na( tissue ), "", tissue )
+    rows <- list()
+    for ( t in unique( tissue ) ) for ( m in names( channels ) ) {
+        x <- data[ tissue == t, channels[[ m ]] ]
+        x <- x[ is.finite( x ) ]
+        if ( length( x ) < ag.lead$min.events ) next
+        cut <- threshold.mixture( x, 2L )
+        test <- dip.of.values( x )
+        rows[[ length( rows ) + 1L ]] <- data.frame( marker = m, tissue = t, dip = test[[ "dip" ]], p = test[[ "p" ]],
+                                                     fraction = mean( x > cut ) )
+    }
+    do.call( rbind, rows )
+}
+
+
+#' Lead marker of a comparison
+#'
+#' @title Best Lead Marker
+#'
+#' @param compared Result of \code{\link{compare.lead.markers}}.
+#'
+#' @return Name of the marker, or \code{NA} where none has two groups.
+#'
+#' @keywords internal
+best.lead.marker <- function( compared ) {
+    if ( is.null( compared ) ) return( NA_character_ )
+    dip <- tapply( compared$dip, compared$marker, mean )
+    dip <- dip[ names( dip ) %in% compared$marker[ compared$p < ag.lead$level ] ]
+    if ( length( dip ) == 0L ) return( NA_character_ )
+    near <- names( dip )[ dip >= ag.lead$close * max( dip ) ]
+    fraction <- tapply( compared$fraction, compared$marker, mean )[ near ]
+    near[ which.max( fraction ) ]
+}
+
+
+#' Choose the lead marker of the macrophage gate
+#'
+#' @title Choose Lead Markers
+#'
+#' @description
+#' Compares CD64, F4/80 and CD206, as far as they are stained, on the cells that are
+#' neither lymphocytes nor neutrophils, and lets the one that divides them best lead
+#' the gates marked by \code{\link{give.lead.marker}}.  The rules are in the header of
+#' \code{lead_marker.R}.
+#'
+#' @param gate.defs List of gate definitions.
+#' @param data Training events, display scale.
+#' @param transforms,done,tissue See \code{\link{train.boundaries}}.  Gates in
+#'   \code{done} are left as they are.
+#'
+#' @return List with \code{gate.defs} and \code{compared}, the table of
+#'   \code{\link{compare.lead.markers}} (\code{NULL} without such a gate).  The choice is
+#'   reported in a message.
+#'
+#' @keywords internal
+choose.lead.markers <- function( gate.defs, data, transforms = NULL, done = NULL, tissue = NULL ) {
+    open.choice <- function( g ) {
+        gp <- g$gate.param
+        is.list( gp$lead ) && !has.value( gp$lead$marker ) && !( g$gate.name %in% names( done ) ) &&
+            all( c( g$gate.marker.x, g$gate.marker.y ) %in% unlist( gp$lead$channels ) ) &&
+            !has.value( gp$fixed.threshold.x ) && !has.value( gp$fixed.threshold.y )
+    }
+    marked <- which( vapply( gate.defs, open.choice, logical( 1 ) ) )
+    if ( length( marked ) == 0L ) return( list( gate.defs = gate.defs, compared = NULL ) )
+    lead <- gate.defs[[ marked[ 1L ] ]]$gate.param$lead
+    channels <- unlist( lead$channels )
+    if ( !has.value( lead$population ) || !all( channels %in% colnames( data ) ) ) return( list( gate.defs = gate.defs, compared = NULL ) )
+
+    key <- parse.population.key( lead$population )
+    by.name <- gates.by.name( gate.defs )
+    needed <- character( 0 )
+    open <- key[ 1L ]
+    while ( length( open ) ) {
+        needed <- c( needed, open )
+        open <- setdiff( intersect( unlist( lapply( by.name[ open ], gate.dependencies ) ), names( by.name ) ), needed )
+    }
+    above <- train.boundaries( unname( by.name[ needed ] ), data, done = done[ intersect( names( done ), needed ) ],
+                               transforms = transforms, tissue = tissue )
+    idx <- above$events[[ key[ 1L ] ]][[ key[ 2L ] ]]
+    compared <- if ( length( idx ) ) compare.lead.markers( data[ idx, , drop = FALSE ], channels, if ( length( tissue ) ) tissue[ idx ] )
+    best <- best.lead.marker( compared )
+    clear <- !is.na( best )
+    if ( !clear ) {
+        used <- names( channels )[ channels %in% unlist( gate.defs[[ marked[ 1L ] ]][ c( "gate.marker.x", "gate.marker.y" ) ] ) ]
+        both <- all( used %in% ag.lead$classical )
+        best <- if ( both ) "both" else intersect( used, ag.lead$classical )[ 1L ]
+        message( sprintf( "Macrophages: none of %s shows two groups of cells; %s.", paste( names( channels ), collapse = ", " ),
+                          if ( both ) "the gate needs both of its markers" else paste( best, "leads the gate" ) ) )
+    }
+    for ( i in marked ) {
+        if ( best != "both" ) {
+            second <- setdiff( intersect( c( ag.lead$classical, "CD206" ), names( channels ) ), best )[ 1L ]
+            gate.defs[[ i ]] <- lead.gate( gate.defs[[ i ]], channels[[ best ]], channels[[ second ]],
+                                           if ( second %in% ag.lead$classical ) "parted" else "below", lead$population )
+            if ( !clear ) gate.defs[[ i ]]$gate.param$mixture.cut.x <- "brightest"
+        }
+        gate.defs[[ i ]]$gate.param$lead$marker <- best
+    }
+    if ( !clear ) return( list( gate.defs = gate.defs, compared = compared ) )
+    dip <- sort( tapply( compared$dip, compared$marker, mean ), decreasing = TRUE )
+    message( sprintf( "Macrophages are gated by %s first, which separates them best (dip statistic %s).", best,
+                      paste( sprintf( "%s %.3f", names( dip ), dip ), collapse = ", " ) ) )
+    own <- vapply( split( compared, compared$tissue ), best.lead.marker, character( 1 ) )
+    own <- own[ !is.na( own ) & own != best & nzchar( names( own ) ) ]
+    if ( length( own ) )
+        message( sprintf( "Another marker separates them better in %s. Train such a tissue by itself to use it.",
+                          paste( sprintf( "%s (%s)", names( own ), own ), collapse = ", " ) ) )
+    list( gate.defs = gate.defs, compared = compared )
+}
+
+
+#' Gate led by one marker
+#'
+#' @title Lead Gate
+#'
+#' @param gate.def Gate definition with two markers.
+#' @param lead,second Channels.
+#' @param cut Cut of the second marker, as \code{mixture.cut} in
+#'   \code{\link{compute.threshold}}.
+#' @param population Key of the population both thresholds are calculated on.
+#'
+#' @return The gate definition.
+#'
+#' @keywords internal
+lead.gate <- function( gate.def, lead, second, cut, population ) {
+    gate.def$gate.marker.x <- lead
+    gate.def$gate.marker.y <- second
+    gp <- gate.def$gate.param
+    gp[ c( outer( c( "replicate.", "expected.", "borrowed.", "within.", "bright.group.", "rare.group.", "mixture.components.",
+                     "mixture.cut.", "algorithm." ), c( "x", "y" ), paste0 ) ) ] <- NULL
+    gp$algorithm.x <- gp$algorithm.y <- gate.def$algorithm <- "mixture"
+    gp$mixture.cut.y <- cut
+    gp$within.y <- "+"
+    gp$settled.x <- gp$settled.y <- TRUE
+    gate.def$gate.param <- gp
+    for ( axis in c( "x", "y" ) ) gate.def <- threshold.on.population( gate.def, axis, population )
+    gate.def
+}

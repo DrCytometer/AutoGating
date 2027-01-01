@@ -27,6 +27,10 @@
 # One threshold of a 2dsep gate can be calculated on the events on one side
 # of the other only: gate.param within.x or within.y, "+" or "-".
 #
+# gate.param lead marks a gate whose two markers are chosen from the cells when it
+# is first trained: channels, the markers to choose from, population, the cells they
+# are compared on, and marker, the chosen one (see lead_marker.R).
+#
 # gate.param threshold.shift.x and .y, on the display scale, are added to the
 # calculated threshold (see backgating.R).
 #

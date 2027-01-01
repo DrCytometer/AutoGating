@@ -43,6 +43,7 @@ Depends:
     R (>= 4.1.0)
 Imports:
     AutoSpectral,
+    diptest,
     jsonlite,
     MASS (>= 7.3-55),
     ggplot2 (>= 3.4.0),

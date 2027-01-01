@@ -188,7 +188,13 @@ compare.batch.gates <- function( models ) {
         eff <- effective.gate.def( by.name[[ name ]], by.name )
         if ( !( gate.type.of( eff ) %in% ag.threshold.types ) ) next
         for ( axis in threshold.axes( eff ) ) {
-            at <- vapply( models, function( m ) threshold.height( m$trained.boundaries[[ name ]], axis ), numeric( 1 ) )
+            # Batches trained with a lead marker of their own can have the marker on the
+            # other axis, or not at all (lead_marker.R).
+            at <- vapply( models, function( m ) {
+                own <- effective.gate.def( gates.by.name( m$gate.definitions )[[ name ]], gates.by.name( m$gate.definitions ) )
+                here <- Filter( function( a ) identical( axis.channel( own, a ), axis.channel( eff, axis ) ), threshold.axes( own ) )
+                if ( length( here ) ) threshold.height( m$trained.boundaries[[ name ]], here[ 1L ] ) else NA_real_
+            }, numeric( 1 ) )
             rows[[ length( rows ) + 1L ]] <- data.frame(
                 gate = name, axis = axis, channel = axis.channel( eff, axis ), t( at ),
                 range = if ( all( is.na( at ) ) ) NA_real_ else diff( range( at, na.rm = TRUE ) ),
