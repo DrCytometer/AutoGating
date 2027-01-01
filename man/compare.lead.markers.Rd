@@ -15,7 +15,8 @@ compare.lead.markers(data, channels, tissue = NULL)
 }
 \value{
 Data frame, one row per marker and tissue: \code{marker}, \code{tissue},
-\code{dip}, \code{p} and \code{fraction}, the share of positive cells.
+\code{dip}, \code{p}, \code{fraction}, the share of positive cells, and the distance of
+  two components in the tissue (\code{apart}) and in all tissues (\code{together}).
 }
 \description{
 How well markers divide cells into two groups

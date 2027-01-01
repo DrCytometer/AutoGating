@@ -14,7 +14,9 @@
 #   1. Hartigan's dip test.  Its statistic is the distance between the distribution
 #      and the nearest one with a single peak.  It grows with the gap between two
 #      groups and with the size of the smaller one.  A marker is considered where
-#      the test rejects a single peak in at least one tissue (level).
+#      the test rejects a single peak in at least one tissue (level), and where two normal
+#      components of all tissues together lie apart (apart): the threshold is set there,
+#      and with many cells the test also rejects a single peak that is only slightly uneven.
 #   2. Of the markers whose mean statistic over the tissues is close to the highest
 #      (close), the one with the highest fraction of positive cells leads.
 # The lead marker is cut between the two groups.  Each of the other markers is on
@@ -30,6 +32,7 @@
 #
 # Settings:
 #   level       significance level of the dip test
+#   apart       smallest distance of the two components (Ashman's D)
 #   close       smallest mean statistic that competes, as a share of the highest
 #   min.events  fewest cells of a tissue
 #   max.events  most cells of a tissue that are tested
@@ -37,6 +40,7 @@ ag.lead <- list(
     markers    = c( "CD64", "F4/80", "CD206" ),
     classical  = c( "CD64", "F4/80" ),
     level      = 0.01,
+    apart      = 2.5,
     close      = 0.75,
     min.events = 200L,
     max.events = 20000L
@@ -124,11 +128,14 @@ threshold.parted <- function( x ) {
 #' @param tissue Tissue of each cell, or \code{NULL}.
 #'
 #' @return Data frame, one row per marker and tissue: \code{marker}, \code{tissue},
-#'   \code{dip}, \code{p} and \code{fraction}, the share of positive cells.
+#'   \code{dip}, \code{p}, \code{fraction}, the share of positive cells, and the distance of
+#'   two components in the tissue (\code{apart}) and in all tissues (\code{together}).
 #'
 #' @keywords internal
 compare.lead.markers <- function( data, channels, tissue = NULL ) {
     tissue <- if ( is.null( tissue ) ) rep( "", nrow( data ) ) else ifelse( is.na( tissue ), "", tissue )
+    apart <- function( x ) component.separation( fit.mixture( x[ is.finite( x ) ], 2L ) )
+    together <- if ( nrow( data ) >= ag.lead$min.events ) vapply( channels, function( ch ) apart( data[ , ch ] ), numeric( 1 ) )
     rows <- list()
     for ( t in unique( tissue ) ) for ( m in names( channels ) ) {
         x <- data[ tissue == t, channels[[ m ]] ]
@@ -137,7 +144,7 @@ compare.lead.markers <- function( data, channels, tissue = NULL ) {
         cut <- threshold.mixture( x, 2L )
         test <- dip.of.values( x )
         rows[[ length( rows ) + 1L ]] <- data.frame( marker = m, tissue = t, dip = test[[ "dip" ]], p = test[[ "p" ]],
-                                                     fraction = mean( x > cut ) )
+                                                     fraction = mean( x > cut ), apart = apart( x ), together = together[[ m ]] )
     }
     do.call( rbind, rows )
 }
@@ -155,7 +162,7 @@ compare.lead.markers <- function( data, channels, tissue = NULL ) {
 best.lead.marker <- function( compared ) {
     if ( is.null( compared ) ) return( NA_character_ )
     dip <- tapply( compared$dip, compared$marker, mean )
-    dip <- dip[ names( dip ) %in% compared$marker[ compared$p < ag.lead$level ] ]
+    dip <- dip[ names( dip ) %in% compared$marker[ compared$p < ag.lead$level & compared$together >= ag.lead$apart ] ]
     if ( length( dip ) == 0L ) return( NA_character_ )
     near <- names( dip )[ dip >= ag.lead$close * max( dip ) ]
     fraction <- tapply( compared$fraction, compared$marker, mean )[ near ]
@@ -230,6 +237,7 @@ choose.lead.markers <- function( gate.defs, data, transforms = NULL, done = NULL
     dip <- sort( tapply( compared$dip, compared$marker, mean ), decreasing = TRUE )
     message( sprintf( "Macrophages are gated by %s first, which separates them best (dip statistic %s).", best,
                       paste( sprintf( "%s %.3f", names( dip ), dip ), collapse = ", " ) ) )
+    compared$together <- compared$apart
     own <- vapply( split( compared, compared$tissue ), best.lead.marker, character( 1 ) )
     own <- own[ !is.na( own ) & own != best & nzchar( names( own ) ) ]
     if ( length( own ) )

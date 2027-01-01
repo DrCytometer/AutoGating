@@ -53,7 +53,7 @@ test_that( "without two groups the gate needs CD64 and F4/80, or is led by the c
 } )
 
 test_that( "the higher fraction decides between markers that divide the cells about equally", {
-    compared <- data.frame( marker = c( "CD64", "F4/80", "CD206" ), tissue = "", dip = c( .05, .045, .01 ), p = 0, fraction = c( .2, .4, .9 ) )
+    compared <- data.frame( marker = c( "CD64", "F4/80", "CD206" ), tissue = "", dip = c( .05, .045, .01 ), p = 0, fraction = c( .2, .4, .9 ), together = 4 )
     expect_equal( best.lead.marker( compared ), "F4/80" )
     compared$p <- 1
     expect_true( is.na( best.lead.marker( compared ) ) )
@@ -83,4 +83,14 @@ test_that( "Siglec F+ cells without CD64 are kept out of the macrophages", {
     region <- strsplit( g$populations[[ "Non-eosinophil" ]]$region, "|", fixed = TRUE )[[ 1L ]]
     left.out <- if ( g$gate.marker.x == "CD64" ) "x-y+" else "x+y-"
     expect_setequal( region, setdiff( ag.quadrant.regions, left.out ) )
+} )
+
+test_that( "a marker with one peak does not lead because a tissue has many cells", {
+    set.seed( 1 )
+    x <- cbind( CD64 = c( rnorm( 9000, 0.2, 0.05 ), rnorm( 9000, 0.3, 0.05 ) ), `F4/80` = rnorm( 18000, 0.3, 0.05 ) )
+    compared <- compare.lead.markers( x, c( CD64 = "CD64", `F4/80` = "F4/80" ) )
+    compared$p <- 0.001
+    expect_true( is.na( best.lead.marker( compared ) ) )
+    compared$together <- c( 4, 1 )
+    expect_equal( best.lead.marker( compared ), "CD64" )
 } )
