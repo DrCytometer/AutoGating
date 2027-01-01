@@ -606,6 +606,7 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 #   lower.on   the first of these markers that is stained is shown beside the
 #              marker, and its positive cells get a lower threshold where they
 #              are dimmer (stepped.threshold())
+#   straight   the threshold does not follow the other marker of the gate
 #   settled    backgating does not move the threshold; a rule for "Cells" then also
 #              holds for a gate at the top of the hierarchy
 #   bright     the population is a small group brighter than cells that carry some
@@ -666,8 +667,15 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 # leaves the thresholds where they are.
 # Where CD64 stains weakly, as on Kupffer cells, its cut comes from the F4/80+
 # cells: between two groups of them, or below all of them.
+# The antibody to Gr-1 also binds Ly6C, so Ly6C high monocytes are intermediate, and
+# neutrophils are the brightest of the cells that are neither T nor B cells.  Both
+# groups are CD11b+, so a threshold that follows CD11b could fall below the monocytes.
+# Plasmacytoid dendritic cells carry less CD11c and MHC class II than the others, so they are
+# gated before these, as the brightest cells in PDCA-1 or Siglec H.  Their CD11c is cut
+# among these bright cells.
+# NK cells are gated without macrophages, where the cells bright in Siglec F are eosinophils.
 # T cells and many others carry some Ly6C, so for monocytes it is cut on the CD11b+
-# cells that are neither neutrophils nor macrophages.
+# cells that are not neutrophils.
 # Nearly all macrophages of a tissue can carry a marker of their subsets, such as
 # Siglec F in the lung or TIM-4 in the liver, and all of them are brighter than
 # other cells from autofluorescence.  These markers are cut on all leukocytes too.
@@ -686,7 +694,9 @@ ag.marker.rules <- list(
           within = c( `F4/80` = "+" ), from = "Leukocyte", settled = TRUE ),
     list( marker = "CD64", on = c( ag.ungated.leukocytes, "Non-eosinophil", "Non-T non-B", "Non-neutrophil", "Non-macrophage", "DC" ),
           species = "mouse", algorithm = "mixture", cut = "brightest", from = "Leukocyte", settled = TRUE ),
-    list( marker = c( "Ly6G", "Gr-1" ), on = c( ag.ungated.leukocytes, "Non-T non-B", "Macrophage" ), species = "mouse",
+    list( marker = "Gr-1", on = c( ag.ungated.leukocytes, "Non-T non-B", "Macrophage" ), species = "mouse",
+          algorithm = "mixture", cut = "brightest", from = "Non-T non-B", settled = TRUE, straight = TRUE ),
+    list( marker = "Ly6G", on = c( ag.ungated.leukocytes, "Non-T non-B", "Macrophage" ), species = "mouse",
           algorithm = "mixture", cut = "brightest", from = "Leukocyte", settled = TRUE ),
     list( marker = "Ly6C", on = c( "Non-neutrophil", "Non-macrophage" ), species = "mouse", algorithm = "mixture", cut = "brightest",
           within = c( CD11b = "+" ), settled = TRUE ),
@@ -695,6 +705,12 @@ ag.marker.rules <- list(
     list( marker = c( "Siglec F", "TIM-4", "CX3CR1", "CLEC4F", "CLEC2", "VSIG4", "CD11b", "CD11c", "CD206", "LYVE1", "MHCII" ),
           on = c( "Macrophage", "Interstitial Mac", "Kupffer cell", "Intestinal Mac" ), species = "mouse", algorithm = "mixture",
           cut = "brightest", from = "Leukocyte", settled = TRUE ),
+    list( marker = "Siglec F", on = "Macrophage marker low", species = "mouse", algorithm = "mixture", cut = "brightest",
+          settled = TRUE ),
+    list( marker = c( "PDCA-1", "Siglec H" ), on = "Non-macrophage", species = "mouse", algorithm = "mixture", cut = "brightest",
+          settled = TRUE ),
+    list( marker = "CD11c", on = "Non-macrophage", species = "mouse", algorithm = "mixture", cut = "edge",
+          within = c( `PDCA-1` = "+", `Siglec H` = "+" ), settled = TRUE ),
     list( marker = "CD11c", on = "Microglia", algorithm = "robust_tail" ),
     list( marker = "CD9", on = "Microglia", algorithm = "robust_tail" ),
     list( marker = "CD45", on = c( "Cells", "Single cells" ), algorithm = "robust_tail" ),
@@ -845,6 +861,7 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
         gp[[ paste0( "settled.", axis ) ]] <- rule$settled
         gp[[ paste0( "mixture.components", s ) ]] <- rule$components
         gp[[ paste0( "mixture.cut", s ) ]] <- rule$cut
+        if ( two && isTRUE( rule$straight ) ) gp[[ boundary.shape.key( gate.def, axis ) ]] <- "straight"
         if ( !is.null( side ) ) gp[[ paste0( "within.", axis ) ]] <- unname( side )
         if ( axis == "y" && isTRUE( names( side ) %in% names( rule$outline ) ) ) gp$outline <- rule$outline[[ names( side ) ]]
         if ( !two ) gp$negatives.may.lack <- rule$negatives.may.lack

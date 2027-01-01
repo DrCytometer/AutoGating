@@ -105,6 +105,7 @@ Non-eosinophil,mouse,,,gating only,Leukocyte,any CD64+;Siglec F-|any CD11c+;Sigl
 Non-T non-B,mouse,,,gating only,Leukocyte,CD3-;CD19-|CD3-;B220-|TCRbeta-;TCRgd-;CD19-|TCRbeta-;TCRgd-;B220-|CD3-|TCRbeta-;TCRgd-|CD19-|B220-,,,
 Non-neutrophil,mouse,,,gating only,Non-T non-B,Ly6G-|Gr-1-,yes,,
 Non-macrophage,mouse,,,gating only,Non-neutrophil,not Macrophage,yes,,
+Macrophage marker low,mouse,,,gating only,Non-neutrophil,CD64-|F4/80-,yes,,
 T cell,mouse,CD3;CD90.2,CD19;B220;CD11b;Gr-1;F4/80;Siglec F;Ly6G;PDCA-1;CD11c;MHCII;CD64,,Leukocyte,CD3+;CD19-|CD3+;B220-|CD3+|TCRbeta+;CD19-|TCRbeta+;B220-|TCRbeta+|TCRab+,,CD3:B cell;TCRbeta:B cell;TCRab:B cell,
 ab T cell,mouse,CD3;CD90.2;TCRbeta;TCRab,CD19;B220;CD11b;Gr-1;F4/80;Siglec F;Ly6G;PDCA-1;CD11c;MHCII;CD64;TCRgd,,T cell,TCRbeta+|TCRab+|not gd T cell,yes,TCRbeta:B cell;TCRab:B cell,
 gd T cell,mouse,CD3;TCRgd,CD19;B220;CD11b;Gr-1;F4/80;Siglec F;Ly6G;PDCA-1;CD11c;MHCII;CD64;TCRbeta;TCRab,,T cell,TCRgd+|TCRbeta-|TCRab-,,TCRgd:B cell,
@@ -147,8 +148,8 @@ Macrophage,mouse,F4/80;CD64;CD11b;MHCII;CX3CR1;MerTK;CCR2;CD45;CD172a,CD19;CD3;G
 Microglia,mouse,F4/80;CD64;CD11b;CX3CR1;MerTK;CCR2;P2RY12;P2XR7,CD45;FOLR2;CD206;LYVE1;CD371;CD4;CD8;CD19;Siglec F;PDCA-1;Ly6G;Gr-1;CD3;TCRbeta;TCRgd;IgM;IgD,Brain-resident,,,,,
 DAM,mouse,F4/80;CD64;CD11b;CX3CR1;MerTK;CCR2;P2RY12;P2XR7;CD206;MHCII;CD9;CD11c,CD45;FOLR2;LYVE1;CD371;CD4;CD8;CD19;Siglec F;PDCA-1;Ly6G;Gr-1;CD3;TCRbeta;TCRgd;IgM;IgD,Brain-resident,,,,,
 BAM,mouse,F4/80;CD64;CD11b;CX3CR1;MerTK;CCR2;CD45;FOLR2;CD371;FR2;LYVE1;CD206,CD4;CD8;CD19;CD3;Siglec F;PDCA-1;Ly6G;Gr-1;TCRbeta;TCRgd;IgM;IgD,Brain-resident,,,,,
-NK,mouse,NK1.1;CD335;CD49b;CD11b;CD122;Eomes;CD90.2;T-bet;Granzyme B;Perforin;IFNg;TNF,CD3;CD19;B220;Gr-1;Ly6G;Siglec F;CD64;PDCA-1;CD11c;MHCII;F4/80;TCRgd;TCRbeta;CD127,,Non-T non-B,NK1.1+|CD335+|CD49b+,,NK1.1:B cell;CD335:B cell;CD49b:B cell,
-Monocyte,mouse,Ly6C;CD11b;CD172a;CCR2,Ly6G;CD3;CD4;CD8;CD11c;PDCA-1;CD64;F4/80;B220;CD19;TCRgd;TCRbeta;CD90.2,,Non-macrophage,CD11b+;Ly6C+;Ly6G-;NK1.1-|CD11b+;Ly6C+;Ly6G-|CD11b+;Ly6C+;Gr-1-;NK1.1-|CD11b+;Ly6C+;Gr-1-,,CD11b:T cell,
+NK,mouse,NK1.1;CD335;CD49b;CD11b;CD122;Eomes;CD90.2;T-bet;Granzyme B;Perforin;IFNg;TNF,CD3;CD19;B220;Gr-1;Ly6G;Siglec F;CD64;PDCA-1;CD11c;MHCII;F4/80;TCRgd;TCRbeta;CD127,,Macrophage marker low,NK1.1+;Siglec F-|NK1.1+|CD335+;Siglec F-|CD335+|CD49b+;Siglec F-|CD49b+,,NK1.1:B cell;CD335:B cell;CD49b:B cell,
+Monocyte,mouse,Ly6C;CD11b;CD172a;CCR2,Ly6G;CD3;CD4;CD8;CD11c;PDCA-1;CD64;F4/80;B220;CD19;TCRgd;TCRbeta;CD90.2,,Non-macrophage,CD11b+;Ly6C+;Ly6G-;Siglec F-;NK1.1-|CD11b+;Ly6C+;Ly6G-;Siglec F-|CD11b+;Ly6C+;Ly6G-;NK1.1-|CD11b+;Ly6C+;Ly6G-|CD11b+;Ly6C+;Gr-1-;Siglec F-;NK1.1-|CD11b+;Ly6C+;Gr-1-;Siglec F-|CD11b+;Ly6C+;Gr-1-;NK1.1-|CD11b+;Ly6C+;Gr-1-,,CD11b:T cell,
 Neutrophil,mouse,Ly6G;Gr-1;CD11b;CD172a,CD3;CD4;CD8;CD11c;PDCA-1;CD64;F4/80;B220;CD19;TCRgd;TCRbeta,,Leukocyte,CD11b+;Ly6G+|CD11b+;Gr-1+|Ly6G+|Gr-1+,,CD11b:T cell;Ly6G:T cell,
 Eosinophil,mouse,Siglec F;AF;Ly6G;CD44;CD11b;CD24;CD125;CCR3;Gr-1,CD3;CD4;CD8;PDCA-1;CD64;Ly6C;B220;TCRgd;TCRbeta;MHCII;IgM;IgD;CD19;NK1.1,,Leukocyte,CD11b+;Siglec F+;CD64-|CD11b+;Siglec F+;CD11c-|CD11b+;Siglec F+,,CD11b:T cell;Siglec F:T cell,
 Basophil,mouse,IgE;FceRIa;CD49b;CCR3;CD294,CD117;CD19;CD3;Gr-1;Ly6G;Siglec F;PDCA-1;CD4;CD8;F4/80;TCRgd;TCRbeta,,Non-T non-B,FceRIa+;CD117-|IgE+;CD117-|FceRIa+;CD49b+|IgE+;CD49b+,,FceRIa:T cell;IgE:T cell,
@@ -171,7 +172,7 @@ ILC1,mouse,CD25;CD127;T-bet;CD335;CD90.2;CXCR6;CD69;IFNg;TNF,B220;CD3;Gr-1;Ly6G;
 ILC2,mouse,CD25;CD127;GATA-3;ST2;KLRG1;ICOS;IL-17RB;CD90.2;CD69;IL-4;IL-5;IL-13,B220;CD3;Gr-1;Ly6G;Siglec F;PDCA-1;CD8;CD11b;CD11c;IgM;IgD;F4/80;TCRgd;TCRbeta;RORgT,,ILC,GATA-3+;RORgT-|ST2+,,,
 ILC3,mouse,CD25;CD127;RORgT;CD117;CCR6;CD90.2;CD69;MHCII;IL-17,B220;CD3;Gr-1;Ly6G;Siglec F;PDCA-1;CD8;CD11b;CD11c;IgM;IgD;F4/80;TCRgd;TCRbeta;T-bet,,ILC,RORgT+;T-bet-|RORgT+,,,
 DC,mouse,CD11c;MHCII;CD80;CD86;CD24,CD3;Gr-1;Ly6G;Siglec F;IgM;IgD;TCRgd;TCRbeta;CD19;CD4;CD90.2,,Non-macrophage,CD11c+;MHCII+;CD64-|CD11c+;MHCII+,,CD11c:T cell;MHCII:T cell,MHCII:B cell
-pDC,mouse,CD11c;MHCII;CD80;CD86;CD24;PDCA-1;CD172a;B220;CD44;Ly6C,CD3;Gr-1;Ly6G;Siglec F;IgM;IgD;TCRgd;TCRbeta;CD19;CD4;CD90.2;XCR1;CD8,,DC,PDCA-1+;B220+|Siglec H+|PDCA-1+|B220+;Ly6C+,,,B220:B cell
+pDC,mouse,CD11c;MHCII;CD80;CD86;CD24;PDCA-1;CD172a;B220;CD44;Ly6C,CD3;Gr-1;Ly6G;Siglec F;IgM;IgD;TCRgd;TCRbeta;CD19;CD4;CD90.2;XCR1;CD8,,Non-macrophage,Siglec H+;CD11c+|PDCA-1+;CD11c+|Siglec H+|PDCA-1+;B220+|PDCA-1+|CD11c+;B220+;Ly6C+,,,B220:B cell
 cDC1,mouse,CD11c;MHCII;CD80;CD86;CD24;XCR1;CD8;CD103,CD3;Gr-1;Ly6G;Siglec F;IgM;IgD;TCRgd;TCRbeta;CD19;CD4;CD90.2;CD172a;PDCA-1,,cDC,XCR1+;CD172a-|XCR1+|CD8+;CD172a-|CD103+;CD172a-|CD8+;CD11b-|CD103+;CD11b-,,,
 cDC2,mouse,CD11c;MHCII;CD80;CD86;CD24;CD11b;CD172a,CD3;Gr-1;Ly6G;Siglec F;IgM;IgD;TCRgd;TCRbeta;CD19;CD4;CD90.2;XCR1;PDCA-1,,cDC,CD172a+;XCR1-|CD11b+;XCR1-|CD172a+|CD11b+,,,
 HSC (LSK),mouse,CD45;CD117;Sca-1;CD150,CD11c;Gr-1;Ly6G;Siglec F;IgM;IgD;TCRgd;TCRbeta;CD19;CD4;CD3;CD8;PDCA-1;F4/80;B220;NK1.1;TER119;CD135;CD34;CD48,,Non-T non-B,CD117+;Sca-1+;CD150+;CD48-;CD34-|CD117+;Sca-1+;CD150+;CD48-,,CD117:T cell,

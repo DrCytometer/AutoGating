@@ -54,7 +54,14 @@
   thresholds in place. Expect other numbers of these cells than before.
   In mouse panels with CD64 or F4/80, the leukocytes are gated without the dump channel, which
   would leave out macrophages, as they are autofluorescent.
-* Mouse neutrophils and monocytes are found with Gr-1 where Ly6G is not stained.
+* Mouse neutrophils and monocytes are found with Gr-1 where Ly6G is not stained. The Gr-1 cut keeps
+  the intermediate cells, Ly6C high monocytes, out of the neutrophils.
+* Mouse NK cells are gated on CD3-CD19- cells low in CD64, or in F4/80 without CD64, because
+  macrophages bind the NK1.1 antibody. Where Siglec F is stained, eosinophils are kept out of NK
+  cells and monocytes, and Siglec F is cut below the eosinophils.
+* Mouse plasmacytoid dendritic cells are gated before the other dendritic cells, as the cells bright
+  in PDCA-1 or Siglec H. Many of them carry too little CD11c or MHC class II for the dendritic cell
+  gate, and were lost.
 * Invariant natural killer T cells of human panels (TCR Va24) are cut at the gap below them, looked
   for beyond the edge of the other T cells. The threshold before let in many of those.
 
