@@ -15,7 +15,7 @@ Numeric threshold.
 \description{
 The background of a marker can differ between samples, with the staining or the
 instrument.  The peak of all cells together is that of the samples with the least
-background, and a threshold read from it makes most naive cells of the others
+background, and a threshold read from it makes most cells of the others
 positive.  The upper quartile of the samples' own edges lies above the
 background of three samples in four, and a single odd sample does not set it.
 }

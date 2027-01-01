@@ -7,7 +7,7 @@
 edges.by.sample(x, sample, q, params)
 }
 \arguments{
-\item{x}{Values of the naive cells.}
+\item{x}{Values of the cells.}
 
 \item{sample}{Sample of each value, or \code{NULL}.}
 
@@ -21,6 +21,6 @@ Named numeric vector, one edge for each sample with at least
 \code{ag.edge$min.events} cells; \code{NULL} with fewer than two such samples.
 }
 \description{
-Upper edges of the naive cells of each sample
+Upper edges of the cells of each sample
 }
 \keyword{internal}

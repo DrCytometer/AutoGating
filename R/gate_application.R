@@ -382,11 +382,11 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
 }
 
 
-#' Upper edges of the naive cells of each sample
+#' Upper edges of the cells of each sample
 #'
 #' @title Edges by Sample
 #'
-#' @param x Values of the naive cells.
+#' @param x Values of the cells.
 #' @param sample Sample of each value, or \code{NULL}.
 #' @param q Trimming quantile (\code{\link{trim.events}}).
 #' @param params Parameters of the threshold, with \code{axis.lo} and
@@ -416,7 +416,7 @@ edges.by.sample <- function( x, sample, q, params ) {
 #' @description
 #' The background of a marker can differ between samples, with the staining or the
 #' instrument.  The peak of all cells together is that of the samples with the least
-#' background, and a threshold read from it makes most naive cells of the others
+#' background, and a threshold read from it makes most cells of the others
 #' positive.  The upper quartile of the samples' own edges lies above the
 #' background of three samples in four, and a single odd sample does not set it.
 #'
@@ -711,7 +711,7 @@ boundary.drift <- function( gate.def, boundary, reference ) {
 #' @param tail.fraction Tail fraction of the thresholds whose gate has none of
 #'   its own (\code{\link{set.tail.fraction}}).  \code{NULL} is the default,
 #'   0.0001.
-#' @param sample Sample of each event.  Thresholds taken from naive T cells are
+#' @param sample Sample of each event.  Upper edges of another population are
 #'   calculated on each sample and combined (\code{\link{edge.over.samples}});
 #'   \code{NULL} calculates them on all events together.
 #'

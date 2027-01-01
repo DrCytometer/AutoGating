@@ -63,7 +63,7 @@
 #      gate those, of the population above: copied from their gate on the marker,
 #      or, without one, calculated on them by 1 to 4.
 #   6. Activation markers on CD4 and CD8 T cells: where the model gates the naive cells
-#      of the lineage, the threshold is the upper edge of the naive cells
+#      of the lineage, the threshold is the robust tail of the naive cells
 #      (naive.threshold()), the same for all its subsets, regulatory T cells
 #      included.  Markers that most naive cells carry (ag.expression$on.naive, and by
 #      the table) and markers with a rule of their own are left to 1 to 5.
@@ -946,11 +946,11 @@ shared.naive.tail <- function( gate.def ) {
 #' @title Threshold of Naive Cells
 #'
 #' @description
-#' Naive T cells hardly carry activation markers, so their upper edge
-#' (\code{\link{threshold.upper.edge}}) is steadier than a threshold calculated on
-#' activated cells.  It is calculated once for CD4 (on the naive CD4 Tconv cells) and
-#' once for CD8, and every subset of the lineage uses it, so that the subsets can be
-#' compared.
+#' Naive T cells are largely negative for activation markers, so the robust tail of
+#' these cells (\code{\link{threshold.robust.tail}}) is steadier than a threshold
+#' calculated on activated cells.  It is calculated once for CD4 (on the naive CD4 Tconv
+#' cells) and once for CD8, and every subset of the lineage copies it, so that the subsets
+#' can be compared.
 #'
 #' Left as they are: thresholds set by hand, with a rule for the marker or on one side of
 #' the gate's other marker; the markers that the gate of the naive cells uses, or that a
@@ -958,9 +958,8 @@ shared.naive.tail <- function( gate.def ) {
 #' carry (\code{ag.expression$on.naive}, or more than \code{ag.expression$majority} percent
 #' of them by the expression table).
 #'
-#' When the gates are trained, the edge is read in each sample and the upper quartile is
-#' used (\code{\link{edge.over.samples}}).  The threshold of the other lineage's naive cells is
-#' used where their edge is more than \code{ag.edge$carried} lower in the same samples: naive CD8 T cells of mice carry
+#' When the gates are trained, the threshold of the other lineage's naive cells is used
+#' where it is more than \code{ag.edge$carried} lower: naive CD8 T cells of mice carry
 #' CD103.  With fewer than \code{ag.edge$min.events} naive cells, the threshold is
 #' calculated as it would be without this rule (\code{\link{without.naive.cells}}).
 #'
@@ -1006,13 +1005,13 @@ naive.threshold <- function( chosen, gate.defs, channel.map, types, table ) {
             algorithm = axis.algorithm( g, axis ), replicate = ours( "replicate." ), expected = ours( "expected." ),
             borrowed = ours( "borrowed." ), components = gp[[ paste0( "mixture.components", s ) ]], cut = cut ) )
         gp[ c( paste0( c( "expected.", "borrowed." ), axis ), paste0( c( "mixture.components", "mixture.cut" ), s ) ) ] <- NULL
-        gp[[ paste0( "replicate.", axis ) ]] <- c( list( population = own, algorithm = "upper_edge" ),
+        gp[[ paste0( "replicate.", axis ) ]] <- c( list( population = own, algorithm = "robust_tail" ),
             if ( !is.na( beside ) ) list( beside = list( population = beside ) ), list( otherwise = otherwise ) )
         if ( two ) {
             gp[[ paste0( "algorithm.", axis ) ]] <- "replicate"
             gp[[ boundary.shape.key( g, axis ) ]] <- "straight"
         } else g$algorithm <- "replicate"
-        chosen$reason[[ axis ]] <- sprintf( "upper edge of the naive %s T cells, the same for all %s T cells", lineage, lineage )
+        chosen$reason[[ axis ]] <- sprintf( "robust tail of the naive %s T cells, the same for all %s T cells", lineage, lineage )
     }
     g$gate.param <- gp
     if ( two ) g$algorithm <- gp$algorithm.x %||% g$algorithm

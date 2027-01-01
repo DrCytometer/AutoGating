@@ -23,11 +23,11 @@ algorithms chosen.}
 \code{chosen}, with the thresholds concerned calculated on naive cells.
 }
 \description{
-Naive T cells hardly carry activation markers, so their upper edge
-(\code{\link{threshold.upper.edge}}) is steadier than a threshold calculated on
-activated cells.  It is calculated once for CD4 (on the naive CD4 Tconv cells) and
-once for CD8, and every subset of the lineage uses it, so that the subsets can be
-compared.
+Naive T cells are largely negative for activation markers, so the robust tail of
+these cells (\code{\link{threshold.robust.tail}}) is steadier than a threshold
+calculated on activated cells.  It is calculated once for CD4 (on the naive CD4 Tconv
+cells) and once for CD8, and every subset of the lineage copies it, so that the subsets
+can be compared.
 
 Left as they are: thresholds set by hand, with a rule for the marker or on one side of
 the gate's other marker; the markers that the gate of the naive cells uses, or that a
@@ -35,9 +35,8 @@ gate above it uses; the brighter part of positive cells; and markers that naive 
 carry (\code{ag.expression$on.naive}, or more than \code{ag.expression$majority} percent
 of them by the expression table).
 
-When the gates are trained, the edge is read in each sample and the upper quartile is
-used (\code{\link{edge.over.samples}}).  The threshold of the other lineage's naive cells is
-used where their edge is more than \code{ag.edge$carried} lower in the same samples: naive CD8 T cells of mice carry
+When the gates are trained, the threshold of the other lineage's naive cells is used
+where it is more than \code{ag.edge$carried} lower: naive CD8 T cells of mice carry
 CD103.  With fewer than \code{ag.edge$min.events} naive cells, the threshold is
 calculated as it would be without this rule (\code{\link{without.naive.cells}}).
 }

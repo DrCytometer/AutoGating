@@ -48,7 +48,7 @@ its tissue.  \code{NULL} or "" when not known.}
 its own (\code{\link{set.tail.fraction}}).  \code{NULL} is the default,
 0.0001.}
 
-\item{sample}{Sample of each event.  Thresholds taken from naive T cells are
+\item{sample}{Sample of each event.  Upper edges of another population are
 calculated on each sample and combined (\code{\link{edge.over.samples}});
 \code{NULL} calculates them on all events together.}
 }

@@ -125,18 +125,19 @@
   thresholds, and the gates below them, such as Tregs, copy these. Use it in your own gates with
   `mixture.cut.x = "naive"` and `within.x = "+"`; the calculation is `threshold.naive()`.
   Models built before keep their thresholds until they are built again.
-* Activation markers on T cells, such as PD-1, ICOS and CD69, take their thresholds from naive
-  T cells in gates built from marker names, for mouse and human panels. The upper edge of the
-  naive cells is calculated once for CD4 and once for CD8 and used for every subset (central and
-  effector memory, resident, regulatory), so subsets can be compared directly. Where naive cells
-  carry the marker themselves (CD103 on mouse CD8 T cells), the threshold of the other lineage is
-  used. With fewer than 100 naive cells, as in gut alone, thresholds are calculated as before, with
-  a note. This needs the naive cells among the populations of the model. Markers that naive cells
-  carry (CD127, CD27, CD28), markers with a rule of their own and manual thresholds are left as they
-  were. The edge is read in each training sample, and the upper quartile of the samples is the
-  threshold, so samples with more background are covered too. A note names markers whose background
-  differs clearly between samples. In your own gates, choose the algorithm `upper_edge`; the calculation is
-  `threshold.upper.edge()`. Models built before keep their thresholds until they are built again.
+* Activation markers on T cells, such as PD-1, ICOS and CD69, take their thresholds from naive T
+  cells in gates built from marker names, for mouse and human panels. Naive cells are largely
+  negative for them. Their robust tail is calculated once for CD4 and once for CD8 and copied to
+  every subset (central and effector memory, resident, regulatory), so subsets can be compared
+  directly. Where naive cells carry the marker themselves (CD103 on mouse CD8 T cells), the
+  threshold of the other lineage is used. With fewer than 100 naive cells, as in gut alone,
+  thresholds are calculated as before, with a note. This needs the naive cells among the populations
+  of the model. Markers that naive cells carry (CD127, CD27, CD28), markers with a rule of their own
+  and manual thresholds are left as they were. Train batches with a different background separately,
+  with `define.gates.by.batch()`. Models built before keep their thresholds until they are built
+  again.
+* New algorithm `upper_edge` for a population that hardly carries a marker and is the source for the
+  threshold of others. The calculation is `threshold.upper.edge()`.
 
 ## Changed
 
