@@ -74,6 +74,10 @@
 
 ## Fixed
 
+* A gate for the cells on both sides of one threshold, such as CD4 Tconv and CD4 Treg on Foxp3,
+  keeps its mixture where the cells have more background than all others but still fall into two
+  groups. They were taken for mostly positive cells before, and nearly all CD4 T cells became Treg
+  in panels with a high Foxp3 background. Train such models again.
 * Converting a FlowJo gate that leans and dips below zero, such as CD19+CD20+ B cells, no longer
   selects the cells on the other side. The side came from the lowest corner of the shape. Where
   the shape reaches zero or below, it now comes from the cells inside it. Gates converted before

@@ -31,6 +31,11 @@
 #             T cells).  A sloped threshold is left to thresholds_from_above.R.
 #             Where a smaller, brighter group lies beyond a dip (CD141 on dendritic
 #             cells, all of them dim but few bright), the expected choice is kept.
+#             So is an expected mixture where the gate names the cells on both sides
+#             and the cells above the peak are not mirrored below it, as for negative
+#             below: the population has more background than the anchor and still
+#             falls into two groups (FOXP3 on CD4 T cells, whose unspecific staining
+#             lies above all other cells).
 #   two       mirrored share of at most a half: the cells above the cut are
 #             mostly a population of their own.  An expected mixture is kept, and so
 #             is a robust tail below the blend; otherwise the threshold is the blend.
@@ -415,6 +420,21 @@ checked.on.parent <- function( gate.def, data, result, by.name, ctx ) {
 }
 
 
+#' Does a gate name the cells on both sides of its threshold
+#'
+#' @title Names Both Sides
+#'
+#' @param gate.def Gate definition with one marker.
+#'
+#' @return \code{TRUE} where one population lies below the threshold and one above it.
+#'
+#' @keywords internal
+names.both.sides <- function( gate.def ) {
+    sides <- vapply( gate.def$populations, function( p ) as.character( p$region %||% "" ), character( 1 ) )
+    all( c( "below", "above" ) %in% sides )
+}
+
+
 #' Fit the threshold algorithms of a gate to the shape of its parent
 #'
 #' @title Thresholds By Shape
@@ -494,6 +514,8 @@ thresholds.by.shape <- function( gate.def, data, result, by.name, ctx ) {
             }
         }
         sloped <- boundary.shape( gate.def, axis ) == "sloped"
+        if ( found$shape == "positive" && algorithm == "mixture" && !two && found$mirrored.edge <= ag.shape$mirrored &&
+             names.both.sides( gate.def ) ) next
         moved <- found$shape == "positive" || is.finite( found$threshold )
         dim <- found$shape == "negative" && algorithm == "mixture" && found$mirrored.edge <= ag.shape$mirrored
         if ( dim || !moved && wanted == algorithm || found$shape == "positive" && sloped ) next

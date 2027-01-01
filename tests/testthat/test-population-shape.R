@@ -188,3 +188,19 @@ test_that( "a group too rare to show in the density of all cells is cut at the d
     expect_gt( cut( list( rare.group.x = "robust_tail" ) ), 0.35 )
     expect_lt( cut( list() ), 0.30 )
 } )
+
+test_that( "a gate for both sides keeps its mixture where the cells have more background than the anchor", {
+    set.seed( 4 )
+    n <- 20000L
+    cd4 <- stats::runif( n ) < 0.3
+    treg <- cd4 & stats::runif( n ) < 0.15
+    data <- cbind( Live = stats::rnorm( n, zero + 0.35, 0.045 ), CD3 = stats::rnorm( n, zero + 0.35 * cd4, 0.045 ),
+                   FOXP3 = stats::rnorm( n, zero + 0.25 * cd4 + 0.1 * treg, 0.035 ) )
+    both <- gate( "treg", "FOXP3", "mixture", "t" )
+    one <- both
+    one$populations <- sides[ "pos" ]
+    res <- train( c( above, list( both ) ), data )
+    expect_no_match( res$status$treg$message %||% "", "most cells are positive" )
+    expect_gt( threshold.of( res, "treg" ), zero + 0.28 )
+    expect_match( train( c( above, list( one ) ), data )$status$treg$message, "most cells are positive" )
+} )
