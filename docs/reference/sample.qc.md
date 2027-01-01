@@ -12,6 +12,11 @@ viable. Flags:
 
   more than `ap$time.qc.param$flag.removed` removed;
 
+- `time.qc.review`:
+
+  the signal still shifts and a second cut is proposed
+  ([`review.time.qc`](https://drcytometer.github.io/AutoGating/reference/review.time.qc.md));
+
 - `viability`:
 
   fewer than `ap$sample.qc.param$flag.viable` viable;

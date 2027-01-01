@@ -7,7 +7,7 @@ There are four checks. The first is the one you should never skip.
 |----|----|----|
 | Training figures | A threshold in the wrong place | After every training |
 | Stability between donors | A gate that depends on who was in the training | After training |
-| FMO controls | Too many or too few positive cells | For the markers that matter |
+| FMO and unstimulated controls | Too many or too few positive cells | For the markers that matter |
 | Gate status and sample quality | Samples where a gate or the sample itself is poor | After the run |
 
 ## 1. Look at the training figures
@@ -99,32 +99,70 @@ This is a reason to look and not proof of a mistake. A marker that is
 truly absent from the parent gives the same message. Nothing is changed
 in the gate, and parents with fewer than 1,000 cells are not judged.
 
-## 3. Compare with FMO controls
+## 3. Compare with FMO and unstimulated controls
 
 An FMO (fluorescence minus one) control has every dye except one, and so
-shows where cells without the marker lie.
+shows where cells without the marker lie. For cytokines, unstimulated
+cells do the same.
 
 **Calculate the threshold on the full stains. Then count how many
 control cells lie above it.** If the threshold were calculated on the
 control, the control could not show that it is wrong.
 
-Put the FMO files in an experiment file with `gate.calculation` set to
-`FALSE`, and gate them with the finished model:
+Name the markers a file is negative for in the `control` column of the
+experiment file, such as `CD39` or `IFNg;IL-2;TNF` ([Input
+Files](https://drcytometer.github.io/AutoGating/articles/03_Inputs_and_scales.md)).
+The control then takes no part in the training or the results:
 
 \
-`controls`` ``<-`` `[`run.autogating`](https://drcytometer.github.io/AutoGating/reference/run.autogating.md)`(`` ``fmo.setup``, ``model``, ``ap`` ``)``$``population.table`\
-[`subset`](https://rdrr.io/r/base/subset.html)`(`` ``controls``, ``sample`` ``==`` ``"FMO CD39"`` ``&`` ``key`` ``==`` ``"CD8 CD39/CD39+"``,`\
-`        select ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(`` ``n.parent``, ``n.events``, ``fraction.of.parent`` ``)`` ``)`
+`controls`` ``<-`` `[`check.controls`](https://drcytometer.github.io/AutoGating/reference/check.controls.md)`(`` ``fcs.setup``, ``model``, ``ap`` ``)`\
+[`subset`](https://rdrr.io/r/base/subset.html)`(`` ``controls``, ``flag`` ``==`` ``"high background"`` ``)`
+
+There is one row for each control and each gate on its markers.
+[`run.autogating()`](https://drcytometer.github.io/AutoGating/reference/run.autogating.md)
+makes the same table, `control_check.csv`.
+
+| Column | Meaning |
+|----|----|
+| `share.above` | Share of the control’s cells above the threshold. This is background. |
+| `share.stained` | The same for the training samples |
+| `control.level` | Threshold that would leave 1% of the control’s cells above it |
+| `share.stained.control.level` | Share of the training samples’ cells above that level |
+| `flag` | `high background`: more than 1% of the control’s cells are above, and more than chance explains. `few cells`: fewer than 200 cells in the control, not judged. |
 
 As a guide, up to 0.5% of control cells above the threshold is good.
-More than 1% means the threshold is low for this population. If hardly
-any control cells are above but many stained cells just below look
-positive, it is high. See the examples in [Threshold
+More than 1% means the threshold is low for this population. If
+`share.stained.control.level` is much larger than `share.stained`, the
+threshold may be too high: many stained cells lie above nearly all
+control cells and are still called negative. See the examples in
+[Threshold
 Algorithms](https://drcytometer.github.io/AutoGating/articles/06_Threshold_algorithms.md).
+
+In the app, fill in **Control for** on the Data page and press **Check
+the gates with the controls** on the Train page.
 
 An FMO control lacks only the one dye. It shows spread from the other
 dyes, but not unspecific binding of the antibody, and not a difference
 in staining between batches.
+
+### Take a threshold from the control
+
+Some markers have no gap between negative and positive cells, and no
+calculation on the stained cells can find one. The control can then set
+the threshold, for the gates you name:
+
+\
+`model`` ``<-`` `[`thresholds.from.controls`](https://drcytometer.github.io/AutoGating/reference/thresholds.from.controls.md)`(`` ``fcs.setup``, ``model``, ``ap``, gates ``=`` ``"CD8 CD39"``, fraction ``=`` ``0.005`` ``)`
+
+The threshold leaves 0.5% of the control’s cells above it. With several
+controls for a marker it is the median of theirs. The gates below are
+calculated again, and
+[`define.gates.by.batch()`](https://drcytometer.github.io/AutoGating/reference/define.gates.by.batch.md)
+uses the controls of each batch.
+
+**A control that sets a gate can no longer test it.** The gate is
+therefore marked `set from a control` in the table. Use this for single
+markers, and not for the whole panel.
 
 ## 4. Gate status and sample quality
 

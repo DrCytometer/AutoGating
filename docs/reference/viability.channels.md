@@ -1,8 +1,9 @@
 # Viability Channels
 
 Channels whose fluorophore is a viability dye in AutoSpectral's
-fluorophore database (`is.viability`), matched by name and synonyms.
-With a panel, each antigen is looked up by its dye as well.
+fluorophore database (`is.viability`), matched by name and synonyms, and
+channels named Viability, Live/Dead or the like. With a panel, each
+antigen is looked up by its dye as well.
 
 ## Usage
 

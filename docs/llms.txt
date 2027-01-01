@@ -97,7 +97,7 @@ In a script:
 `ap``        ``<-`` ``fcs.setup``$``ap`\
 \
 `# make gates from the names of the populations, and train them`\
-`markers`` ``<-`` ``fcs.setup``$``fcs.marker`\
+`markers`` ``<-`` ``fcs.setup``$``fcs.channel.map`\
 `panel``   ``<-`` ``fcs.setup``$``fcs.panel`\
 `plan``    ``<-`` `[`plan.populations`](https://drcytometer.github.io/AutoGating/reference/plan.populations.md)`(`` `[`c`](https://rdrr.io/r/base/c.html)`(`` ``"CD4 Treg"``, ``"CD8 Tconv EM"``, ``"Plasmablast"`` ``)``,`\
 `                             ``markers``, ``panel`` ``)`\
@@ -142,6 +142,18 @@ draft the two CSV files from your FCS files.
 |----|----|
 | [How the Maths Works](https://drcytometer.github.io/AutoGating/articles/14_How_the_maths_works.html) | The formulas |
 | [Acknowledgements and References](https://drcytometer.github.io/AutoGating/articles/15_Acknowledgements_and_references.html) | Sources and funding |
+
+## Licence
+
+Copyright (C) 2026 Oliver Burton. AutoGating is free software under the
+[GNU Affero General Public
+License](https://www.gnu.org/licenses/agpl-3.0.html), version 3 or any
+later version, the same licence as
+[AutoSpectral](https://drcytometer.github.io/AutoSpectral/), which it
+uses. You may use, change and share it. If you share a changed version,
+or let others use one over a network, offer them its source code under
+the same licence. Versions up to 0.5.2 were released under the MIT
+licence and stay available under it.
 
 ## Problems and questions
 
@@ -198,6 +210,8 @@ grant agreement No 874707 (EXIMIOUS), Wellcome Investigator Award,
   : Read Sample Events
 - [`read.compensation.csv()`](https://drcytometer.github.io/AutoGating/reference/read.compensation.csv.md)
   : Read Compensation Matrix CSV
+- [`stacked.markers()`](https://drcytometer.github.io/AutoGating/reference/stacked.markers.md)
+  : Stacked Markers
 - [`detect.species()`](https://drcytometer.github.io/AutoGating/reference/detect.species.md)
   : Detect Species
 - [`detect.tissue()`](https://drcytometer.github.io/AutoGating/reference/detect.tissue.md)
@@ -261,6 +275,14 @@ grant agreement No 874707 (EXIMIOUS), Wellcome Investigator Award,
 
 - [`define.gates()`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)
   : Define and Train Gates
+- [`define.gates.by.batch()`](https://drcytometer.github.io/AutoGating/reference/define.gates.by.batch.md)
+  : Define Gates by Batch
+- [`compare.batch.gates()`](https://drcytometer.github.io/AutoGating/reference/compare.batch.gates.md)
+  : Compare Batch Gates
+- [`check.controls()`](https://drcytometer.github.io/AutoGating/reference/check.controls.md)
+  : Check Controls
+- [`thresholds.from.controls()`](https://drcytometer.github.io/AutoGating/reference/thresholds.from.controls.md)
+  : Thresholds from Controls
 - [`set.tail.fraction()`](https://drcytometer.github.io/AutoGating/reference/set.tail.fraction.md)
   : Set Tail Fraction
 - [`gate.tail.fractions()`](https://drcytometer.github.io/AutoGating/reference/gate.tail.fractions.md)
@@ -296,8 +318,12 @@ grant agreement No 874707 (EXIMIOUS), Wellcome Investigator Award,
   : Population Medians
 - [`qc.time()`](https://drcytometer.github.io/AutoGating/reference/qc.time.md)
   : Time QC
+- [`review.time.qc()`](https://drcytometer.github.io/AutoGating/reference/review.time.qc.md)
+  : Review Time QC
 - [`sample.qc()`](https://drcytometer.github.io/AutoGating/reference/sample.qc.md)
   : Sample QC
+- [`add.combinations()`](https://drcytometer.github.io/AutoGating/reference/add.combinations.md)
+  : Add Combinations
 
 ## Threshold algorithms
 
@@ -317,6 +343,8 @@ grant agreement No 874707 (EXIMIOUS), Wellcome Investigator Award,
   : Robust Tail Threshold
 - [`threshold.tail()`](https://drcytometer.github.io/AutoGating/reference/threshold.tail.md)
   : Tail Threshold
+- [`thresholds.from.controls()`](https://drcytometer.github.io/AutoGating/reference/thresholds.from.controls.md)
+  : Thresholds from Controls
 - [`population.shape()`](https://drcytometer.github.io/AutoGating/reference/population.shape.md)
   : Population Shape
 
@@ -328,6 +356,10 @@ grant agreement No 874707 (EXIMIOUS), Wellcome Investigator Award,
   : Write Differential Figures
 - [`anchor.population()`](https://drcytometer.github.io/AutoGating/reference/anchor.population.md)
   : Anchor Population
+- [`combination.statistics()`](https://drcytometer.github.io/AutoGating/reference/combination.statistics.md)
+  : Combination Statistics
+- [`combination.figure()`](https://drcytometer.github.io/AutoGating/reference/combination.figure.md)
+  : Combination Figure
 - [`trend.statistics()`](https://drcytometer.github.io/AutoGating/reference/trend.statistics.md)
   : Trend Statistics
 - [`write.trend.figures()`](https://drcytometer.github.io/AutoGating/reference/write.trend.figures.md)

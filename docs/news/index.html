@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">AutoGating</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -61,6 +61,36 @@
       <small>Source: <a href="https://github.com/DrCytometer/AutoGating/blob/HEAD/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.5.3" id="autogating-053">AutoGating 0.5.3<a class="anchor" aria-label="anchor" href="#autogating-053"></a></h2>
+<div class="section level3">
+<h3 id="new-0-5-3">New<a class="anchor" aria-label="anchor" href="#new-0-5-3"></a></h3>
+<ul><li>Gates can be trained in each batch in one run. <code><a href="../reference/define.gates.by.batch.html">define.gates.by.batch()</a></code> calculates every gate once per batch of the experiment file (<code>batch</code> column), and <code><a href="../reference/run.autogating.html">run.autogating()</a></code> gates each sample with the gates of its batch. <code><a href="../reference/compare.batch.gates.html">compare.batch.gates()</a></code> lists how far each threshold moved. A gate named in <code>keep</code> stays that of all batches. In the app: the Batches card on the Train page.</li>
+<li>FMO and unstimulated files can be marked in the experiment file (<code>control</code> column, with the markers they are negative for). They take no part in the training or the results. <code><a href="../reference/check.controls.html">check.controls()</a></code> and every run count their cells above each gate and flag a high background. <code><a href="../reference/thresholds.from.controls.html">thresholds.from.controls()</a></code> sets the threshold of the gates you name from the control.</li>
+<li>Combinations of markers, such as IFNg, IL-2 and TNF on CD8 T cells, can be counted in every sample: <code><a href="../reference/add.combinations.html">add.combinations()</a></code>, <code><a href="../reference/combination.statistics.html">combination.statistics()</a></code> and <code><a href="../reference/combination.figure.html">combination.figure()</a></code>.</li>
+<li>
+<code><a href="../reference/auto.transform.html">auto.transform()</a></code> now fits the scales on gated cells. It calculates the scatter gates, fits the viability dye on the cells they leave, calculates the viability gate, and fits every other channel on the viable cells. Before, every event was used unless you passed <code>events</code>, and dead cells and debris far below zero squashed some channels. A message names the population used. Give <code>model</code> to use the gates of your own model, or <code>events = TRUE</code> for the old behaviour. Scales, and thresholds trained on them, differ from those of earlier versions.</li>
+<li>A channel named Viability or Live/Dead counts as the viability dye when the name of the dye is not known, so the viable cells are found as the anchor population in such panels too.</li>
+<li>
+<code>auto.transform( rule = "robust" )</code> takes the width of each scale from the negative cells nearest zero, so dead cells and debris among the events no longer squash a channel. With <code>zero.position = 0.2</code>, zero also sits at the same place on every channel, which makes scales from different instruments comparable. The default rule is unchanged.</li>
+<li>Time QC points out samples in which the signal jumps through much of the file, which it keeps because the jumps look usual for that file. <code><a href="../reference/review.time.qc.html">review.time.qc()</a></code> draws them with a proposed second cut and asks about each one. Only the cuts you approve, listed in <code>ap$time.qc.second.cut</code>, are made. <code><a href="../reference/sample.qc.html">sample.qc()</a></code> flags the samples as <code>time.qc.review</code>. In the app, the review is on the Data page.</li>
+<li>The sign between the markers of a channel that carries several can be chosen. “_” (CD4_IgM) stays the default. In a script, set <code>stacked.separator = "/"</code> in <code><a href="../reference/get.autogating.param.html">get.autogating.param()</a></code> and give <code>fcs.setup$fcs.channel.map</code> to the functions that work from marker names. In the app, it is <strong>Stacked markers written with</strong> on the Setup page. <code><a href="../reference/stacked.markers.html">stacked.markers()</a></code> reads a list of antigens. Names that contain the sign, such as PD-1 and F4/80, stay whole.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="changed-0-5-3">Changed<a class="anchor" aria-label="anchor" href="#changed-0-5-3"></a></h3>
+<ul><li>The licence is now the GNU Affero General Public License, version 3 or later, the same as that of AutoSpectral, which the package uses. Versions up to 0.5.2 stay under the MIT licence.</li>
+<li>Three thresholds of gates built from marker names. Models built before keep their thresholds until they are built again.
+<ul><li>A threshold borrowed from other lymphocytes is compared with the cells it divides. If they form two groups and the threshold lies above the middle of the brighter one, it is calculated on the cells themselves. This happened to CD27 on B cells, borrowed from NK cells, and left almost no memory B cells.</li>
+<li>Human basophils are gated after NK cells are taken out when CD123 shares a dye with an NK cell marker, such as T-bet. Their CD123 threshold comes from dendritic cells, where plasmacytoid cells are the bright group.</li>
+<li>Human cDC1 are the few cells brightest for CD141: the threshold is the dip below them, where there is one.</li>
+</ul></li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixed-0-5-3">Fixed<a class="anchor" aria-label="anchor" href="#fixed-0-5-3"></a></h3>
+<ul><li>Marker rules that name no population to calculate on (CD123, TCRgd in mice) no longer take one whose cell type was not recognised.</li>
+<li>Time QC (<code>ap$time.qc</code>) no longer removes most of a steady acquisition when the cytometer records time in coarse steps, such as 10 ms. Rounding of the time stamps was taken for an uneven flow. Differences in flow rate that two steps of the clock explain are now ignored.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.5.2" id="autogating-052">AutoGating 0.5.2<a class="anchor" aria-label="anchor" href="#autogating-052"></a></h2>
 <div class="section level3">

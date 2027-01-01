@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">AutoGating</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -129,11 +129,20 @@ open it if something looks odd.</p>
 and one row per channel appear.</li>
 <li>In <strong>Samples</strong>, say which samples to train on, and fill
 in donor, batch and group. Select several rows to change them together.
-Double-click a cell to change one value.</li>
+Double-click a cell to change one value. If you have FMO or unstimulated
+files, fill in <strong>Control for</strong> with the markers each is
+negative for. They then check the gates and take no part in the
+training.</li>
 <li>In <strong>Panel</strong>, check the marker of each channel and its
 type: <code>lineage</code> for markers that define populations,
 <code>activation</code> for markers you want to measure on them.</li>
 <li>Press <strong>Load the experiment</strong>.</li>
+<li>If you ticked <strong>time QC</strong>, a card appears for samples
+whose signal keeps jumping. Time QC keeps such jumps because they look
+usual for the file. Press <strong>Check every sample</strong> to list
+them, each with a proposed second cut in amber. Choose <strong>Make the
+second cut</strong> or <strong>Keep these events</strong> for each, then
+press <strong>Use the decisions</strong>.</li>
 </ol>
 <p>Which samples to train on is discussed in <a href="07_Training_and_batches.html">Training Samples and Batches</a>.
 For a first try, use them all.</p>
@@ -167,7 +176,10 @@ gate. Right: the plan.</div>
 <ol style="list-style-type: decimal">
 <li>Choose the species, and the tissue if it is not blood. Choose
 <strong>Whole blood</strong> only if the red cells were lysed and the
-granulocytes are still there.</li>
+granulocytes are still there. If your panel has several markers on one
+fluorophore, choose the sign you write between them under
+<strong>Stacked markers written with</strong>. The line below it lists
+the channels read that way.</li>
 <li>The left table lists every population your panel can gate. Select
 rows and press <strong>Add selected</strong>, or <strong>Add
 all</strong>.</li>
@@ -246,6 +258,23 @@ Algorithms</a>.</p>
 <p><strong>Test the gates between donors</strong> shows which gates
 depend on who was in the training. <strong>Draw every gate</strong>
 shows all figures together. See <a href="08_Checking_the_gates.html">Checking the Gates</a>.</p>
+<p>Three cards below the list of gates are optional:</p>
+<ul>
+<li>
+<strong>Batches</strong> calculates every gate once in each batch
+and lists how far each threshold moved. Click a row to see that gate in
+every batch. A gate that went wrong in one batch can keep the gate of
+all batches. The run then uses the gates of each sample’s batch. See <a href="07_Training_and_batches.html">Training Samples and
+Batches</a>.</li>
+<li>
+<strong>Controls</strong> counts the cells of your FMO and
+unstimulated files above each gate on their marker, and flags gates with
+a high background.</li>
+<li>
+<strong>Marker combinations</strong> chooses markers, such as IFNg,
+IL-2 and TNF on CD8 T cells, whose combinations the run should count.
+See <a href="09_Comparing_groups.html">Comparing Groups</a>.</li>
+</ul>
 </div>
 <div class="section level2">
 <h2 id="run">6. Run<a class="anchor" aria-label="anchor" href="#run"></a>
@@ -269,7 +298,8 @@ groups.</div>
 </div>
 <p>The top of the page shows the percentage of each population in each
 sample, gates with a flag, and the quality of the samples. <strong>Check
-these before the statistics.</strong></p>
+these before the statistics.</strong> The controls and the marker
+combinations have a card of their own when the run has any.</p>
 <p>Then choose the group column, the reference group and the columns to
 adjust for, and press <strong>Run the statistics</strong>. Choose
 <strong>Trend with a number</strong> for age, dose or time. See <a href="09_Comparing_groups.html">Comparing Groups</a> and <a href="10_Trends.html">Trends</a>.</p>

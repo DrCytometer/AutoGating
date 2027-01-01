@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">AutoGating</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -106,9 +106,10 @@ do not need all of them.</li>
 <strong>One batch:</strong> train once and use the same gates on
 every sample.</li>
 <li>
-<strong>Several batches:</strong> make one model, save it, and train
-it again in each batch. For most studies this matters a lot. Then look
-at the training figures of each batch.</li>
+<strong>Several batches:</strong> make one model and train it again
+in each batch (<code><a href="../reference/define.gates.by.batch.html">define.gates.by.batch()</a></code>). For most studies
+this matters a lot. Then look at the training figures of each
+batch.</li>
 <li>
 <strong>Put every group in every batch.</strong> If all patients are
 in one batch and all controls in another, no way of gating can separate
@@ -145,7 +146,7 @@ from each, so a large file does not outweigh the others.</p>
 <td>Every group: patients and controls, treated and untreated</td>
 </tr>
 <tr class="odd">
-<td>Single-stain and FMO controls</td>
+<td>Single-stain, FMO and unstimulated controls</td>
 <td>Several donors, more if a marker differs much between people</td>
 </tr>
 <tr class="even">
@@ -216,7 +217,9 @@ brightness:</p>
 <tr class="even">
 <td>Batch-specific</td>
 <td>Training samples of each batch</td>
-<td>Train the saved model again in each batch</td>
+<td>
+<code><a href="../reference/define.gates.by.batch.html">define.gates.by.batch()</a></code>, or the
+<strong>Batches</strong> card on the Train page</td>
 </tr>
 <tr class="odd">
 <td>Sample-specific</td>
@@ -262,55 +265,58 @@ matters.</strong> All three found 96.</li>
 with one marker, and the exact numbers depend on what we assumed.</p>
 </div>
 <div class="section level2">
-<h2 id="training-per-batch-from-a-saved-model">Training per batch from a saved model<a class="anchor" aria-label="anchor" href="#training-per-batch-from-a-saved-model"></a>
+<h2 id="training-per-batch">Training per batch<a class="anchor" aria-label="anchor" href="#training-per-batch"></a>
 </h2>
-<p>Make and check the model once, then save it:</p>
+<p>Name the batch of each sample in the <code>batch</code> column of the
+experiment file. Make the model on all batches together and check it.
+Then train it in each batch:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/define.gates.html">define.gates</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">ap</span>, <span class="va">model</span> <span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/write.agmodel.html">write.agmodel</a></span><span class="op">(</span> <span class="va">model</span>, <span class="st">"blood.agmodel"</span>, <span class="va">panel</span> <span class="op">)</span></span></code></pre></div>
-<p>Write one experiment file for each batch. Then train and gate the
-batches one after the other, and put the results together:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">gate.batch</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span> <span class="va">batch</span> <span class="op">)</span> <span class="op">{</span></span>
-<span>    <span class="va">ap</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/get.autogating.param.html">get.autogating.param</a></span><span class="op">(</span></span>
-<span>        cytometer           <span class="op">=</span> <span class="st">"aurora"</span>,</span>
-<span>        data.dir            <span class="op">=</span> <span class="st">"fcs"</span>,</span>
-<span>        panel.filename      <span class="op">=</span> <span class="st">"panel.csv"</span>,</span>
-<span>        experiment.filename <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span> <span class="st">"experiment_%s.csv"</span>, <span class="va">batch</span> <span class="op">)</span>,</span>
-<span>        statistics.dir      <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span> <span class="va">batch</span>, <span class="st">"statistics"</span> <span class="op">)</span>,</span>
-<span>        figure.dir          <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span> <span class="va">batch</span>, <span class="st">"figures"</span> <span class="op">)</span></span>
-<span>    <span class="op">)</span></span>
-<span>    <span class="va">fcs.setup</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/setup.autogating.html">setup.autogating</a></span><span class="op">(</span> <span class="va">ap</span> <span class="op">)</span></span>
-<span>    <span class="va">fcs.setup</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/import.transform.html">import.transform</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="st">"template.wsp"</span> <span class="op">)</span></span>
-<span>    <span class="va">ap</span>        <span class="op">&lt;-</span> <span class="va">fcs.setup</span><span class="op">$</span><span class="va">ap</span></span>
+<code class="sourceCode R"><span><span class="va">shared</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/define.gates.html">define.gates</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">ap</span>, <span class="va">model</span> <span class="op">)</span></span>
+<span><span class="va">models</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/define.gates.by.batch.html">define.gates.by.batch</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">ap</span>, <span class="va">shared</span> <span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/compare.batch.gates.html">compare.batch.gates</a></span><span class="op">(</span> <span class="va">models</span> <span class="op">)</span></span>
 <span></span>
-<span>    <span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/read.agmodel.html">read.agmodel</a></span><span class="op">(</span> <span class="st">"blood.agmodel"</span>, <span class="va">fcs.setup</span><span class="op">$</span><span class="va">fcs.panel</span> <span class="op">)</span></span>
-<span>    <span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/define.gates.html">define.gates</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">ap</span>, <span class="va">model</span>, retrain <span class="op">=</span> <span class="cn">TRUE</span> <span class="op">)</span></span>
-<span>    <span class="fu"><a href="../reference/run.autogating.html">run.autogating</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">model</span>, <span class="va">ap</span> <span class="op">)</span></span>
-<span><span class="op">}</span></span>
-<span></span>
-<span><span class="va">batches</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span> <span class="st">"batch1"</span>, <span class="st">"batch2"</span> <span class="op">)</span>, <span class="va">gate.batch</span> <span class="op">)</span></span>
-<span></span>
-<span><span class="va">gating</span> <span class="op">&lt;-</span> <span class="va">batches</span><span class="op">[[</span> <span class="fl">1</span> <span class="op">]</span><span class="op">]</span></span>
-<span><span class="kw">for</span> <span class="op">(</span> <span class="va">part</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span> <span class="st">"population.table"</span>, <span class="st">"medians"</span>, <span class="st">"status"</span> <span class="op">)</span> <span class="op">)</span></span>
-<span>    <span class="va">gating</span><span class="op">[[</span> <span class="va">part</span> <span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span> <span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span> <span class="va">batches</span>, <span class="va">`[[`</span>, <span class="va">part</span> <span class="op">)</span> <span class="op">)</span></span></code></pre></div>
-<p><code>gating</code> now holds every sample and goes to the statistics
-as usual. Three points matter:</p>
+<span><span class="va">gating</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/run.autogating.html">run.autogating</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">models</span>, <span class="va">ap</span> <span class="op">)</span></span></code></pre></div>
+<p><code>models</code> is a list with one model per batch.
+<code><a href="../reference/run.autogating.html">run.autogating()</a></code> gates each sample with the model of its
+batch and puts all samples in the same tables.
+<code><a href="../reference/compare.batch.gates.html">compare.batch.gates()</a></code> lists the thresholds of the batches
+side by side, with those that moved most at the top. Look at the
+training figures of these first. They are in
+<code>figures/training</code>, in one folder per batch.</p>
 <ul>
 <li>
-<strong>Use the same scales in every batch</strong>, here from one
-template. Medians are measured on the display scale, so batches with
-different scales cannot be compared.</li>
+<strong>Every batch needs training samples</strong>, marked in the
+<code>gate.calculation</code> column.</li>
 <li>
-<strong>Sample names must differ</strong> between batches.</li>
+<strong>All batches share the same scales</strong>, because they are
+read together. Medians are measured on the display scale and stay
+comparable.</li>
 <li>
 <strong>Keep <code>batch</code> as a covariate in the
 statistics.</strong> Training per batch reduces the batch difference. It
 does not remove it.</li>
 </ul>
-<p>In the app, open each batch as its own experiment and load the saved
-model on the Setup page. Then press <strong>Calculate every
-gate</strong> on the Train page before the run.</p>
+<p>In the app, press <strong>Calculate the gates in each batch</strong>
+in the <strong>Batches</strong> card of the Train page. The run then
+uses them. Any later change of a gate removes the gates of the batches,
+so do this last.</p>
+<div class="section level3">
+<h3 id="a-new-batch-for-a-finished-study">A new batch for a finished study<a class="anchor" aria-label="anchor" href="#a-new-batch-for-a-finished-study"></a>
+</h3>
+<p>Save the checked model, and train it on the new batch when it
+arrives:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/write.agmodel.html">write.agmodel</a></span><span class="op">(</span> <span class="va">shared</span>, <span class="st">"blood.agmodel"</span>, <span class="va">panel</span> <span class="op">)</span></span>
+<span></span>
+<span><span class="va">model</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/read.agmodel.html">read.agmodel</a></span><span class="op">(</span> <span class="st">"blood.agmodel"</span>, <span class="va">panel</span> <span class="op">)</span></span>
+<span><span class="va">model</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/define.gates.html">define.gates</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">ap</span>, <span class="va">model</span>, retrain <span class="op">=</span> <span class="cn">TRUE</span> <span class="op">)</span></span>
+<span><span class="va">gating</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/run.autogating.html">run.autogating</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">model</span>, <span class="va">ap</span> <span class="op">)</span></span></code></pre></div>
+<p>Here <code>fcs.setup</code> and <code>ap</code> are those of the new
+batch. Use the scales of the earlier batches
+(<code><a href="../reference/import.transform.html">import.transform()</a></code>), or medians cannot be compared. In the
+app, load the saved model on the Setup page and press <strong>Calculate
+every gate</strong> on the Train page.</p>
+</div>
 <div class="section level3">
 <h3 id="what-it-does-on-an-example">What it does on an example<a class="anchor" aria-label="anchor" href="#what-it-does-on-an-example"></a>
 </h3>
@@ -353,23 +359,22 @@ after the correction described below (6.4%).</div>
 <p>The calculation ran without an error, but the answer is wrong. The
 gate is flagged <code>one-sided</code>, because only 27 of 42,805 cells
 lie below the CD25 threshold.</p>
-<p>When one gate fails in one batch, set its threshold to the value from
-the model you checked, and train that batch once more. The gates below
-it are then calculated on the right cells:</p>
+<p>When one gate fails in one batch, let that batch keep the gate of all
+batches, which you checked, and train again. The gates below it are then
+calculated on the right cells:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">checked</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/read.agmodel.html">read.agmodel</a></span><span class="op">(</span> <span class="st">"blood.agmodel"</span>, <span class="va">fcs.setup</span><span class="op">$</span><span class="va">fcs.panel</span> <span class="op">)</span></span>
-<span><span class="va">name</span>    <span class="op">&lt;-</span> <span class="st">"CD4 Tconv &amp; CD4 Treg"</span></span>
-<span><span class="co"># CD25 is on the y axis</span></span>
-<span><span class="va">value</span>   <span class="op">&lt;-</span> <span class="va">checked</span><span class="op">$</span><span class="va">trained.boundaries</span><span class="op">[[</span> <span class="va">name</span> <span class="op">]</span><span class="op">]</span><span class="op">[[</span> <span class="fl">1</span> <span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">threshold.y</span></span>
-<span></span>
-<span><span class="va">at</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span> <span class="va">model</span><span class="op">$</span><span class="va">gate.definitions</span>, <span class="kw">function</span><span class="op">(</span> <span class="va">g</span> <span class="op">)</span> <span class="va">g</span><span class="op">$</span><span class="va">gate.name</span>, <span class="st">""</span> <span class="op">)</span> <span class="op">==</span> <span class="va">name</span> <span class="op">)</span></span>
-<span><span class="va">model</span><span class="op">$</span><span class="va">gate.definitions</span><span class="op">[[</span> <span class="va">at</span> <span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">gate.param</span><span class="op">$</span><span class="va">fixed.threshold.y</span> <span class="op">&lt;-</span> <span class="va">value</span></span>
-<span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/define.gates.html">define.gates</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">ap</span>, <span class="va">model</span>, retrain <span class="op">=</span> <span class="cn">TRUE</span> <span class="op">)</span></span></code></pre></div>
-<p>In the example this brings the regulatory T cells from 7.8% to 6.4%.
-The model that was checked gave 6.0%.</p>
-<p>In the app, click the figure of the gate on the Hierarchy page where
-the threshold should be and press <strong>Apply</strong>. Write down
-which gates you changed.</p>
+<code class="sourceCode R"><span><span class="va">models</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/define.gates.by.batch.html">define.gates.by.batch</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">ap</span>, <span class="va">shared</span>,</span>
+<span>                                 keep <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span> batch1 <span class="op">=</span> <span class="st">"CD4 Tconv &amp; CD4 Treg"</span> <span class="op">)</span> <span class="op">)</span></span></code></pre></div>
+<p>A name without a batch,
+<code>keep = "CD4 Tconv &amp; CD4 Treg"</code>, keeps the gate in every
+batch. This suits rare populations, which have too few cells in a single
+batch.</p>
+<p>In the example, the CD25 threshold of the checked model brings the
+regulatory T cells from 7.8% to 6.4%. The model that was checked gave
+6.0%.</p>
+<p>In the app, click the gate in the <strong>Batches</strong> card,
+choose the batch and press <strong>Use the gate of all batches
+here</strong>. Write down which gates you changed.</p>
 </div>
 </div>
 <div class="section level2">

@@ -40,9 +40,11 @@ A model with `metadata$backgating = TRUE`, as
 makes them, is checked with the populations it finds, and gates that cut
 into them are moved
 ([`backgate`](https://drcytometer.github.io/AutoGating/reference/backgate.md)).
-Gates that depend on a flagged gate are flagged `"upstream"`. With
-`ap$figure.training`, each gate is drawn on the pooled training events
-in `ap$figure.dir/training`
+Gates that depend on a flagged gate are flagged `"upstream"`. Thresholds
+set to come from a control file
+([`thresholds.from.controls`](https://drcytometer.github.io/AutoGating/reference/thresholds.from.controls.md))
+are taken from it again. With `ap$figure.training`, each gate is drawn
+on the pooled training events in `ap$figure.dir/training`
 ([`write.gate.figures`](https://drcytometer.github.io/AutoGating/reference/write.gate.figures.md)).
 Save the model for Honeychrome with
 [`write.agmodel`](https://drcytometer.github.io/AutoGating/reference/write.agmodel.md),
@@ -86,6 +88,8 @@ Build and train the gating model of an experiment
 
 ## See also
 
+[`define.gates.by.batch`](https://drcytometer.github.io/AutoGating/reference/define.gates.by.batch.md),
+[`check.controls`](https://drcytometer.github.io/AutoGating/reference/check.controls.md),
 [`run.autogating`](https://drcytometer.github.io/AutoGating/reference/run.autogating.md),
 [`write.agmodel`](https://drcytometer.github.io/AutoGating/reference/write.agmodel.md),
 [`convert.gate.definitions`](https://drcytometer.github.io/AutoGating/reference/convert.gate.definitions.md),

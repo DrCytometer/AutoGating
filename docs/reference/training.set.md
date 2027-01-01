@@ -1,8 +1,8 @@
 # Training Set
 
 The samples marked `gate.calculation` in the experiment file (every
-sample when none is marked) and `ap$events.per.sample` events drawn from
-each
+sample that is not a control when none is marked) and
+`ap$events.per.sample` events drawn from each
 ([`training.events`](https://drcytometer.github.io/AutoGating/reference/training.events.md),
 seed `ap$seed`): the events
 [`define.gates`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)

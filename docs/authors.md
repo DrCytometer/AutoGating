@@ -15,13 +15,13 @@ Source:
 [`inst/CITATION`](https://github.com/DrCytometer/AutoGating/blob/HEAD/inst/CITATION)
 
 Burton O, Roca C, Liston A (2026). *AutoGating: Automated Flow Cytometry
-Gating Pipeline*. R package version 0.5.2,
+Gating Pipeline*. R package version 0.5.3,
 <https://github.com/DrCytometer/AutoGating>.
 
 @Manual{,\
   title = {AutoGating: Automated Flow Cytometry Gating Pipeline},\
   author = {Oliver Burton and Carlos P. Roca and Adrian Liston},\
   year = {2026},\
-  note = {R package version 0.5.2},\
+  note = {R package version 0.5.3},\
   url = {https://github.com/DrCytometer/AutoGating},\
 }

@@ -23,7 +23,7 @@
 
     <a class="navbar-brand me-2" href="index.html">AutoGating</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -153,7 +153,7 @@
 <span><span class="va">ap</span>        <span class="op">&lt;-</span> <span class="va">fcs.setup</span><span class="op">$</span><span class="va">ap</span></span>
 <span></span>
 <span><span class="co"># make gates from the names of the populations, and train them</span></span>
-<span><span class="va">markers</span> <span class="op">&lt;-</span> <span class="va">fcs.setup</span><span class="op">$</span><span class="va">fcs.marker</span></span>
+<span><span class="va">markers</span> <span class="op">&lt;-</span> <span class="va">fcs.setup</span><span class="op">$</span><span class="va">fcs.channel.map</span></span>
 <span><span class="va">panel</span>   <span class="op">&lt;-</span> <span class="va">fcs.setup</span><span class="op">$</span><span class="va">fcs.panel</span></span>
 <span><span class="va">plan</span>    <span class="op">&lt;-</span> <span class="fu"><a href="reference/plan.populations.html">plan.populations</a></span><span class="op">(</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span> <span class="st">"CD4 Treg"</span>, <span class="st">"CD8 Tconv EM"</span>, <span class="st">"Plasmablast"</span> <span class="op">)</span>,</span>
 <span>                             <span class="va">markers</span>, <span class="va">panel</span> <span class="op">)</span></span>
@@ -279,6 +279,11 @@
 </table>
 </div>
 <div class="section level2">
+<h2 id="licence">Licence<a class="anchor" aria-label="anchor" href="#licence"></a>
+</h2>
+<p>Copyright (C) 2026 Oliver Burton. AutoGating is free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html" class="external-link">GNU Affero General Public License</a>, version 3 or any later version, the same licence as <a href="https://drcytometer.github.io/AutoSpectral/" class="external-link">AutoSpectral</a>, which it uses. You may use, change and share it. If you share a changed version, or let others use one over a network, offer them its source code under the same licence. Versions up to 0.5.2 were released under the MIT licence and stay available under it.</p>
+</div>
+<div class="section level2">
 <h2 id="problems-and-questions">Problems and questions<a class="anchor" aria-label="anchor" href="#problems-and-questions"></a>
 </h2>
 <p>Please open an <a href="https://github.com/DrCytometer/AutoGating/issues" class="external-link">issue</a> with the version of the package, the message you got and, if you can, the figure of the gate.</p>
@@ -314,7 +319,7 @@
 <h2 data-toc-skip>License</h2>
 <ul class="list-unstyled">
 <li><a href="LICENSE.html">Full license</a></li>
-<li><small><a href="https://opensource.org/licenses/mit-license.php" class="external-link">MIT</a> + file <a href="LICENSE-text.html">LICENSE</a></small></li>
+<li><small>AGPL (&gt;= 3)</small></li>
 </ul>
 </div>
 

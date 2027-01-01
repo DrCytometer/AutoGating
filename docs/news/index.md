@@ -1,5 +1,96 @@
 # Changelog
 
+## AutoGating 0.5.3
+
+### New
+
+- Gates can be trained in each batch in one run.
+  [`define.gates.by.batch()`](https://drcytometer.github.io/AutoGating/reference/define.gates.by.batch.md)
+  calculates every gate once per batch of the experiment file (`batch`
+  column), and
+  [`run.autogating()`](https://drcytometer.github.io/AutoGating/reference/run.autogating.md)
+  gates each sample with the gates of its batch.
+  [`compare.batch.gates()`](https://drcytometer.github.io/AutoGating/reference/compare.batch.gates.md)
+  lists how far each threshold moved. A gate named in `keep` stays that
+  of all batches. In the app: the Batches card on the Train page.
+- FMO and unstimulated files can be marked in the experiment file
+  (`control` column, with the markers they are negative for). They take
+  no part in the training or the results.
+  [`check.controls()`](https://drcytometer.github.io/AutoGating/reference/check.controls.md)
+  and every run count their cells above each gate and flag a high
+  background.
+  [`thresholds.from.controls()`](https://drcytometer.github.io/AutoGating/reference/thresholds.from.controls.md)
+  sets the threshold of the gates you name from the control.
+- Combinations of markers, such as IFNg, IL-2 and TNF on CD8 T cells,
+  can be counted in every sample:
+  [`add.combinations()`](https://drcytometer.github.io/AutoGating/reference/add.combinations.md),
+  [`combination.statistics()`](https://drcytometer.github.io/AutoGating/reference/combination.statistics.md)
+  and
+  [`combination.figure()`](https://drcytometer.github.io/AutoGating/reference/combination.figure.md).
+- [`auto.transform()`](https://drcytometer.github.io/AutoGating/reference/auto.transform.md)
+  now fits the scales on gated cells. It calculates the scatter gates,
+  fits the viability dye on the cells they leave, calculates the
+  viability gate, and fits every other channel on the viable cells.
+  Before, every event was used unless you passed `events`, and dead
+  cells and debris far below zero squashed some channels. A message
+  names the population used. Give `model` to use the gates of your own
+  model, or `events = TRUE` for the old behaviour. Scales, and
+  thresholds trained on them, differ from those of earlier versions.
+- A channel named Viability or Live/Dead counts as the viability dye
+  when the name of the dye is not known, so the viable cells are found
+  as the anchor population in such panels too.
+- `auto.transform( rule = "robust" )` takes the width of each scale from
+  the negative cells nearest zero, so dead cells and debris among the
+  events no longer squash a channel. With `zero.position = 0.2`, zero
+  also sits at the same place on every channel, which makes scales from
+  different instruments comparable. The default rule is unchanged.
+- Time QC points out samples in which the signal jumps through much of
+  the file, which it keeps because the jumps look usual for that file.
+  [`review.time.qc()`](https://drcytometer.github.io/AutoGating/reference/review.time.qc.md)
+  draws them with a proposed second cut and asks about each one. Only
+  the cuts you approve, listed in `ap$time.qc.second.cut`, are made.
+  [`sample.qc()`](https://drcytometer.github.io/AutoGating/reference/sample.qc.md)
+  flags the samples as `time.qc.review`. In the app, the review is on
+  the Data page.
+- The sign between the markers of a channel that carries several can be
+  chosen. “\_” (CD4_IgM) stays the default. In a script, set
+  `stacked.separator = "/"` in
+  [`get.autogating.param()`](https://drcytometer.github.io/AutoGating/reference/get.autogating.param.md)
+  and give `fcs.setup$fcs.channel.map` to the functions that work from
+  marker names. In the app, it is **Stacked markers written with** on
+  the Setup page.
+  [`stacked.markers()`](https://drcytometer.github.io/AutoGating/reference/stacked.markers.md)
+  reads a list of antigens. Names that contain the sign, such as PD-1
+  and F4/80, stay whole.
+
+### Changed
+
+- The licence is now the GNU Affero General Public License, version 3 or
+  later, the same as that of AutoSpectral, which the package uses.
+  Versions up to 0.5.2 stay under the MIT licence.
+- Three thresholds of gates built from marker names. Models built before
+  keep their thresholds until they are built again.
+  - A threshold borrowed from other lymphocytes is compared with the
+    cells it divides. If they form two groups and the threshold lies
+    above the middle of the brighter one, it is calculated on the cells
+    themselves. This happened to CD27 on B cells, borrowed from NK
+    cells, and left almost no memory B cells.
+  - Human basophils are gated after NK cells are taken out when CD123
+    shares a dye with an NK cell marker, such as T-bet. Their CD123
+    threshold comes from dendritic cells, where plasmacytoid cells are
+    the bright group.
+  - Human cDC1 are the few cells brightest for CD141: the threshold is
+    the dip below them, where there is one.
+
+### Fixed
+
+- Marker rules that name no population to calculate on (CD123, TCRgd in
+  mice) no longer take one whose cell type was not recognised.
+- Time QC (`ap$time.qc`) no longer removes most of a steady acquisition
+  when the cytometer records time in coarse steps, such as 10 ms.
+  Rounding of the time stamps was taken for an uneven flow. Differences
+  in flow rate that two steps of the clock explain are now ignored.
+
 ## AutoGating 0.5.2
 
 ### New

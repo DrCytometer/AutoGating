@@ -12,13 +12,20 @@ ap$time.qc is on, and keeps at most
 ap$events.per.sample of its events (all of a smaller sample;
 seed ap$seed).  The training samples are
 those marked gate.calculation in the manifest, or every
-sample when none is marked.
+sample when none is marked.  Controls are never training samples.
 Stacks these events into one matrix, with a factor giving each
 event's sample.
 
 
 Only the training events are held in memory.  run.autogating
 reads every sample in full, one at a time, when it gates it.
+A sample with an entry in the optional control column of the manifest
+is a control: a sample stained without one antibody (fluorescence minus one,
+FMO), or not stimulated.  The entry names the markers it is negative for,
+separated by &quot;;&quot;, such as CD39 or IFNg;IL-2;TNF.  Controls are
+left out of the training and the results, and the gates are checked with them
+(check.controls).  To compare unstimulated with stimulated
+samples, leave the column empty and give them a group instead.
 Compensation follows the FCS $SPILLOVER convention: the CSV holds the spillover
 matrix (rows = fluorochromes, columns = detectors, diagonal 1), and the
 compensated values are \(X S^{-1}\) on the lineage and activation
@@ -42,13 +49,20 @@ ap$time.qc is on, and keeps at most
 ap$events.per.sample of its events (all of a smaller sample;
 seed ap$seed).  The training samples are
 those marked gate.calculation in the manifest, or every
-sample when none is marked.
+sample when none is marked.  Controls are never training samples.
 Stacks these events into one matrix, with a factor giving each
 event's sample.
 
 
 Only the training events are held in memory.  run.autogating
 reads every sample in full, one at a time, when it gates it.
+A sample with an entry in the optional control column of the manifest
+is a control: a sample stained without one antibody (fluorescence minus one,
+FMO), or not stimulated.  The entry names the markers it is negative for,
+separated by &quot;;&quot;, such as CD39 or IFNg;IL-2;TNF.  Controls are
+left out of the training and the results, and the gates are checked with them
+(check.controls).  To compare unstimulated with stimulated
+samples, leave the column empty and give them a group instead.
 Compensation follows the FCS $SPILLOVER convention: the CSV holds the spillover
 matrix (rows = fluorochromes, columns = detectors, diagonal 1), and the
 compensated values are \(X S^{-1}\) on the lineage and activation
@@ -67,7 +81,7 @@ fcs.setup$ap)."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">AutoGating</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -135,11 +149,18 @@ removes disturbances in the flow with <code><a href="qc.time.html">qc.time</a></
 <code>ap$events.per.sample</code> of its events (all of a smaller sample;
 seed <code>ap$seed</code>).  The training samples are
 those marked <code>gate.calculation</code> in the manifest, or every
-sample when none is marked.</p></li>
+sample when none is marked.  Controls are never training samples.</p></li>
 <li><p>Stacks these events into one matrix, with a factor giving each
 event's sample.</p></li>
 </ol><p>Only the training events are held in memory.  <code><a href="run.autogating.html">run.autogating</a></code>
 reads every sample in full, one at a time, when it gates it.</p>
+<p>A sample with an entry in the optional <code>control</code> column of the manifest
+is a control: a sample stained without one antibody (fluorescence minus one,
+FMO), or not stimulated.  The entry names the markers it is negative for,
+separated by ";", such as <code>CD39</code> or <code>IFNg;IL-2;TNF</code>.  Controls are
+left out of the training and the results, and the gates are checked with them
+(<code><a href="check.controls.html">check.controls</a></code>).  To compare unstimulated with stimulated
+samples, leave the column empty and give them a group instead.</p>
 <p>Compensation follows the FCS <code>$SPILLOVER</code> convention: the CSV holds the spillover
 matrix (rows = fluorochromes, columns = detectors, diagonal 1), and the
 compensated values are \(X S^{-1}\) on the lineage and activation
@@ -193,6 +214,10 @@ Events are in sample order, then file order.</p></dd>
 <dd><p>Character vector of sample names
 for which <code>gate.calculation == TRUE</code> in the manifest.</p></dd>
 
+<dt><code>fcs.sample.control</code></dt>
+<dd><p>List named by control, the channels
+of the markers each is negative for; empty without controls.</p></dd>
+
 <dt><code>fcs.sample.donor</code>, <code>fcs.sample.batch</code></dt>
 <dd><p>Character
 vectors named by sample, from the optional <code>donor</code> and
@@ -238,6 +263,14 @@ time channel (raw values, not rescaled).</p></dd>
 <dt><code>fcs.marker</code></dt>
 <dd><p>Character vector.  All antigen names in
 pipeline column order (scatter, time, lineage, activation).</p></dd>
+
+<dt><code>fcs.channel.map</code></dt>
+<dd><p>Named character vector, channel to the
+markers it carries, those of a channel with several joined by "_"
+whichever <code>ap$stacked.separator</code> the panel uses
+(<code><a href="stacked.markers.html">stacked.markers</a></code>).  Give it to
+<code><a href="plan.populations.html">plan.populations</a></code>, <code><a href="build.gating.model.html">build.gating.model</a></code> and
+the other functions that work from marker names.</p></dd>
 
 <dt><code>fcs.marker.scatter</code></dt>
 <dd><p>Character vector.  Scatter antigen

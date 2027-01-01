@@ -5,8 +5,8 @@ pipeline. For each row of `metadata`, the function searches `fcs.dir`
 for an FCS filename that contains the sample identifier
 (case-insensitive partial match), then writes a CSV with columns
 `filename`, `sample`, `gate.calculation`, and, if a `condition.col` is
-specified, `Group`; `donor` and `batch` are added when their columns are
-given.
+specified, `Group`; `donor`, `batch` and `control` are added when their
+columns are given.
 
 The resulting file is written to `filename` and returned invisibly as a
 data frame so the caller can inspect it before proceeding.
@@ -21,7 +21,8 @@ create.experiment.file(
   sample.col = "Sample",
   condition.col = NULL,
   donor.col = NULL,
-  batch.col = NULL
+  batch.col = NULL,
+  control.col = NULL
 )
 ```
 
@@ -61,6 +62,14 @@ create.experiment.file(
   [`gate.stability`](https://drcytometer.github.io/AutoGating/reference/gate.stability.md).
   `NULL` omits the column. Default `NULL`.
 
+- control.col:
+
+  Character scalar or `NULL`. Name of the column in `metadata` with the
+  markers a control is negative for, separated by ";" and empty for the
+  other samples, written as `control` (see
+  [`setup.autogating`](https://drcytometer.github.io/AutoGating/reference/setup.autogating.md)).
+  Controls get `gate.calculation = FALSE`. Default `NULL`.
+
 ## Value
 
 The experiment manifest data frame (invisibly), with columns:
@@ -76,16 +85,17 @@ The experiment manifest data frame (invisibly), with columns:
 
 - `gate.calculation`:
 
-  Logical. `TRUE` for all rows.
+  Logical. `TRUE` for all rows but the controls.
 
 - `Group`:
 
   Character (only present when `condition.col` is not `NULL`). Condition
   / group label from `metadata[[condition.col]]`.
 
-- `donor`, `batch`:
+- `donor`, `batch`, `control`:
 
-  Character (only present when `donor.col` / `batch.col` is not `NULL`).
+  Character (only present when `donor.col` / `batch.col` / `control.col`
+  is not `NULL`).
 
 ## Details
 
@@ -99,9 +109,9 @@ and a warning is issued. If no match is found, `NA` is stored in the
 `filename` column and a warning is issued; these rows should be
 corrected before running the pipeline.
 
-All samples are initialised with `gate.calculation = TRUE`. Set
-individual rows to `FALSE` in the saved CSV to leave those samples out
-of the pooled training events of
+All samples but the controls are initialised with
+`gate.calculation = TRUE`. Set individual rows to `FALSE` in the saved
+CSV to leave those samples out of the pooled training events of
 [`define.gates`](https://drcytometer.github.io/AutoGating/reference/define.gates.md);
 every sample is still gated by
 [`run.autogating`](https://drcytometer.github.io/AutoGating/reference/run.autogating.md).

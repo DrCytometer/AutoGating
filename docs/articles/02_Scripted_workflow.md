@@ -33,7 +33,7 @@ for example with
 `ap``        ``<-`` ``fcs.setup``$``ap`\
 \
 `# 3. Make the gates from the names of the populations`\
-`markers`` ``<-`` ``fcs.setup``$``fcs.marker`\
+`markers`` ``<-`` ``fcs.setup``$``fcs.channel.map`\
 `panel``   ``<-`` ``fcs.setup``$``fcs.panel`\
 `plan``    ``<-`` `[`plan.populations`](https://drcytometer.github.io/AutoGating/reference/plan.populations.md)`(`` `[`c`](https://rdrr.io/r/base/c.html)`(`` ``"CD4 Treg"``, ``"CD8 Tconv EM"``, ``"NK"``, ``"Plasmablast"`` ``)``,`\
 `                             ``markers``, ``panel`` ``)`\
@@ -73,6 +73,7 @@ These are the settings you are most likely to change:
 | `figure.samples` | `FALSE` | Draw every gate on every sample. Slow, but useful for the final run. |
 | `time.qc` | `FALSE` | Remove events recorded while the flow was disturbed. |
 | `borrow.below` | 1000 | A tail threshold with fewer events than this is calculated on a larger population above it. |
+| `stacked.separator` | `"_"` | The sign between the markers of a channel that carries several, such as `"/"` for `CD4/IgM`. |
 | `worker.n` | 1 | Samples gated at the same time. |
 | `seed` | 20180101 | Makes the random choice of events repeatable. |
 
@@ -126,7 +127,7 @@ scales in one file. The same file opens in the app and in
 ## 5. Gate every sample
 
 [`run.autogating()`](https://drcytometer.github.io/AutoGating/reference/run.autogating.md)
-applies the model to each sample and writes three tables to
+applies the model to each sample and writes these tables to
 `statistics`:
 
 | File | Contents |
@@ -134,10 +135,16 @@ applies the model to each sample and writes three tables to
 | Population statistics | Number of events of each population in each sample, and its fraction of the parent |
 | Medians | Median of each marker in each population, on the display scale and in raw units |
 | Gate status | For every gate in every sample: where the threshold came from, how far it moved, and any flag |
+| Control check | With control files: how many of their cells lie above each gate ([Checking the Gates](https://drcytometer.github.io/AutoGating/articles/08_Checking_the_gates.md)) |
+| Marker combinations | With chosen markers: cells of every combination ([Comparing Groups](https://drcytometer.github.io/AutoGating/articles/09_Comparing_groups.md)) |
 
-By default the same trained thresholds are used on every sample. The
-other choice, recalculating them on each sample, is discussed in
-[Training Samples and
+By default the same trained thresholds are used on every sample. With
+several batches, train once in each:
+[`define.gates.by.batch()`](https://drcytometer.github.io/AutoGating/reference/define.gates.by.batch.md)
+returns one model per batch, and
+[`run.autogating()`](https://drcytometer.github.io/AutoGating/reference/run.autogating.md)
+takes them in place of the single model. This is discussed in [Training
+Samples and
 Batches](https://drcytometer.github.io/AutoGating/articles/07_Training_and_batches.md).
 
 Gates that need attention are the ones with a flag:

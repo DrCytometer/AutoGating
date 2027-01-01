@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">AutoGating</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -117,7 +117,7 @@ skip.</p>
 <td>After training</td>
 </tr>
 <tr class="odd">
-<td>FMO controls</td>
+<td>FMO and unstimulated controls</td>
 <td>Too many or too few positive cells</td>
 <td>For the markers that matter</td>
 </tr>
@@ -260,28 +260,91 @@ truly absent from the parent gives the same message. Nothing is changed
 in the gate, and parents with fewer than 1,000 cells are not judged.</p>
 </div>
 <div class="section level2">
-<h2 id="compare-with-fmo-controls">3. Compare with FMO controls<a class="anchor" aria-label="anchor" href="#compare-with-fmo-controls"></a>
+<h2 id="compare-with-fmo-and-unstimulated-controls">3. Compare with FMO and unstimulated controls<a class="anchor" aria-label="anchor" href="#compare-with-fmo-and-unstimulated-controls"></a>
 </h2>
 <p>An FMO (fluorescence minus one) control has every dye except one, and
-so shows where cells without the marker lie.</p>
+so shows where cells without the marker lie. For cytokines, unstimulated
+cells do the same.</p>
 <p><strong>Calculate the threshold on the full stains. Then count how
 many control cells lie above it.</strong> If the threshold were
 calculated on the control, the control could not show that it is
 wrong.</p>
-<p>Put the FMO files in an experiment file with
-<code>gate.calculation</code> set to <code>FALSE</code>, and gate them
-with the finished model:</p>
+<p>Name the markers a file is negative for in the <code>control</code>
+column of the experiment file, such as <code>CD39</code> or
+<code>IFNg;IL-2;TNF</code> (<a href="03_Inputs_and_scales.html">Input
+Files</a>). The control then takes no part in the training or the
+results:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">controls</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/run.autogating.html">run.autogating</a></span><span class="op">(</span> <span class="va">fmo.setup</span>, <span class="va">model</span>, <span class="va">ap</span> <span class="op">)</span><span class="op">$</span><span class="va">population.table</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span> <span class="va">controls</span>, <span class="va">sample</span> <span class="op">==</span> <span class="st">"FMO CD39"</span> <span class="op">&amp;</span> <span class="va">key</span> <span class="op">==</span> <span class="st">"CD8 CD39/CD39+"</span>,</span>
-<span>        select <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span> <span class="va">n.parent</span>, <span class="va">n.events</span>, <span class="va">fraction.of.parent</span> <span class="op">)</span> <span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">controls</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/check.controls.html">check.controls</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">model</span>, <span class="va">ap</span> <span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span> <span class="va">controls</span>, <span class="va">flag</span> <span class="op">==</span> <span class="st">"high background"</span> <span class="op">)</span></span></code></pre></div>
+<p>There is one row for each control and each gate on its markers.
+<code><a href="../reference/run.autogating.html">run.autogating()</a></code> makes the same table,
+<code>control_check.csv</code>.</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Column</th>
+<th>Meaning</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>share.above</code></td>
+<td>Share of the control’s cells above the threshold. This is
+background.</td>
+</tr>
+<tr class="even">
+<td><code>share.stained</code></td>
+<td>The same for the training samples</td>
+</tr>
+<tr class="odd">
+<td><code>control.level</code></td>
+<td>Threshold that would leave 1% of the control’s cells above it</td>
+</tr>
+<tr class="even">
+<td><code>share.stained.control.level</code></td>
+<td>Share of the training samples’ cells above that level</td>
+</tr>
+<tr class="odd">
+<td><code>flag</code></td>
+<td>
+<code>high background</code>: more than 1% of the control’s cells
+are above, and more than chance explains. <code>few cells</code>: fewer
+than 200 cells in the control, not judged.</td>
+</tr>
+</tbody>
+</table>
 <p>As a guide, up to 0.5% of control cells above the threshold is good.
-More than 1% means the threshold is low for this population. If hardly
-any control cells are above but many stained cells just below look
-positive, it is high. See the examples in <a href="06_Threshold_algorithms.html">Threshold Algorithms</a>.</p>
+More than 1% means the threshold is low for this population. If
+<code>share.stained.control.level</code> is much larger than
+<code>share.stained</code>, the threshold may be too high: many stained
+cells lie above nearly all control cells and are still called negative.
+See the examples in <a href="06_Threshold_algorithms.html">Threshold
+Algorithms</a>.</p>
+<p>In the app, fill in <strong>Control for</strong> on the Data page and
+press <strong>Check the gates with the controls</strong> on the Train
+page.</p>
 <p>An FMO control lacks only the one dye. It shows spread from the other
 dyes, but not unspecific binding of the antibody, and not a difference
 in staining between batches.</p>
+<div class="section level3">
+<h3 id="take-a-threshold-from-the-control">Take a threshold from the control<a class="anchor" aria-label="anchor" href="#take-a-threshold-from-the-control"></a>
+</h3>
+<p>Some markers have no gap between negative and positive cells, and no
+calculation on the stained cells can find one. The control can then set
+the threshold, for the gates you name:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/thresholds.from.controls.html">thresholds.from.controls</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">model</span>, <span class="va">ap</span>, gates <span class="op">=</span> <span class="st">"CD8 CD39"</span>, fraction <span class="op">=</span> <span class="fl">0.005</span> <span class="op">)</span></span></code></pre></div>
+<p>The threshold leaves 0.5% of the control’s cells above it. With
+several controls for a marker it is the median of theirs. The gates
+below are calculated again, and <code><a href="../reference/define.gates.by.batch.html">define.gates.by.batch()</a></code>
+uses the controls of each batch.</p>
+<p><strong>A control that sets a gate can no longer test it.</strong>
+The gate is therefore marked <code>set from a control</code> in the
+table. Use this for single markers, and not for the whole panel.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="gate-status-and-sample-quality">4. Gate status and sample quality<a class="anchor" aria-label="anchor" href="#gate-status-and-sample-quality"></a>
@@ -325,7 +388,7 @@ used.</td>
 staining changed or the cells did. With fixed gates, the default,
 nothing is recalculated and there is no drift to report.</p>
 <p><code><a href="../reference/sample.qc.html">sample.qc()</a></code> checks the samples themselves:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">quality</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sample.qc.html">sample.qc</a></span><span class="op">(</span> <span class="va">gating</span>, <span class="va">ap</span>, <span class="va">panel</span> <span class="op">)</span></span></code></pre></div>
 <p>It reports the share of events removed by time cleaning and the share
 of viable cells, and flags samples with less than 50% viable cells, more
@@ -339,7 +402,7 @@ Set <code>ap$figure.samples &lt;- TRUE</code> before the run, or tick
 <h2 id="correcting-a-gate">Correcting a gate<a class="anchor" aria-label="anchor" href="#correcting-a-gate"></a>
 </h2>
 <p>In R, change the definition and train again:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gate</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span> <span class="va">model</span><span class="op">$</span><span class="va">gate.definitions</span>, <span class="kw">function</span><span class="op">(</span> <span class="va">g</span> <span class="op">)</span> <span class="va">g</span><span class="op">$</span><span class="va">gate.name</span>, <span class="st">""</span> <span class="op">)</span> <span class="op">==</span> <span class="st">"CD8 PD1"</span> <span class="op">)</span></span>
 <span></span>
 <span><span class="va">model</span><span class="op">$</span><span class="va">gate.definitions</span><span class="op">[[</span> <span class="va">gate</span> <span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">algorithm</span>                  <span class="op">&lt;-</span> <span class="st">"robust_tail"</span></span>

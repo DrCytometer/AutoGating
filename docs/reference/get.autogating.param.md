@@ -23,6 +23,7 @@ get.autogating.param(
   events.per.sample = 50000L,
   stability.splits = 10L,
   borrow.below = 1000L,
+  stacked.separator = "_",
   figure.dir = "figures",
   figure.training = TRUE,
   figure.samples = FALSE,
@@ -33,7 +34,10 @@ get.autogating.param(
   status.filename = "gating_status.csv",
   time.qc = FALSE,
   time.qc.filename = "time_qc.csv",
+  time.qc.second.cut = character(0),
   sample.qc.filename = "sample_qc.csv",
+  control.filename = "control_check.csv",
+  combination.filename = "marker_combinations.csv",
   seed = 20180101L,
   worker.n = 1L
 )
@@ -120,6 +124,13 @@ get.autogating.param(
   ([`borrow.thresholds`](https://drcytometer.github.io/AutoGating/reference/borrow.thresholds.md));
   0 always uses the population itself. Default `1000L`.
 
+- stacked.separator:
+
+  Character. The sign written between the markers of a channel that
+  carries several, in the `antigen` column of the panel: `"_"` (default)
+  for CD4_IgM, `"/"` for CD4/IgM. See
+  [`stacked.markers`](https://drcytometer.github.io/AutoGating/reference/stacked.markers.md).
+
 - figure.dir:
 
   Character. Directory of the gate figures. Default `"figures"`.
@@ -179,12 +190,32 @@ get.autogating.param(
   [`run.autogating`](https://drcytometer.github.io/AutoGating/reference/run.autogating.md)
   when `time.qc` is on. Default `"time_qc.csv"`.
 
+- time.qc.second.cut:
+
+  Character. Samples whose second cut you approved (see
+  [`review.time.qc`](https://drcytometer.github.io/AutoGating/reference/review.time.qc.md)).
+  Default none.
+
 - sample.qc.filename:
 
   Character. Filename (within `statistics.dir`) for the QC of each
   sample written by
   [`sample.qc`](https://drcytometer.github.io/AutoGating/reference/sample.qc.md).
   Default `"sample_qc.csv"`.
+
+- control.filename:
+
+  Character. Filename (within `statistics.dir`) of the check of the
+  gates with the control files
+  ([`check.controls`](https://drcytometer.github.io/AutoGating/reference/check.controls.md)).
+  Default `"control_check.csv"`.
+
+- combination.filename:
+
+  Character. Filename (within `statistics.dir`) of the counts of the
+  marker combinations
+  ([`add.combinations`](https://drcytometer.github.io/AutoGating/reference/add.combinations.md)).
+  Default `"marker_combinations.csv"`.
 
 - seed:
 

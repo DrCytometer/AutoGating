@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">AutoGating</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -100,7 +100,7 @@ What each kind of gate looks like is on the next page, <a href="05_Gate_types.ht
 </h2>
 <p>With only a panel, ask what it can gate:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">markers</span> <span class="op">&lt;-</span> <span class="va">fcs.setup</span><span class="op">$</span><span class="va">fcs.marker</span></span>
+<code class="sourceCode R"><span><span class="va">markers</span> <span class="op">&lt;-</span> <span class="va">fcs.setup</span><span class="op">$</span><span class="va">fcs.channel.map</span></span>
 <span><span class="va">panel</span>   <span class="op">&lt;-</span> <span class="va">fcs.setup</span><span class="op">$</span><span class="va">fcs.panel</span></span>
 <span><span class="fu"><a href="../reference/gateable.populations.html">gateable.populations</a></span><span class="op">(</span> <span class="va">markers</span>, <span class="va">panel</span> <span class="op">)</span></span></code></pre></div>
 <p>Pick the populations you want. The plan adds every population they
@@ -128,6 +128,10 @@ that <code><a href="../reference/define.gates.html">define.gates()</a></code> wr
 <h3 id="details-worth-knowing">Details worth knowing<a class="anchor" aria-label="anchor" href="#details-worth-knowing"></a>
 </h3>
 <ul>
+<li>
+<strong>Several markers on one fluorophore</strong>: write them in
+one antigen name, such as <code>CD4_IgM</code>. For another sign, set
+<code>stacked.separator</code> in the parameters (<a href="03_Inputs_and_scales.html">Input Files and Scales</a>).</li>
 <li>
 <strong>Mouse</strong>: give <code>species = "mouse"</code>.
 <code>detect.species( markers )$species</code> tells the species from

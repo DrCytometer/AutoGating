@@ -9,6 +9,12 @@ the drift limit).  Stored boundaries are first converted to the data's
 axis transforms (remap.model).  With
 ap$worker.n &amp;gt; 1, samples are gated in parallel through
 create.parallel.lapply.
+With a list of models named by batch (define.gates.by.batch),
+each sample is gated with the model of its batch.
+Controls (control column of the experiment file) are not in the
+tables; the gates are checked with them (check.controls).  The
+combinations of markers chosen with add.combinations are counted
+in every sample.
 With ap$time.qc, the events acquired while the flow was disturbed
 are removed from each sample first (qc.time), so the root
 count and every frequency are of the events kept.
@@ -31,7 +37,9 @@ boundary, drift, flag and message.
 
 
 With ap$time.qc, the time QC summary of each sample is written to
-ap$time.qc.filename as well.
+ap$time.qc.filename as well, the check of the controls to
+ap$control.filename and the marker combinations to
+ap$combination.filename.
 With ap$display.events above 0, that many events of each sample are
 kept in ap$statistics.dir/display_events, so that populations can be
 drawn after the run (population.figure)."><meta property="og:description" content="Applies the model returned by define.gates (or read with
@@ -44,6 +52,12 @@ the drift limit).  Stored boundaries are first converted to the data's
 axis transforms (remap.model).  With
 ap$worker.n &amp;gt; 1, samples are gated in parallel through
 create.parallel.lapply.
+With a list of models named by batch (define.gates.by.batch),
+each sample is gated with the model of its batch.
+Controls (control column of the experiment file) are not in the
+tables; the gates are checked with them (check.controls).  The
+combinations of markers chosen with add.combinations are counted
+in every sample.
 With ap$time.qc, the events acquired while the flow was disturbed
 are removed from each sample first (qc.time), so the root
 count and every frequency are of the events kept.
@@ -66,7 +80,9 @@ boundary, drift, flag and message.
 
 
 With ap$time.qc, the time QC summary of each sample is written to
-ap$time.qc.filename as well.
+ap$time.qc.filename as well, the check of the controls to
+ap$control.filename and the marker combinations to
+ap$combination.filename.
 With ap$display.events above 0, that many events of each sample are
 kept in ap$statistics.dir/display_events, so that populations can be
 drawn after the run (population.figure)."></head><body>
@@ -77,7 +93,7 @@ drawn after the run (population.figure)."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">AutoGating</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -143,6 +159,12 @@ the drift limit).  Stored boundaries are first converted to the data's
 axis transforms (<code><a href="remap.model.html">remap.model</a></code>).  With
 <code>ap$worker.n &gt; 1</code>, samples are gated in parallel through
 <code><a href="https://rdrr.io/pkg/AutoSpectral/man/create.parallel.lapply.html" class="external-link">create.parallel.lapply</a></code>.</p>
+<p>With a list of models named by batch (<code><a href="define.gates.by.batch.html">define.gates.by.batch</a></code>),
+each sample is gated with the model of its batch.</p>
+<p>Controls (<code>control</code> column of the experiment file) are not in the
+tables; the gates are checked with them (<code><a href="check.controls.html">check.controls</a></code>).  The
+combinations of markers chosen with <code><a href="add.combinations.html">add.combinations</a></code> are counted
+in every sample.</p>
 <p>With <code>ap$time.qc</code>, the events acquired while the flow was disturbed
 are removed from each sample first (<code><a href="qc.time.html">qc.time</a></code>), so the root
 count and every frequency are of the events kept.</p>
@@ -164,7 +186,9 @@ boundary, drift, flag and message.</p></dd>
 
 
 </dl><p>With <code>ap$time.qc</code>, the time QC summary of each sample is written to
-<code>ap$time.qc.filename</code> as well.</p>
+<code>ap$time.qc.filename</code> as well, the check of the controls to
+<code>ap$control.filename</code> and the marker combinations to
+<code>ap$combination.filename</code>.</p>
 <p>With <code>ap$display.events</code> above 0, that many events of each sample are
 kept in <code>ap$statistics.dir/display_events</code>, so that populations can be
 drawn after the run (<code><a href="population.figure.html">population.figure</a></code>).</p>
@@ -184,7 +208,8 @@ drawn after the run (<code><a href="population.figure.html">population.figure</a
 
 
 <dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
-<dd><p>Gating model with trained boundaries.</p></dd>
+<dd><p>Gating model with trained boundaries, or a list of them named
+by batch.</p></dd>
 
 
 <dt id="arg-ap">ap<a class="anchor" aria-label="anchor" href="#arg-ap"></a></dt>
@@ -216,7 +241,20 @@ tables written to disk.</p></dd>
 
 <dt><code>model</code></dt>
 <dd><p>The model as applied (boundaries in the data's
-transforms).</p></dd>
+transforms); with one per batch, that of the first batch.</p></dd>
+
+<dt><code>models</code>, <code>batch</code></dt>
+<dd><p>With one model per batch, the models
+as applied and the batch of each sample; otherwise <code>NULL</code>.</p></dd>
+
+<dt><code>controls</code></dt>
+<dd><p>Result of <code><a href="check.controls.html">check.controls</a></code>, or
+<code>NULL</code> without controls.</p></dd>
+
+<dt><code>combinations</code></dt>
+<dd><p>Counts of the marker combinations
+(<code><a href="combination.table.html">combination.table</a></code>), or <code>NULL</code> when none were
+chosen.</p></dd>
 
 <dt><code>display</code></dt>
 <dd><p>Where the display events are and how they are

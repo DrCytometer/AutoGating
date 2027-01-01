@@ -11,7 +11,7 @@ Types](https://drcytometer.github.io/AutoGating/articles/05_Gate_types.md).
 With only a panel, ask what it can gate:
 
 \
-`markers`` ``<-`` ``fcs.setup``$``fcs.marker`\
+`markers`` ``<-`` ``fcs.setup``$``fcs.channel.map`\
 `panel``   ``<-`` ``fcs.setup``$``fcs.panel`\
 [`gateable.populations`](https://drcytometer.github.io/AutoGating/reference/gateable.populations.md)`(`` ``markers``, ``panel`` ``)`
 
@@ -47,6 +47,10 @@ writes.
 
 ### Details worth knowing
 
+- **Several markers on one fluorophore**: write them in one antigen
+  name, such as `CD4_IgM`. For another sign, set `stacked.separator` in
+  the parameters ([Input Files and
+  Scales](https://drcytometer.github.io/AutoGating/articles/03_Inputs_and_scales.md)).
 - **Mouse**: give `species = "mouse"`.
   `detect.species( markers )$species` tells the species from the marker
   names.

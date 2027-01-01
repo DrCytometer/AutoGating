@@ -97,7 +97,7 @@ In a script:
 `ap``        ``<-`` ``fcs.setup``$``ap`\
 \
 `# make gates from the names of the populations, and train them`\
-`markers`` ``<-`` ``fcs.setup``$``fcs.marker`\
+`markers`` ``<-`` ``fcs.setup``$``fcs.channel.map`\
 `panel``   ``<-`` ``fcs.setup``$``fcs.panel`\
 `plan``    ``<-`` `[`plan.populations`](https://drcytometer.github.io/AutoGating/reference/plan.populations.md)`(`` `[`c`](https://rdrr.io/r/base/c.html)`(`` ``"CD4 Treg"``, ``"CD8 Tconv EM"``, ``"Plasmablast"`` ``)``,`\
 `                             ``markers``, ``panel`` ``)`\
@@ -142,6 +142,18 @@ draft the two CSV files from your FCS files.
 |----|----|
 | [How the Maths Works](https://drcytometer.github.io/AutoGating/articles/14_How_the_maths_works.html) | The formulas |
 | [Acknowledgements and References](https://drcytometer.github.io/AutoGating/articles/15_Acknowledgements_and_references.html) | Sources and funding |
+
+## Licence
+
+Copyright (C) 2026 Oliver Burton. AutoGating is free software under the
+[GNU Affero General Public
+License](https://www.gnu.org/licenses/agpl-3.0.html), version 3 or any
+later version, the same licence as
+[AutoSpectral](https://drcytometer.github.io/AutoSpectral/), which it
+uses. You may use, change and share it. If you share a changed version,
+or let others use one over a network, offer them its source code under
+the same licence. Versions up to 0.5.2 were released under the MIT
+licence and stay available under it.
 
 ## Problems and questions
 

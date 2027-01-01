@@ -36,11 +36,19 @@ The Data page.
     channel appear.
 2.  In **Samples**, say which samples to train on, and fill in donor,
     batch and group. Select several rows to change them together.
-    Double-click a cell to change one value.
+    Double-click a cell to change one value. If you have FMO or
+    unstimulated files, fill in **Control for** with the markers each is
+    negative for. They then check the gates and take no part in the
+    training.
 3.  In **Panel**, check the marker of each channel and its type:
     `lineage` for markers that define populations, `activation` for
     markers you want to measure on them.
 4.  Press **Load the experiment**.
+5.  If you ticked **time QC**, a card appears for samples whose signal
+    keeps jumping. Time QC keeps such jumps because they look usual for
+    the file. Press **Check every sample** to list them, each with a
+    proposed second cut in amber. Choose **Make the second cut** or
+    **Keep these events** for each, then press **Use the decisions**.
 
 Which samples to train on is discussed in [Training Samples and
 Batches](https://drcytometer.github.io/AutoGating/articles/07_Training_and_batches.md).
@@ -75,7 +83,10 @@ Setup, Auto. Left: populations the panel can gate. Right: the plan.
 
 1.  Choose the species, and the tissue if it is not blood. Choose
     **Whole blood** only if the red cells were lysed and the
-    granulocytes are still there.
+    granulocytes are still there. If your panel has several markers on
+    one fluorophore, choose the sign you write between them under
+    **Stacked markers written with**. The line below it lists the
+    channels read that way.
 2.  The left table lists every population your panel can gate. Select
     rows and press **Add selected**, or **Add all**.
 3.  The plan on the right shows the markers of each population.
@@ -154,6 +165,20 @@ the training. **Draw every gate** shows all figures together. See
 [Checking the
 Gates](https://drcytometer.github.io/AutoGating/articles/08_Checking_the_gates.md).
 
+Three cards below the list of gates are optional:
+
+- **Batches** calculates every gate once in each batch and lists how far
+  each threshold moved. Click a row to see that gate in every batch. A
+  gate that went wrong in one batch can keep the gate of all batches.
+  The run then uses the gates of each sample’s batch. See [Training
+  Samples and
+  Batches](https://drcytometer.github.io/AutoGating/articles/07_Training_and_batches.md).
+- **Controls** counts the cells of your FMO and unstimulated files above
+  each gate on their marker, and flags gates with a high background.
+- **Marker combinations** chooses markers, such as IFNg, IL-2 and TNF on
+  CD8 T cells, whose combinations the run should count. See [Comparing
+  Groups](https://drcytometer.github.io/AutoGating/articles/09_Comparing_groups.md).
+
 ## 6. Run
 
 ![A run in progress.](figures/App/run.png)
@@ -176,7 +201,8 @@ The Results page after a comparison of two groups.
 
 The top of the page shows the percentage of each population in each
 sample, gates with a flag, and the quality of the samples. **Check these
-before the statistics.**
+before the statistics.** The controls and the marker combinations have a
+card of their own when the run has any.
 
 Then choose the group column, the reference group and the columns to
 adjust for, and press **Run the statistics**. Choose **Trend with a

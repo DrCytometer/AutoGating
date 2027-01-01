@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">AutoGating</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -157,6 +157,17 @@ gates from population names depends on it. Common spellings work
 (<code>HLADR</code>, <code>HLA-DR</code>), but a channel without a
 marker name does not.</li>
 <li>
+<strong>Name every marker of a channel that carries
+several</strong>, such as CD4 on T cells and IgM on B cells:
+<code>CD4_IgM</code>. If you write another sign between them, set it:
+<code>stacked.separator = "/"</code> in
+<code><a href="../reference/get.autogating.param.html">get.autogating.param()</a></code> for <code>CD4/IgM</code>, or
+<strong>Stacked markers written with</strong> on the Setup page of the
+app. Names with the sign inside them, such as <code>F4/80</code> or
+<code>PD-1</code>, stay whole. In a script, give
+<code>fcs.setup$fcs.channel.map</code> to the functions that make gates
+from names.</li>
+<li>
 <strong>Name the viability dye</strong> with a word such as
 <code>Live_Dead</code> or <code>Viability</code>, or leave the name of
 the dye.</li>
@@ -215,8 +226,14 @@ marked, all are used.</td>
 <tr class="odd">
 <td><code>batch</code></td>
 <td>recommended</td>
-<td>Staining or acquisition batch, for your own use when selecting
-samples</td>
+<td>Staining or acquisition batch. <code><a href="../reference/define.gates.by.batch.html">define.gates.by.batch()</a></code>
+trains the gates once in each</td>
+</tr>
+<tr class="even">
+<td><code>control</code></td>
+<td>optional</td>
+<td>For FMO and unstimulated files: the markers the file is negative
+for, separated by <code>;</code>. Empty for all other samples</td>
 </tr>
 </tbody>
 </table>
@@ -224,6 +241,17 @@ samples</td>
 sample. The stability test divides the training samples by donor. If it
 does not know that two samples are from the same person, the gates look
 more stable than they are.</p>
+<p>A file with an entry in <code>control</code> takes no part in the
+training or the results. It is used to check the gates on the markers
+named there (<a href="08_Checking_the_gates.html">Checking the
+Gates</a>):</p>
+<pre><code>filename,sample,gate.calculation,donor,batch,control
+S01.fcs,S01,TRUE,D1,batch1,
+FMO_CD39.fcs,FMO CD39,FALSE,D1,batch1,CD39
+unstimulated.fcs,Unstimulated,FALSE,D1,batch1,IFNg;IL-2;TNF</code></pre>
+<p>Leave <code>control</code> empty for unstimulated samples that you
+want to <strong>compare</strong> with stimulated ones. They are then
+ordinary samples of another group.</p>
 </div>
 <div class="section level2">
 <h2 id="display-scales">Display scales<a class="anchor" aria-label="anchor" href="#display-scales"></a>
@@ -243,13 +271,16 @@ order:</p>
 FlowJo workspace, or a SpectroFlo experiment or worksheet.</li>
 <li>
 <strong>Fit them to the data</strong> with
-<code><a href="../reference/auto.transform.html">auto.transform()</a></code>. The app does this when it loads an
-experiment without a transformation CSV.</li>
+<code><a href="../reference/auto.transform.html">auto.transform()</a></code>. It gates on scatter first, scales the
+viability dye, gates the viable cells and fits every other channel on
+them, because dead cells and debris spread far below zero and make the
+linear part too wide. The app does this when it loads an experiment
+without a transformation CSV.</li>
 <li>
 <strong>Set them by hand</strong> on the Transforms page of the app,
 where you see the effect on any population.</li>
 </ol>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fcs.setup</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/import.transform.html">import.transform</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="st">"template.wsp"</span> <span class="op">)</span></span>
 <span><span class="va">fcs.setup</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/auto.transform.html">auto.transform</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, channels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span> <span class="st">"CD25"</span>, <span class="st">"CD127"</span> <span class="op">)</span> <span class="op">)</span></span></code></pre></div>
 <div class="float">
@@ -275,7 +306,7 @@ on the new scale.</p>
 a scatter plot looks empty, all cells sit on one edge, or training stops
 at the first gates with “too few events to calculate”, set the top of
 the scale and of the figures:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ap</span><span class="op">$</span><span class="va">transform.defaults</span><span class="op">$</span><span class="va">scatter</span><span class="op">$</span><span class="va">scale.t</span>      <span class="op">&lt;-</span> <span class="fl">2e7</span></span>
 <span><span class="va">ap</span><span class="op">$</span><span class="va">transform.defaults</span><span class="op">$</span><span class="va">fluorescence</span><span class="op">$</span><span class="va">scale.t</span> <span class="op">&lt;-</span> <span class="fl">1e6</span></span>
 <span><span class="va">ap</span><span class="op">$</span><span class="va">figure.limits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span> scatter.min <span class="op">=</span> <span class="fl">0</span>, scatter.max <span class="op">=</span> <span class="fl">2e7</span>, expr.min <span class="op">=</span> <span class="op">-</span><span class="fl">2000</span>, expr.max <span class="op">=</span> <span class="fl">1e6</span> <span class="op">)</span></span></code></pre></div>
@@ -293,7 +324,7 @@ SSC (Violet)-H,65536
 SSC (Violet)-W,4096</code></pre>
 <p>and name it in the parameters. Channels that are not listed keep the
 values set above:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ap</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/get.autogating.param.html">get.autogating.param</a></span><span class="op">(</span></span>
 <span>    cytometer               <span class="op">=</span> <span class="st">"symphony"</span>,</span>
 <span>    data.dir                <span class="op">=</span> <span class="st">"fcs"</span>,</span>
@@ -314,6 +345,15 @@ The method follows the ideas of PeacoQC (Emmaneel et al. 2022) and
 flowAI (Monaco et al. 2016) in a simplified form. A slow, lasting change
 in the flow rate is accepted. Leave it off if you have already cleaned
 the files.</p>
+<p>When the signal jumps through much of a file, the jumps look usual
+for that file and are kept. <code><a href="../reference/review.time.qc.html">review.time.qc()</a></code> draws these
+samples with a proposed second cut and asks about each one. Only the
+cuts you approve are made. In the app, the review is on the Data page.
+In a script:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">review</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/review.time.qc.html">review.time.qc</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">ap</span> <span class="op">)</span></span>
+<span><span class="va">ap</span><span class="op">$</span><span class="va">time.qc.second.cut</span> <span class="op">&lt;-</span> <span class="va">review</span><span class="op">$</span><span class="va">sample</span><span class="op">[</span> <span class="va">review</span><span class="op">$</span><span class="va">approved</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="cn">TRUE</span> <span class="op">]</span></span>
+<span><span class="va">fcs.setup</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/setup.autogating.html">setup.autogating</a></span><span class="op">(</span> <span class="va">ap</span> <span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>

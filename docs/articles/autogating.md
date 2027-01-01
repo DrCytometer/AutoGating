@@ -182,7 +182,7 @@ and the markers that define each; edit it, for example to separate CD8 T
 cell subsets by CD27 instead of CCR7, before building the model:
 
 \
-`markers`` ``<-`` ``fcs.setup``$``fcs.marker`\
+`markers`` ``<-`` ``fcs.setup``$``fcs.channel.map`\
 [`gateable.populations`](https://drcytometer.github.io/AutoGating/reference/gateable.populations.md)`(`` ``markers``, ``fcs.setup``$``fcs.panel`` ``)`\
 `plan`` ``<-`` `[`plan.populations`](https://drcytometer.github.io/AutoGating/reference/plan.populations.md)`(`` `[`c`](https://rdrr.io/r/base/c.html)`(`` ``"CD4 Treg"``, ``"CD8 Tconv EM"`` ``)``, ``markers``, ``fcs.setup``$``fcs.panel`` ``)`\
 `plan``[`` , `[`c`](https://rdrr.io/r/base/c.html)`(`` ``"path"``, ``"gate_markers"`` ``)`` ``]`\
@@ -195,8 +195,8 @@ starts from names in a hierarchy of your own, and
 from the names in a FlowJo workspace. Names that it does not understand
 stay in the plan with a note, to be filled in or removed. For mouse
 samples, give these functions `species = "mouse"`.
-`detect.species( fcs.setup$fcs.marker )$species` tells the species from
-the marker names. For human whole blood, give
+`detect.species( markers )$species` tells the species from the marker
+names. For human whole blood, give
 [`build.gating.model()`](https://drcytometer.github.io/AutoGating/reference/build.gating.model.md)
 `sample = "whole blood"`, so that the Cells gate keeps small
 granulocytes.

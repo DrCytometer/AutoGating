@@ -44,6 +44,14 @@ Check the draft before you use it:
 - **Give each marker a name that is recognised.** Making gates from
   population names depends on it. Common spellings work (`HLADR`,
   `HLA-DR`), but a channel without a marker name does not.
+- **Name every marker of a channel that carries several**, such as CD4
+  on T cells and IgM on B cells: `CD4_IgM`. If you write another sign
+  between them, set it: `stacked.separator = "/"` in
+  [`get.autogating.param()`](https://drcytometer.github.io/AutoGating/reference/get.autogating.param.md)
+  for `CD4/IgM`, or **Stacked markers written with** on the Setup page
+  of the app. Names with the sign inside them, such as `F4/80` or
+  `PD-1`, stay whole. In a script, give `fcs.setup$fcs.channel.map` to
+  the functions that make gates from names.
 - **Name the viability dye** with a word such as `Live_Dead` or
   `Viability`, or leave the name of the dye.
 - **Remove channels you do not gate**, such as an event number or
@@ -67,12 +75,27 @@ linear axis.
 | `sample` | yes | Unique sample name |
 | `gate.calculation` | yes | `TRUE` for samples used to train the gates. If none is marked, all are used. |
 | `donor` | recommended | The person or animal the sample came from |
-| `batch` | recommended | Staining or acquisition batch, for your own use when selecting samples |
+| `batch` | recommended | Staining or acquisition batch. [`define.gates.by.batch()`](https://drcytometer.github.io/AutoGating/reference/define.gates.by.batch.md) trains the gates once in each |
+| `control` | optional | For FMO and unstimulated files: the markers the file is negative for, separated by `;`. Empty for all other samples |
 
 Fill in `donor` whenever a donor gave more than one sample. The
 stability test divides the training samples by donor. If it does not
 know that two samples are from the same person, the gates look more
 stable than they are.
+
+A file with an entry in `control` takes no part in the training or the
+results. It is used to check the gates on the markers named there
+([Checking the
+Gates](https://drcytometer.github.io/AutoGating/articles/08_Checking_the_gates.md)):
+
+    filename,sample,gate.calculation,donor,batch,control
+    S01.fcs,S01,TRUE,D1,batch1,
+    FMO_CD39.fcs,FMO CD39,FALSE,D1,batch1,CD39
+    unstimulated.fcs,Unstimulated,FALSE,D1,batch1,IFNg;IL-2;TNF
+
+Leave `control` empty for unstimulated samples that you want to
+**compare** with stimulated ones. They are then ordinary samples of
+another group.
 
 ## Display scales
 
@@ -90,7 +113,10 @@ There are three ways to set the scales. We recommend them in this order:
     workspace, or a SpectroFlo experiment or worksheet.
 2.  **Fit them to the data** with
     [`auto.transform()`](https://drcytometer.github.io/AutoGating/reference/auto.transform.md).
-    The app does this when it loads an experiment without a
+    It gates on scatter first, scales the viability dye, gates the
+    viable cells and fits every other channel on them, because dead
+    cells and debris spread far below zero and make the linear part too
+    wide. The app does this when it loads an experiment without a
     transformation CSV.
 3.  **Set them by hand** on the Transforms page of the app, where you
     see the effect on any population.
@@ -169,6 +195,18 @@ in signal are removed from each sample before gating. The method follows
 the ideas of PeacoQC (Emmaneel et al. 2022) and flowAI (Monaco et
 al. 2016) in a simplified form. A slow, lasting change in the flow rate
 is accepted. Leave it off if you have already cleaned the files.
+
+When the signal jumps through much of a file, the jumps look usual for
+that file and are kept.
+[`review.time.qc()`](https://drcytometer.github.io/AutoGating/reference/review.time.qc.md)
+draws these samples with a proposed second cut and asks about each one.
+Only the cuts you approve are made. In the app, the review is on the
+Data page. In a script:
+
+\
+`review`` ``<-`` `[`review.time.qc`](https://drcytometer.github.io/AutoGating/reference/review.time.qc.md)`(`` ``fcs.setup``, ``ap`` ``)`\
+`ap``$``time.qc.second.cut`` ``<-`` ``review``$``sample``[`` ``review``$``approved`` `[`%in%`](https://rdrr.io/r/base/match.html)` ``TRUE`` ``]`\
+`fcs.setup`` ``<-`` `[`setup.autogating`](https://drcytometer.github.io/AutoGating/reference/setup.autogating.md)`(`` ``ap`` ``)`
 
 ## References
 

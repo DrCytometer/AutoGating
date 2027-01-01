@@ -4,16 +4,16 @@ pipeline.  For each row of metadata, the function searches
 fcs.dir for an FCS filename that contains the sample identifier
 (case-insensitive partial match), then writes a CSV with columns
 filename, sample, gate.calculation, and, if a
-condition.col is specified, Group; donor and
-batch are added when their columns are given.
+condition.col is specified, Group; donor,
+batch and control are added when their columns are given.
 The resulting file is written to filename and returned invisibly as
 a data frame so the caller can inspect it before proceeding."><meta property="og:description" content="Scaffolds the fcs_experiment.csv file required by the AutoGating
 pipeline.  For each row of metadata, the function searches
 fcs.dir for an FCS filename that contains the sample identifier
 (case-insensitive partial match), then writes a CSV with columns
 filename, sample, gate.calculation, and, if a
-condition.col is specified, Group; donor and
-batch are added when their columns are given.
+condition.col is specified, Group; donor,
+batch and control are added when their columns are given.
 The resulting file is written to filename and returned invisibly as
 a data frame so the caller can inspect it before proceeding."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -23,7 +23,7 @@ a data frame so the caller can inspect it before proceeding."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">AutoGating</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -84,8 +84,8 @@ pipeline.  For each row of <code>metadata</code>, the function searches
 <code>fcs.dir</code> for an FCS filename that contains the sample identifier
 (case-insensitive partial match), then writes a CSV with columns
 <code>filename</code>, <code>sample</code>, <code>gate.calculation</code>, and, if a
-<code>condition.col</code> is specified, <code>Group</code>; <code>donor</code> and
-<code>batch</code> are added when their columns are given.</p>
+<code>condition.col</code> is specified, <code>Group</code>; <code>donor</code>,
+<code>batch</code> and <code>control</code> are added when their columns are given.</p>
 <p>The resulting file is written to <code>filename</code> and returned invisibly as
 a data frame so the caller can inspect it before proceeding.</p>
     </div>
@@ -99,7 +99,8 @@ a data frame so the caller can inspect it before proceeding.</p>
 <span>  sample.col <span class="op">=</span> <span class="st">"Sample"</span>,</span>
 <span>  condition.col <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  donor.col <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  batch.col <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  batch.col <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  control.col <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -141,6 +142,14 @@ batch it was acquired in, written as <code>donor</code> and <code>batch</code>.
 Donors are used by <code><a href="gate.stability.html">gate.stability</a></code>.  <code>NULL</code> omits
 the column.  Default <code>NULL</code>.</p></dd>
 
+
+<dt id="arg-control-col">control.col<a class="anchor" aria-label="anchor" href="#arg-control-col"></a></dt>
+<dd><p>Character scalar or <code>NULL</code>.  Name of the column in
+<code>metadata</code> with the markers a control is negative for, separated by
+";" and empty for the other samples, written as <code>control</code> (see
+<code><a href="setup.autogating.html">setup.autogating</a></code>).  Controls get
+<code>gate.calculation = FALSE</code>.  Default <code>NULL</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -153,16 +162,18 @@ the column.  Default <code>NULL</code>.</p></dd>
 <code>metadata[[sample.col]]</code>.</p></dd>
 
 <dt><code>gate.calculation</code></dt>
-<dd><p>Logical.  <code>TRUE</code> for all rows.</p></dd>
+<dd><p>Logical.  <code>TRUE</code> for all rows but
+the controls.</p></dd>
 
 <dt><code>Group</code></dt>
 <dd><p>Character (only present when <code>condition.col</code>
 is not <code>NULL</code>).  Condition / group label from
 <code>metadata[[condition.col]]</code>.</p></dd>
 
-<dt><code>donor</code>, <code>batch</code></dt>
-<dd><p>Character (only present when
-<code>donor.col</code> / <code>batch.col</code> is not <code>NULL</code>).</p></dd>
+<dt><code>donor</code>, <code>batch</code>, <code>control</code></dt>
+<dd><p>Character (only
+present when <code>donor.col</code> / <code>batch.col</code> / <code>control.col</code>
+is not <code>NULL</code>).</p></dd>
 
 
 </dl></div>
@@ -175,7 +186,8 @@ identifier matches more than one file, the first match is used and a
 warning is issued.  If no match is found, <code>NA</code> is stored in the
 <code>filename</code> column and a warning is issued; these rows should be
 corrected before running the pipeline.</p>
-<p>All samples are initialised with <code>gate.calculation = TRUE</code>.  Set
+<p>All samples but the controls are initialised with
+<code>gate.calculation = TRUE</code>.  Set
 individual rows to <code>FALSE</code> in the saved CSV to leave those samples
 out of the pooled training events of <code><a href="define.gates.html">define.gates</a></code>; every
 sample is still gated by <code><a href="run.autogating.html">run.autogating</a></code>.</p>

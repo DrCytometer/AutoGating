@@ -10,9 +10,10 @@ set of samples stained and recorded together.
 1.  **Train on good samples that represent the study.** You do not need
     all of them.
 2.  **One batch:** train once and use the same gates on every sample.
-3.  **Several batches:** make one model, save it, and train it again in
-    each batch. For most studies this matters a lot. Then look at the
-    training figures of each batch.
+3.  **Several batches:** make one model and train it again in each batch
+    ([`define.gates.by.batch()`](https://drcytometer.github.io/AutoGating/reference/define.gates.by.batch.md)).
+    For most studies this matters a lot. Then look at the training
+    figures of each batch.
 4.  **Put every group in every batch.** If all patients are in one batch
     and all controls in another, no way of gating can separate the
     disease from the batch.
@@ -32,7 +33,7 @@ outweigh the others.
 |----|----|
 | Samples with low viability, clogs or failed staining | Every batch |
 | Files with very few cells | Every group: patients and controls, treated and untreated |
-| Single-stain and FMO controls | Several donors, more if a marker differs much between people |
+| Single-stain, FMO and unstimulated controls | Several donors, more if a marker differs much between people |
 |  | Samples that contain the rare populations you want to gate |
 
 **All samples, or only the best?** Every sample may be used if all are
@@ -86,7 +87,7 @@ brightness:
 | Gate | Calculated on | In AutoGating |
 |----|----|----|
 | Study-wide | Training samples from the whole study | Train once (the default) |
-| Batch-specific | Training samples of each batch | Train the saved model again in each batch |
+| Batch-specific | Training samples of each batch | [`define.gates.by.batch()`](https://drcytometer.github.io/AutoGating/reference/define.gates.by.batch.md), or the **Batches** card on the Train page |
 | Sample-specific | Each sample by itself | `model$application$mode.per.gate[[ name ]] <- "recalculate"`, or **Recalculate** on the Hierarchy page |
 
 A brighter sample may have been stained more strongly, or its cells may
@@ -123,55 +124,55 @@ What we take from it:
 So: batch-specific gates and balanced batches. These are simulations
 with one marker, and the exact numbers depend on what we assumed.
 
-## Training per batch from a saved model
+## Training per batch
 
-Make and check the model once, then save it:
-
-\
-`model`` ``<-`` `[`define.gates`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)`(`` ``fcs.setup``, ``ap``, ``model`` ``)`\
-[`write.agmodel`](https://drcytometer.github.io/AutoGating/reference/write.agmodel.md)`(`` ``model``, ``"blood.agmodel"``, ``panel`` ``)`
-
-Write one experiment file for each batch. Then train and gate the
-batches one after the other, and put the results together:
+Name the batch of each sample in the `batch` column of the experiment
+file. Make the model on all batches together and check it. Then train it
+in each batch:
 
 \
-`gate.batch`` ``<-`` ``function``(`` ``batch`` ``)`` ``{`\
-`    ``ap`` ``<-`` `[`get.autogating.param`](https://drcytometer.github.io/AutoGating/reference/get.autogating.param.md)`(`\
-`        cytometer           ``=`` ``"aurora"``,`\
-`        data.dir            ``=`` ``"fcs"``,`\
-`        panel.filename      ``=`` ``"panel.csv"``,`\
-`        experiment.filename ``=`` `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(`` ``"experiment_%s.csv"``, ``batch`` ``)``,`\
-`        statistics.dir      ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(`` ``batch``, ``"statistics"`` ``)``,`\
-`        figure.dir          ``=`` `[`file.path`](https://rdrr.io/r/base/file.path.html)`(`` ``batch``, ``"figures"`` ``)`\
-`    ``)`\
-`    ``fcs.setup`` ``<-`` `[`setup.autogating`](https://drcytometer.github.io/AutoGating/reference/setup.autogating.md)`(`` ``ap`` ``)`\
-`    ``fcs.setup`` ``<-`` `[`import.transform`](https://drcytometer.github.io/AutoGating/reference/import.transform.md)`(`` ``fcs.setup``, ``"template.wsp"`` ``)`\
-`    ``ap``        ``<-`` ``fcs.setup``$``ap`\
+`shared`` ``<-`` `[`define.gates`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)`(`` ``fcs.setup``, ``ap``, ``model`` ``)`\
+`models`` ``<-`` `[`define.gates.by.batch`](https://drcytometer.github.io/AutoGating/reference/define.gates.by.batch.md)`(`` ``fcs.setup``, ``ap``, ``shared`` ``)`\
+[`compare.batch.gates`](https://drcytometer.github.io/AutoGating/reference/compare.batch.gates.md)`(`` ``models`` ``)`\
 \
-`    ``model`` ``<-`` `[`read.agmodel`](https://drcytometer.github.io/AutoGating/reference/read.agmodel.md)`(`` ``"blood.agmodel"``, ``fcs.setup``$``fcs.panel`` ``)`\
-`    ``model`` ``<-`` `[`define.gates`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)`(`` ``fcs.setup``, ``ap``, ``model``, retrain ``=`` ``TRUE`` ``)`\
-`    `[`run.autogating`](https://drcytometer.github.io/AutoGating/reference/run.autogating.md)`(`` ``fcs.setup``, ``model``, ``ap`` ``)`\
-`}`\
-\
-`batches`` ``<-`` `[`lapply`](https://rdrr.io/r/base/lapply.html)`(`` `[`c`](https://rdrr.io/r/base/c.html)`(`` ``"batch1"``, ``"batch2"`` ``)``, ``gate.batch`` ``)`\
-\
-`gating`` ``<-`` ``batches``[[`` ``1`` ``]``]`\
-`for`` ``(`` ``part`` ``in`` `[`c`](https://rdrr.io/r/base/c.html)`(`` ``"population.table"``, ``"medians"``, ``"status"`` ``)`` ``)`\
-`    ``gating``[[`` ``part`` ``]``]`` ``<-`` `[`do.call`](https://rdrr.io/r/base/do.call.html)`(`` ``rbind``, `[`lapply`](https://rdrr.io/r/base/lapply.html)`(`` ``batches``, ``` `[[` ```, ``part`` ``)`` ``)`
+`gating`` ``<-`` `[`run.autogating`](https://drcytometer.github.io/AutoGating/reference/run.autogating.md)`(`` ``fcs.setup``, ``models``, ``ap`` ``)`
 
-`gating` now holds every sample and goes to the statistics as usual.
-Three points matter:
+`models` is a list with one model per batch.
+[`run.autogating()`](https://drcytometer.github.io/AutoGating/reference/run.autogating.md)
+gates each sample with the model of its batch and puts all samples in
+the same tables.
+[`compare.batch.gates()`](https://drcytometer.github.io/AutoGating/reference/compare.batch.gates.md)
+lists the thresholds of the batches side by side, with those that moved
+most at the top. Look at the training figures of these first. They are
+in `figures/training`, in one folder per batch.
 
-- **Use the same scales in every batch**, here from one template.
-  Medians are measured on the display scale, so batches with different
-  scales cannot be compared.
-- **Sample names must differ** between batches.
+- **Every batch needs training samples**, marked in the
+  `gate.calculation` column.
+- **All batches share the same scales**, because they are read together.
+  Medians are measured on the display scale and stay comparable.
 - **Keep `batch` as a covariate in the statistics.** Training per batch
   reduces the batch difference. It does not remove it.
 
-In the app, open each batch as its own experiment and load the saved
-model on the Setup page. Then press **Calculate every gate** on the
-Train page before the run.
+In the app, press **Calculate the gates in each batch** in the
+**Batches** card of the Train page. The run then uses them. Any later
+change of a gate removes the gates of the batches, so do this last.
+
+### A new batch for a finished study
+
+Save the checked model, and train it on the new batch when it arrives:
+
+\
+[`write.agmodel`](https://drcytometer.github.io/AutoGating/reference/write.agmodel.md)`(`` ``shared``, ``"blood.agmodel"``, ``panel`` ``)`\
+\
+`model``  ``<-`` `[`read.agmodel`](https://drcytometer.github.io/AutoGating/reference/read.agmodel.md)`(`` ``"blood.agmodel"``, ``panel`` ``)`\
+`model``  ``<-`` `[`define.gates`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)`(`` ``fcs.setup``, ``ap``, ``model``, retrain ``=`` ``TRUE`` ``)`\
+`gating`` ``<-`` `[`run.autogating`](https://drcytometer.github.io/AutoGating/reference/run.autogating.md)`(`` ``fcs.setup``, ``model``, ``ap`` ``)`
+
+Here `fcs.setup` and `ap` are those of the new batch. Use the scales of
+the earlier batches
+([`import.transform()`](https://drcytometer.github.io/AutoGating/reference/import.transform.md)),
+or medians cannot be compared. In the app, load the saved model on the
+Setup page and press **Calculate every gate** on the Train page.
 
 ### What it does on an example
 
@@ -223,25 +224,24 @@ The calculation ran without an error, but the answer is wrong. The gate
 is flagged `one-sided`, because only 27 of 42,805 cells lie below the
 CD25 threshold.
 
-When one gate fails in one batch, set its threshold to the value from
-the model you checked, and train that batch once more. The gates below
-it are then calculated on the right cells:
+When one gate fails in one batch, let that batch keep the gate of all
+batches, which you checked, and train again. The gates below it are then
+calculated on the right cells:
 
 \
-`checked`` ``<-`` `[`read.agmodel`](https://drcytometer.github.io/AutoGating/reference/read.agmodel.md)`(`` ``"blood.agmodel"``, ``fcs.setup``$``fcs.panel`` ``)`\
-`name``    ``<-`` ``"CD4 Tconv & CD4 Treg"`\
-`# CD25 is on the y axis`\
-`value``   ``<-`` ``checked``$``trained.boundaries``[[`` ``name`` ``]``]``[[`` ``1`` ``]``]``$``threshold.y`\
-\
-`at`` ``<-`` `[`which`](https://rdrr.io/r/base/which.html)`(`` `[`vapply`](https://rdrr.io/r/base/lapply.html)`(`` ``model``$``gate.definitions``, ``function``(`` ``g`` ``)`` ``g``$``gate.name``, ``""`` ``)`` ``==`` ``name`` ``)`\
-`model``$``gate.definitions``[[`` ``at`` ``]``]``$``gate.param``$``fixed.threshold.y`` ``<-`` ``value`\
-`model`` ``<-`` `[`define.gates`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)`(`` ``fcs.setup``, ``ap``, ``model``, retrain ``=`` ``TRUE`` ``)`
+`models`` ``<-`` `[`define.gates.by.batch`](https://drcytometer.github.io/AutoGating/reference/define.gates.by.batch.md)`(`` ``fcs.setup``, ``ap``, ``shared``,`\
+`                                 keep ``=`` `[`list`](https://rdrr.io/r/base/list.html)`(`` batch1 ``=`` ``"CD4 Tconv & CD4 Treg"`` ``)`` ``)`
 
-In the example this brings the regulatory T cells from 7.8% to 6.4%. The
-model that was checked gave 6.0%.
+A name without a batch, `keep = "CD4 Tconv & CD4 Treg"`, keeps the gate
+in every batch. This suits rare populations, which have too few cells in
+a single batch.
 
-In the app, click the figure of the gate on the Hierarchy page where the
-threshold should be and press **Apply**. Write down which gates you
+In the example, the CD25 threshold of the checked model brings the
+regulatory T cells from 7.8% to 6.4%. The model that was checked gave
+6.0%.
+
+In the app, click the gate in the **Batches** card, choose the batch and
+press **Use the gate of all batches here**. Write down which gates you
 changed.
 
 ## If you cannot balance the batches

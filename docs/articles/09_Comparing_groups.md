@@ -166,6 +166,42 @@ against a reference population that you choose:
 True concentrations (cells per microlitre) need counting beads or a
 known volume.
 
+## Combinations of markers
+
+T cells that make several cytokines at once often behave differently
+from those that make one. The run can count every combination of two to
+eight markers on the same parent population, for example the eight
+combinations of IFNg, IL-2 and TNF. Choose them before the run:
+
+\
+`model``  ``<-`` `[`add.combinations`](https://drcytometer.github.io/AutoGating/reference/add.combinations.md)`(`` ``model``, `[`c`](https://rdrr.io/r/base/c.html)`(`` ``"IFNg+ CD8/IFNg+ CD8"``, ``"IL-2+ CD8/IL-2+ CD8"``, ``"TNF+ CD8/TNF+ CD8"`` ``)``, name ``=`` ``"CD8"`` ``)`\
+`gating`` ``<-`` `[`run.autogating`](https://drcytometer.github.io/AutoGating/reference/run.autogating.md)`(`` ``fcs.setup``, ``model``, ``ap`` ``)`\
+\
+`stats``  ``<-`` `[`combination.statistics`](https://drcytometer.github.io/AutoGating/reference/combination.statistics.md)`(`` ``gating``, ``samples``, group.column ``=`` ``"group"``, reference ``=`` ``"control"`` ``)`\
+[`combination.figure`](https://drcytometer.github.io/AutoGating/reference/combination.figure.md)`(`` ``gating``, `[`setNames`](https://rdrr.io/r/stats/setNames.html)`(`` ``samples``$``group``, ``samples``$``sample`` ``)``, name ``=`` ``"CD8"``, stats ``=`` ``stats`` ``)`
+
+Populations are written as gate and population, as in the first column
+of the table of percentages. Each marker needs a gate of its own below
+the same parent, which is what gates built from marker names have. In
+the app, choose the markers in the **Marker combinations** card of the
+Train page. The Results page shows the figure and tests the combinations
+with the other statistics.
+
+![Cytokines of stimulated lymph node CD8 T cells from three control and
+three scurfy mice, which lack regulatory T cells. Each dot is a mouse,
+each bar the median. The star marks combinations that differ. Data:
+Burton, Dooley and Liston,
+doi:10.5281/zenodo.25788352.](figures/Statistics/marker_combinations.png)
+
+Cytokines of stimulated lymph node CD8 T cells from three control and
+three scurfy mice, which lack regulatory T cells. Each dot is a mouse,
+each bar the median. The star marks combinations that differ. Data:
+Burton, Dooley and Liston, <doi:10.5281/zenodo.25788352>.
+
+Every cell is in exactly one combination, so the shares add up to 100%.
+When one rises, others have to fall. Read the combinations of a parent
+together, not one by one.
+
 ## ANOVA: what explains the variation?
 
 An analysis of variance (ANOVA) looks at all columns of the sample table

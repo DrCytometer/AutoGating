@@ -19,6 +19,8 @@
   : Read Sample Events
 - [`read.compensation.csv()`](https://drcytometer.github.io/AutoGating/reference/read.compensation.csv.md)
   : Read Compensation Matrix CSV
+- [`stacked.markers()`](https://drcytometer.github.io/AutoGating/reference/stacked.markers.md)
+  : Stacked Markers
 - [`detect.species()`](https://drcytometer.github.io/AutoGating/reference/detect.species.md)
   : Detect Species
 - [`detect.tissue()`](https://drcytometer.github.io/AutoGating/reference/detect.tissue.md)
@@ -82,6 +84,14 @@
 
 - [`define.gates()`](https://drcytometer.github.io/AutoGating/reference/define.gates.md)
   : Define and Train Gates
+- [`define.gates.by.batch()`](https://drcytometer.github.io/AutoGating/reference/define.gates.by.batch.md)
+  : Define Gates by Batch
+- [`compare.batch.gates()`](https://drcytometer.github.io/AutoGating/reference/compare.batch.gates.md)
+  : Compare Batch Gates
+- [`check.controls()`](https://drcytometer.github.io/AutoGating/reference/check.controls.md)
+  : Check Controls
+- [`thresholds.from.controls()`](https://drcytometer.github.io/AutoGating/reference/thresholds.from.controls.md)
+  : Thresholds from Controls
 - [`set.tail.fraction()`](https://drcytometer.github.io/AutoGating/reference/set.tail.fraction.md)
   : Set Tail Fraction
 - [`gate.tail.fractions()`](https://drcytometer.github.io/AutoGating/reference/gate.tail.fractions.md)
@@ -117,8 +127,12 @@
   : Population Medians
 - [`qc.time()`](https://drcytometer.github.io/AutoGating/reference/qc.time.md)
   : Time QC
+- [`review.time.qc()`](https://drcytometer.github.io/AutoGating/reference/review.time.qc.md)
+  : Review Time QC
 - [`sample.qc()`](https://drcytometer.github.io/AutoGating/reference/sample.qc.md)
   : Sample QC
+- [`add.combinations()`](https://drcytometer.github.io/AutoGating/reference/add.combinations.md)
+  : Add Combinations
 
 ## Threshold algorithms
 
@@ -138,6 +152,8 @@
   : Robust Tail Threshold
 - [`threshold.tail()`](https://drcytometer.github.io/AutoGating/reference/threshold.tail.md)
   : Tail Threshold
+- [`thresholds.from.controls()`](https://drcytometer.github.io/AutoGating/reference/thresholds.from.controls.md)
+  : Thresholds from Controls
 - [`population.shape()`](https://drcytometer.github.io/AutoGating/reference/population.shape.md)
   : Population Shape
 
@@ -149,6 +165,10 @@
   : Write Differential Figures
 - [`anchor.population()`](https://drcytometer.github.io/AutoGating/reference/anchor.population.md)
   : Anchor Population
+- [`combination.statistics()`](https://drcytometer.github.io/AutoGating/reference/combination.statistics.md)
+  : Combination Statistics
+- [`combination.figure()`](https://drcytometer.github.io/AutoGating/reference/combination.figure.md)
+  : Combination Figure
 - [`trend.statistics()`](https://drcytometer.github.io/AutoGating/reference/trend.statistics.md)
   : Trend Statistics
 - [`write.trend.figures()`](https://drcytometer.github.io/AutoGating/reference/write.trend.figures.md)

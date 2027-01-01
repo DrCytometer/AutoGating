@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">AutoGating</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -336,6 +336,35 @@ are tested against a reference population that you choose:</p>
 <span>                                  counts.anchor <span class="op">=</span> <span class="fu"><a href="../reference/anchor.population.html">anchor.population</a></span><span class="op">(</span> <span class="va">model</span><span class="op">$</span><span class="va">gate.definitions</span>, <span class="va">panel</span> <span class="op">)</span> <span class="op">)</span></span></code></pre></div>
 <p>True concentrations (cells per microlitre) need counting beads or a
 known volume.</p>
+</div>
+<div class="section level2">
+<h2 id="combinations-of-markers">Combinations of markers<a class="anchor" aria-label="anchor" href="#combinations-of-markers"></a>
+</h2>
+<p>T cells that make several cytokines at once often behave differently
+from those that make one. The run can count every combination of two to
+eight markers on the same parent population, for example the eight
+combinations of IFNg, IL-2 and TNF. Choose them before the run:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">model</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/add.combinations.html">add.combinations</a></span><span class="op">(</span> <span class="va">model</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span> <span class="st">"IFNg+ CD8/IFNg+ CD8"</span>, <span class="st">"IL-2+ CD8/IL-2+ CD8"</span>, <span class="st">"TNF+ CD8/TNF+ CD8"</span> <span class="op">)</span>, name <span class="op">=</span> <span class="st">"CD8"</span> <span class="op">)</span></span>
+<span><span class="va">gating</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/run.autogating.html">run.autogating</a></span><span class="op">(</span> <span class="va">fcs.setup</span>, <span class="va">model</span>, <span class="va">ap</span> <span class="op">)</span></span>
+<span></span>
+<span><span class="va">stats</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/combination.statistics.html">combination.statistics</a></span><span class="op">(</span> <span class="va">gating</span>, <span class="va">samples</span>, group.column <span class="op">=</span> <span class="st">"group"</span>, reference <span class="op">=</span> <span class="st">"control"</span> <span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/combination.figure.html">combination.figure</a></span><span class="op">(</span> <span class="va">gating</span>, <span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span> <span class="va">samples</span><span class="op">$</span><span class="va">group</span>, <span class="va">samples</span><span class="op">$</span><span class="va">sample</span> <span class="op">)</span>, name <span class="op">=</span> <span class="st">"CD8"</span>, stats <span class="op">=</span> <span class="va">stats</span> <span class="op">)</span></span></code></pre></div>
+<p>Populations are written as gate and population, as in the first
+column of the table of percentages. Each marker needs a gate of its own
+below the same parent, which is what gates built from marker names have.
+In the app, choose the markers in the <strong>Marker
+combinations</strong> card of the Train page. The Results page shows the
+figure and tests the combinations with the other statistics.</p>
+<div class="float">
+<img src="figures/Statistics/marker_combinations.png" style="width:80.0%" alt="Cytokines of stimulated lymph node CD8 T cells from three control and three scurfy mice, which lack regulatory T cells. Each dot is a mouse, each bar the median. The star marks combinations that differ. Data: Burton, Dooley and Liston, doi:10.5281/zenodo.25788352."><div class="figcaption">Cytokines of stimulated lymph node CD8 T cells
+from three control and three scurfy mice, which lack regulatory T cells.
+Each dot is a mouse, each bar the median. The star marks combinations
+that differ. Data: Burton, Dooley and Liston, <a href="doi:10.5281/zenodo.25788352" class="uri">doi:10.5281/zenodo.25788352</a>.</div>
+</div>
+<p>Every cell is in exactly one combination, so the shares add up to
+100%. When one rises, others have to fall. Read the combinations of a
+parent together, not one by one.</p>
 </div>
 <div class="section level2">
 <h2 id="anova-what-explains-the-variation">ANOVA: what explains the variation?<a class="anchor" aria-label="anchor" href="#anova-what-explains-the-variation"></a>

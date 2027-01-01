@@ -15,6 +15,17 @@ axis transforms
 With `ap$worker.n > 1`, samples are gated in parallel through
 [`create.parallel.lapply`](https://rdrr.io/pkg/AutoSpectral/man/create.parallel.lapply.html).
 
+With a list of models named by batch
+([`define.gates.by.batch`](https://drcytometer.github.io/AutoGating/reference/define.gates.by.batch.md)),
+each sample is gated with the model of its batch.
+
+Controls (`control` column of the experiment file) are not in the
+tables; the gates are checked with them
+([`check.controls`](https://drcytometer.github.io/AutoGating/reference/check.controls.md)).
+The combinations of markers chosen with
+[`add.combinations`](https://drcytometer.github.io/AutoGating/reference/add.combinations.md)
+are counted in every sample.
+
 With `ap$time.qc`, the events acquired while the flow was disturbed are
 removed from each sample first
 ([`qc.time`](https://drcytometer.github.io/AutoGating/reference/qc.time.md)),
@@ -42,7 +53,9 @@ Three CSV files are written to `ap$statistics.dir`:
   Per sample and gate: source of the boundary, drift, flag and message.
 
 With `ap$time.qc`, the time QC summary of each sample is written to
-`ap$time.qc.filename` as well.
+`ap$time.qc.filename` as well, the check of the controls to
+`ap$control.filename` and the marker combinations to
+`ap$combination.filename`.
 
 With `ap$display.events` above 0, that many events of each sample are
 kept in `ap$statistics.dir/display_events`, so that populations can be
@@ -64,7 +77,8 @@ run.autogating(fcs.setup, model, ap, keep.results = FALSE)
 
 - model:
 
-  Gating model with trained boundaries.
+  Gating model with trained boundaries, or a list of them named by
+  batch.
 
 - ap:
 
@@ -101,7 +115,25 @@ A named list:
 
 - `model`:
 
-  The model as applied (boundaries in the data's transforms).
+  The model as applied (boundaries in the data's transforms); with one
+  per batch, that of the first batch.
+
+- `models`, `batch`:
+
+  With one model per batch, the models as applied and the batch of each
+  sample; otherwise `NULL`.
+
+- `controls`:
+
+  Result of
+  [`check.controls`](https://drcytometer.github.io/AutoGating/reference/check.controls.md),
+  or `NULL` without controls.
+
+- `combinations`:
+
+  Counts of the marker combinations
+  ([`combination.table`](https://drcytometer.github.io/AutoGating/reference/combination.table.md)),
+  or `NULL` when none were chosen.
 
 - `display`:
 

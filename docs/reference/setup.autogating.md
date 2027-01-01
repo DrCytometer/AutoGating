@@ -18,7 +18,8 @@ Orchestrates the input stage of the AutoGating pipeline:
     when `ap$time.qc` is on, and keeps at most `ap$events.per.sample` of
     its events (all of a smaller sample; seed `ap$seed`). The training
     samples are those marked `gate.calculation` in the manifest, or
-    every sample when none is marked.
+    every sample when none is marked. Controls are never training
+    samples.
 
 5.  Stacks these events into one matrix, with a factor giving each
     event's sample.
@@ -26,6 +27,16 @@ Orchestrates the input stage of the AutoGating pipeline:
 Only the training events are held in memory.
 [`run.autogating`](https://drcytometer.github.io/AutoGating/reference/run.autogating.md)
 reads every sample in full, one at a time, when it gates it.
+
+A sample with an entry in the optional `control` column of the manifest
+is a control: a sample stained without one antibody (fluorescence minus
+one, FMO), or not stimulated. The entry names the markers it is negative
+for, separated by ";", such as `CD39` or `IFNg;IL-2;TNF`. Controls are
+left out of the training and the results, and the gates are checked with
+them
+([`check.controls`](https://drcytometer.github.io/AutoGating/reference/check.controls.md)).
+To compare unstimulated with stimulated samples, leave the column empty
+and give them a group instead.
 
 Compensation follows the FCS `$SPILLOVER` convention: the CSV holds the
 spillover matrix (rows = fluorochromes, columns = detectors, diagonal
@@ -87,6 +98,11 @@ A named list with the following elements:
   Character vector of sample names for which `gate.calculation == TRUE`
   in the manifest.
 
+- `fcs.sample.control`:
+
+  List named by control, the channels of the markers each is negative
+  for; empty without controls.
+
 - `fcs.sample.donor`, `fcs.sample.batch`:
 
   Character vectors named by sample, from the optional `donor` and
@@ -133,6 +149,17 @@ A named list with the following elements:
 
   Character vector. All antigen names in pipeline column order (scatter,
   time, lineage, activation).
+
+- `fcs.channel.map`:
+
+  Named character vector, channel to the markers it carries, those of a
+  channel with several joined by "\_" whichever `ap$stacked.separator`
+  the panel uses
+  ([`stacked.markers`](https://drcytometer.github.io/AutoGating/reference/stacked.markers.md)).
+  Give it to
+  [`plan.populations`](https://drcytometer.github.io/AutoGating/reference/plan.populations.md),
+  [`build.gating.model`](https://drcytometer.github.io/AutoGating/reference/build.gating.model.md)
+  and the other functions that work from marker names.
 
 - `fcs.marker.scatter`:
 
