@@ -597,6 +597,7 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 #   beside     only for a gate on two markers, of which this is the other one
 #   from       calculate on this population instead of the parent: one above it, or
 #              else the first population of the model with this cell type
+#   otherwise  algorithm used on the parent where the model has no such population
 #   species    species the rule is for, both when absent
 #   negatives.may.lack   lower the threshold where nearly all cells are positive
 #              (threshold.without.negatives())
@@ -637,7 +638,9 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 # natural killer gate from all cells that are neither T nor B cells.
 # CD15 and CD66b part the granulocytes from the other cells before natural killer,
 # dendritic and innate lymphoid cells are gated: neutrophils carry CD16 and are
-# bright in many channels.
+# bright in many channels.  T cells lack CD15, so their robust tail sets its cut: one
+# calculated on a mixture of all these cells changes with the share of granulocytes
+# and can fall among the natural killer cells.
 # Plasmablasts are the brightest B cells in CD38, but memory B cells reach into
 # the first cut.  Among the CD27+ CD38+ B cells they lack CD20, or, where CD20 is
 # not stained, are the brighter part in CD38.
@@ -721,7 +724,8 @@ ag.marker.rules <- list(
           cut = "naive", within = c( CD62L = "+", CCR7 = "+" ), pass.down = TRUE ),
     list( marker = "CD62L", on = c( "CD4", "CD4 Tconv" ), species = "mouse", algorithm = "blend", beside = "CD44" ),
     list( marker = "CD62L", on = c( "CD8", "CD8 Tconv" ), species = "mouse", algorithm = "blend", beside = "CD44", from = "T cell" ),
-    list( marker = "CD15", on = "Non-T non-B", species = "human", algorithm = "mixture" ),
+    list( marker = "CD15", on = "Non-T non-B", species = "human", algorithm = "robust_tail", from = "T cell",
+          otherwise = "mixture", settled = TRUE ),
     list( marker = "CD66b", on = "Non-T non-B", species = "human", algorithm = "mixture" ),
     list( marker = "CD123", on = c( "Non-T non-B", "Non-granulocyte", "DC" ), algorithm = "kde_min" ),
     list( marker = "CD123", on = "Neither NK nor ILC", species = "human", algorithm = "kde_min", from = "DC",
@@ -741,6 +745,12 @@ ag.marker.rules <- list(
     list( marker = "TCR Va24", on = c( "ab T cell", "T cell" ), species = "human", algorithm = "robust_tail", rare = TRUE ),
     list( marker = "TCRgd", on = "T cell", species = "human", algorithm = "blend" ),
     list( marker = "TCRgd", on = "T cell", species = "mouse", algorithm = "mixture", components = 3L, cut = "upper" ) )
+
+# Markers whose threshold backgating can lower but not raise.  B cells with little CD19
+# lie just above the threshold.  A few of them among rare cells that should lack CD19,
+# such as basophils, would pull it up, and more of them would reach the dendritic cells.
+ag.never.raised <- list( human = "CD19", mouse = character( 0 ) )
+
 
 # Fraction of the negative cells left above a tail threshold, by the population
 # that a gate selects, where it differs from ag.defaults$tail.fraction.  Many of
@@ -848,6 +858,9 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
         carried <- strsplit( as.character( channel.map[[ channel ]] %||% channel ), "_", fixed = TRUE )[[ 1L ]]
         plain.marker( name ) %in% plain.marker( carried )
     }
+    for ( axis in threshold.axes( gate.def ) )
+        if ( any( vapply( ag.never.raised[[ species ]], is.marker, logical( 1 ), axis = axis ) ) )
+            gate.def$gate.param[[ paste0( "never.raised.", axis ) ]] <- TRUE
     for ( axis in threshold.axes( gate.def ) ) for ( rule in ag.marker.rules ) {
         if ( !( type %in% rule$on || is.na( type ) && "Cells" %in% rule$on && isTRUE( rule$settled ) ) || !( species %in% ( rule$species %||% species ) ) || !any( is.marker( axis, rule$marker ) ) ) next
         if ( !is.null( rule$beside ) && !( two && is.marker( setdiff( c( "x", "y" ), axis ), rule$beside ) ) ) next
@@ -875,14 +888,16 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
             gate.def$gate.marker.y <- stained[[ plain.marker( beside[[ 1L ]] ) ]]
             gp$lower.on.positive <- TRUE
         }
-        if ( two ) gp[[ paste0( "algorithm.", axis ) ]] <- rule$algorithm else gate.def$algorithm <- rule$algorithm
-        gate.def$gate.param <- gp
         candidates <- c( line, types )
         from <- if ( !is.null( rule$from ) ) names( candidates )[ candidates %in% rule$from ]
         # A part of a gate that leads to a cell type also has its type.
         named <- plain.marker( sub( "^.*/", "", from ) ) %in% plain.marker( rule$from )
         from <- c( from[ named ], from[ !named ] )[ 1L ]
-        if ( length( from ) && !is.na( from ) && nzchar( from ) ) gate.def <- threshold.on.population( gate.def, axis, from )
+        found <- length( from ) && !is.na( from ) && nzchar( from )
+        algorithm <- if ( found ) rule$algorithm else rule$otherwise %||% rule$algorithm
+        if ( two ) gp[[ paste0( "algorithm.", axis ) ]] <- algorithm else gate.def$algorithm <- algorithm
+        gate.def$gate.param <- gp
+        if ( found ) gate.def <- threshold.on.population( gate.def, axis, from )
         out$reason[[ axis ]] <- sprintf( "rule for %s on %s", rule$marker[ is.marker( axis, rule$marker ) ][ 1L ], type )
         break
     }

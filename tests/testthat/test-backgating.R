@@ -34,6 +34,11 @@ test_that( "a threshold that cuts into a population below it is moved past the p
                   before$boundaries$live[[ 1L ]]$threshold.x + out$moves$move )
 } )
 
+test_that( "a threshold that may only be lowered is not raised", {
+    d <- make.cells( mono = 0.31 )
+    expect_null( backgate( three( param = list( never.raised.x = TRUE ) ), d$x )$moves )
+} )
+
 test_that( "gates that cut into nothing, and gates set by hand, stay", {
     d <- make.cells( mono = 0.21 )
     out <- backgate( three(), d$x )

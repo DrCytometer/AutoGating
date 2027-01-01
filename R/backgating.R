@@ -49,6 +49,8 @@
 # CD3 are mostly B cells.  It, and the populations below it, then count for the
 # gate only if a marker between the two is positive on them.
 #
+# A threshold with gate.param$never.raised.x / .y is only ever lowered (ag.never.raised).
+#
 # A move is stored in gate.param$threshold.shift.x / .y, on the display scale (in
 # threshold.shift.ratio, as a log10 ratio, for a singlet gate), and added to whatever threshold the gate's algorithm finds, so the gate is
 # still calculated for each new data set.
@@ -638,6 +640,7 @@ backgate <- function( model, data, transforms = model$transforms, done = NULL, b
             old <- threshold.shift( axis, defs[[ g ]]$gate.param )
             limit <- if ( clean.up( defs[[ g ]] ) ) settings$max.clean.up else settings$max.shift
             new <- max( -limit, min( limit, old + checks$move[ i ] ) )
+            if ( isTRUE( defs[[ g ]]$gate.param[[ paste0( "never.raised.", axis ) ]] ) ) new <- min( new, 0 )
             if ( abs( new ) >= settings$max.shift ||
                  old * new < 0 && min( abs( old ), abs( new ) ) >= settings$both.ways ) {
                 returned <- c( returned, paste( g, axis ) )

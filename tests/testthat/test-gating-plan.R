@@ -184,6 +184,27 @@ test_that( "CD15 separates granulocytes before the natural killer gate, but not 
     expect_equal( unname( parents( markers ) ), c( FALSE, FALSE, FALSE ) )
 } )
 
+test_that( "CD15 is cut on T cells, and the human CD19 threshold is never raised", {
+    build <- function( cells, markers, species = "human" ) {
+        map <- stats::setNames( as.list( markers ), markers )
+        defs <- suppressMessages( build.gating.model( plan.populations( cells, map, species = species ), map, species = species ) )$gate.definitions
+        function( p ) Filter( function( g ) p %in% names( g$populations ), defs )[[ 1L ]]
+    }
+    human <- c( "CD3", "CD19", "CD14", "CD16", "CD56", "CD15" )
+    g <- build( c( "T cell", "B cell", "NK" ), human )( "Non-granulocyte" )
+    expect_equal( g$gate.param$replicate.x$algorithm, "robust_tail" )
+    expect_equal( parse.population.key( g$gate.param$replicate.x$population )[ 2L ], "T cell" )
+    expect_true( g$gate.param$settled.x )
+    # Without T cells in the model, the cells of the gate itself are divided.
+    expect_equal( build( "NK", human )( "Non-granulocyte" )$algorithm, "mixture" )
+    on.cd19 <- function( g ) paste0( "never.raised.", if ( g$gate.marker.x == "CD19" ) "x" else "y" )
+    b <- build( c( "T cell", "B cell" ), human )( "B cell" )
+    expect_true( b$gate.param[[ on.cd19( b ) ]] )
+    expect_null( b$gate.param[[ setdiff( c( "never.raised.x", "never.raised.y" ), on.cd19( b ) ) ]] )
+    b <- build( c( "T cell", "B cell" ), c( "CD3", "CD19" ), "mouse" )( "B cell" )
+    expect_null( b$gate.param[[ on.cd19( b ) ]] )
+} )
+
 test_that( "rare cell types get a second cut on the lineage markers they lack", {
     markers <- c( "Viability", "CD45", "CD3", "CD19", "CD14", "CD56", "HLA-DR", "CD127", "CD34" )
     build <- function( markers, cells ) {

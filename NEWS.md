@@ -67,6 +67,11 @@
   as stained. Plasmacytoid dendritic cells are found by CD123 and CD303 where both
   are stained, as conventional ones carry some CD123. Conventional type 1 cells are cut for CD141
   at the robust tail of the CD14+ monocytes. Expect other numbers of these cells than before.
+* Human granulocytes are parted from NK cells and dendritic cells at the robust tail of the T cells in
+  CD15, which lack it. The mixture used before could fall among the NK cells, and changed with the
+  cells drawn for training. It is still used where the model has no T cells, and for CD66b.
+* Backgating no longer raises the CD19 threshold of human panels, which had let B cells with little
+  CD19 into the dendritic cells. It can still lower it.
 * Backgating checks the singlet gate of human panels with CD14+ and CD16+ monocytes and with CD66b+
   or CD15+ granulocytes. The gate is widened when one of them loses 3 percentage points more of its
   cells than the lymphocytes do. Before, a loss 10 points above the median cell type was needed.
