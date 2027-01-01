@@ -2,6 +2,16 @@
 
 ## New
 
+* Gates can be trained in each batch in one run. `define.gates.by.batch()` calculates every gate
+  once per batch of the experiment file (`batch` column), and `run.autogating()` gates each sample
+  with the gates of its batch. `compare.batch.gates()` lists how far each threshold moved. A gate
+  named in `keep` stays that of all batches. In the app: the Batches card on the Train page.
+* FMO and unstimulated files can be marked in the experiment file (`control` column, with the
+  markers they are negative for). They take no part in the training or the results.
+  `check.controls()` and every run count their cells above each gate and flag a high background.
+  `thresholds.from.controls()` sets the threshold of the gates you name from the control.
+* Combinations of markers, such as IFNg, IL-2 and TNF on CD8 T cells, can be counted in every
+  sample: `add.combinations()`, `combination.statistics()` and `combination.figure()`.
 * `auto.transform()` now fits the scales on gated cells. It calculates the scatter gates, fits
   the viability dye on the cells they leave, calculates the viability gate, and fits every other
   channel on the viable cells. Before, every event was used unless you passed `events`, and dead

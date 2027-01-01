@@ -11,7 +11,8 @@ create.experiment.file(
   sample.col = "Sample",
   condition.col = NULL,
   donor.col = NULL,
-  batch.col = NULL
+  batch.col = NULL,
+  control.col = NULL
 )
 }
 \arguments{
@@ -37,6 +38,12 @@ columns in \code{metadata} with the donor each sample came from and the
 batch it was acquired in, written as \code{donor} and \code{batch}.
 Donors are used by \code{\link{gate.stability}}.  \code{NULL} omits
 the column.  Default \code{NULL}.}
+
+\item{control.col}{Character scalar or \code{NULL}.  Name of the column in
+\code{metadata} with the markers a control is negative for, separated by
+";" and empty for the other samples, written as \code{control} (see
+\code{\link{setup.autogating}}).  Controls get
+\code{gate.calculation = FALSE}.  Default \code{NULL}.}
 }
 \value{
 The experiment manifest data frame (invisibly), with columns:
@@ -45,12 +52,14 @@ The experiment manifest data frame (invisibly), with columns:
 \code{fcs.dir}), or \code{NA} if no match was found.}
 \item{\code{sample}}{Character.  Sample identifier from
 \code{metadata[[sample.col]]}.}
-\item{\code{gate.calculation}}{Logical.  \code{TRUE} for all rows.}
+\item{\code{gate.calculation}}{Logical.  \code{TRUE} for all rows but
+the controls.}
 \item{\code{Group}}{Character (only present when \code{condition.col}
 is not \code{NULL}).  Condition / group label from
 \code{metadata[[condition.col]]}.}
-\item{\code{donor}, \code{batch}}{Character (only present when
-\code{donor.col} / \code{batch.col} is not \code{NULL}).}
+\item{\code{donor}, \code{batch}, \code{control}}{Character (only
+present when \code{donor.col} / \code{batch.col} / \code{control.col}
+is not \code{NULL}).}
 }
 }
 \description{
@@ -59,8 +68,8 @@ pipeline.  For each row of \code{metadata}, the function searches
 \code{fcs.dir} for an FCS filename that contains the sample identifier
 (case-insensitive partial match), then writes a CSV with columns
 \code{filename}, \code{sample}, \code{gate.calculation}, and, if a
-\code{condition.col} is specified, \code{Group}; \code{donor} and
-\code{batch} are added when their columns are given.
+\code{condition.col} is specified, \code{Group}; \code{donor},
+\code{batch} and \code{control} are added when their columns are given.
 
 The resulting file is written to \code{filename} and returned invisibly as
 a data frame so the caller can inspect it before proceeding.
@@ -75,7 +84,8 @@ warning is issued.  If no match is found, \code{NA} is stored in the
 \code{filename} column and a warning is issued; these rows should be
 corrected before running the pipeline.
 
-All samples are initialised with \code{gate.calculation = TRUE}.  Set
+All samples but the controls are initialised with
+\code{gate.calculation = TRUE}.  Set
 individual rows to \code{FALSE} in the saved CSV to leave those samples
 out of the pooled training events of \code{\link{define.gates}}; every
 sample is still gated by \code{\link{run.autogating}}.

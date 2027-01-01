@@ -56,9 +56,21 @@ create.experiment.file( metadata, fcs.dir = "fcs", filename = "experiment.csv",
 | `sample` | yes | Unique sample name |
 | `gate.calculation` | yes | `TRUE` for samples used to train the gates. If none is marked, all are used. |
 | `donor` | recommended | The person or animal the sample came from |
-| `batch` | recommended | Staining or acquisition batch, for your own use when selecting samples |
+| `batch` | recommended | Staining or acquisition batch. `define.gates.by.batch()` trains the gates once in each |
+| `control` | optional | For FMO and unstimulated files: the markers the file is negative for, separated by `;`. Empty for all other samples |
 
 Fill in `donor` whenever a donor gave more than one sample. The stability test divides the training samples by donor. If it does not know that two samples are from the same person, the gates look more stable than they are.
+
+A file with an entry in `control` takes no part in the training or the results. It is used to check the gates on the markers named there ([Checking the Gates](08_Checking_the_gates.html)):
+
+```
+filename,sample,gate.calculation,donor,batch,control
+S01.fcs,S01,TRUE,D1,batch1,
+FMO_CD39.fcs,FMO CD39,FALSE,D1,batch1,CD39
+unstimulated.fcs,Unstimulated,FALSE,D1,batch1,IFNg;IL-2;TNF
+```
+
+Leave `control` empty for unstimulated samples that you want to **compare** with stimulated ones. They are then ordinary samples of another group.
 
 ## Display scales
 

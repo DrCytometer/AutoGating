@@ -22,6 +22,14 @@
 #' \code{ap$worker.n > 1}, samples are gated in parallel through
 #' \code{\link[AutoSpectral]{create.parallel.lapply}}.
 #'
+#' With a list of models named by batch (\code{\link{define.gates.by.batch}}),
+#' each sample is gated with the model of its batch.
+#'
+#' Controls (\code{control} column of the experiment file) are not in the
+#' tables; the gates are checked with them (\code{\link{check.controls}}).  The
+#' combinations of markers chosen with \code{\link{add.combinations}} are counted
+#' in every sample.
+#'
 #' With \code{ap$time.qc}, the events acquired while the flow was disturbed
 #' are removed from each sample first (\code{\link{qc.time}}), so the root
 #' count and every frequency are of the events kept.
@@ -41,14 +49,17 @@
 #'     boundary, drift, flag and message.}
 #' }
 #' With \code{ap$time.qc}, the time QC summary of each sample is written to
-#' \code{ap$time.qc.filename} as well.
+#' \code{ap$time.qc.filename} as well, the check of the controls to
+#' \code{ap$control.filename} and the marker combinations to
+#' \code{ap$combination.filename}.
 #'
 #' With \code{ap$display.events} above 0, that many events of each sample are
 #' kept in \code{ap$statistics.dir/display_events}, so that populations can be
 #' drawn after the run (\code{\link{population.figure}}).
 #'
 #' @param fcs.setup Named list returned by \code{\link{setup.autogating}}.
-#' @param model Gating model with trained boundaries.
+#' @param model Gating model with trained boundaries, or a list of them named
+#'   by batch.
 #' @param ap Autogating parameter object returned by
 #'   \code{\link{get.autogating.param}}.
 #' @param keep.results Return the gating result of each sample, with the
@@ -66,7 +77,14 @@
 #'     \item{\code{population.table}, \code{medians}, \code{status}}{The
 #'       tables written to disk.}
 #'     \item{\code{model}}{The model as applied (boundaries in the data's
-#'       transforms).}
+#'       transforms); with one per batch, that of the first batch.}
+#'     \item{\code{models}, \code{batch}}{With one model per batch, the models
+#'       as applied and the batch of each sample; otherwise \code{NULL}.}
+#'     \item{\code{controls}}{Result of \code{\link{check.controls}}, or
+#'       \code{NULL} without controls.}
+#'     \item{\code{combinations}}{Counts of the marker combinations
+#'       (\code{\link{combination.table}}), or \code{NULL} when none were
+#'       chosen.}
 #'     \item{\code{display}}{Where the display events are and how they are
 #'       drawn: dir, files (named by sample), axes and param; \code{NULL}
 #'       when none are kept.}
@@ -84,23 +102,23 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
 
     transforms <- fcs.setup$ap$transform.params
     transforms <- transforms[ lengths( transforms ) > 0L ]
-    remapped <- remap.model( model, transforms )
-    model <- remapped$model
-    for ( msg in remapped$messages )
-        message( msg )
+    samples <- stained.samples( fcs.setup )
+    per.batch <- is.batch.models( model )
+    assigned <- sample.models( model, fcs.setup, samples )
+    models <- lapply( assigned$models, function( m ) {
+        remapped <- remap.model( m, transforms )
+        for ( msg in remapped$messages )
+            message( msg )
+        missing <- missing.gate.channels( remapped$model$gate.definitions, fcs.setup$fcs.marker )
+        if ( length( missing ) )
+            stop( sprintf( "Gate channels not in the data: %s", paste( missing, collapse = ", " ) ) )
+        remapped$model
+    } )
 
-    gate.defs <- model$gate.definitions
-    missing <- missing.gate.channels( gate.defs, fcs.setup$fcs.marker )
-    if ( length( missing ) )
-        stop( sprintf( "Gate channels not in the data: %s", paste( missing, collapse = ", " ) ) )
-
-    app <- model$application
-    reference <- model$trained.boundaries
     marker.channels <- c( fcs.setup$fcs.marker.lineage, fcs.setup$fcs.marker.activation )
     inverse <- fcs.setup$ap$transform.inv
     figures <- isTRUE( ap$figure.samples )
     qc.on <- isTRUE( ap$time.qc )
-    qc.channels <- time.qc.channels( fcs.setup )
     figure.dir <- ap$figure.dir %||% "figures"
     display.n <- as.integer( ap$display.events %||% 0L )
     display <- NULL
@@ -108,11 +126,10 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
         display.dir <- file.path( ap$statistics.dir, display.events.folder )
         dir.create( display.dir, recursive = TRUE, showWarnings = FALSE )
         display <- list( dir = normalizePath( ap$statistics.dir ),
-                         files = stats::setNames( sprintf( "sample_%04d.rds", seq_along( fcs.setup$fcs.sample ) ),
-                                                  fcs.setup$fcs.sample ),
+                         files = stats::setNames( sprintf( "sample_%04d.rds", seq_along( samples ) ), samples ),
                          axes = figure.axes( fcs.setup, ap ),
                          param = ap[ intersect( display.param, names( ap ) ) ] )
-        display.chans <- display.channels( gate.defs, reference )
+        display.chans <- unique( unlist( lapply( models, function( m ) display.channels( m$gate.definitions, m$trained.boundaries ) ) ) )
     }
 
 
@@ -120,19 +137,15 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
     # 1. Gate each sample
     # ==========================================================================
 
-    samples <- fcs.setup$fcs.sample
     tissue <- sample.tissue( fcs.setup )
     gate.sample <- function( s ) {
         message( sprintf( "Gating %s (%d of %d)", s, match( s, samples ), length( samples ) ) )
-        d <- read.sample.events( fcs.setup, s )
-        qc <- NULL
-        if ( qc.on ) {
-            q <- qc.time( d, qc.channels$signal, qc.channels$time, ap$time.qc.param,
-                          second.cut = s %in% ap$time.qc.second.cut )
-            d <- d[ q$keep, , drop = FALSE ]
-            qc <- cbind( sample = s, q$summary, stringsAsFactors = FALSE )
-        }
-        res <- run.gating( gate.defs, d, reference = reference,
+        m <- models[[ assigned$of.sample[[ s ]] ]]
+        gate.defs <- m$gate.definitions
+        app <- m$application
+        read <- clean.sample.events( fcs.setup, s, ap )
+        d <- read$data
+        res <- run.gating( gate.defs, d, reference = m$trained.boundaries,
                            modes = app$mode.per.gate, default.mode = app$default.mode,
                            drift.limit = app$drift.limit, drift.action = app$drift.action,
                            transforms = transforms, tissue = tissue[[ s ]], tail.fraction = app$tail.fraction )
@@ -157,7 +170,7 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
             saveRDS( display.record( gate.defs, res, d, display.chans, display.n, ap$seed %||% 0L ),
                      file.path( display.dir, display$files[[ s ]] ) )
         list( result = if ( keep.results ) res, populations = pt, medians = med, status = st,
-              time.qc = qc )
+              time.qc = read$time.qc, combinations = combination.table( m, res, s ) )
     }
 
     worker.n <- as.integer( ap$worker.n %||% 1L )
@@ -192,6 +205,7 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
     medians        <- stack( "medians" )
     status         <- stack( "status" )
     time.qc.tbl    <- if ( qc.on ) stack( "time.qc" )
+    combinations   <- stack( "combinations" )
 
     flagged <- if ( nrow( status ) ) status[ !is.na( status$flag ), , drop = FALSE ] else status
     if ( nrow( flagged ) )
@@ -217,9 +231,15 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
         if ( to.review )
             message( sprintf( "In %d sample(s) the signal still shifts after time QC; see review.time.qc().", to.review ) )
     }
+    if ( nrow( combinations ) )
+        utils::write.csv( combinations, file.path( ap$statistics.dir, ap$combination.filename %||% "marker_combinations.csv" ),
+                          row.names = FALSE )
     message( sprintf( "Statistics written to %s.", ap$statistics.dir ) )
     if ( figures )
         message( sprintf( "Gate figures of each sample written to %s.", figure.dir ) )
+
+    controls <- if ( length( fcs.setup$fcs.sample.control ) )
+        check.controls( fcs.setup, if ( per.batch ) models else models[[ 1L ]], ap )
 
     list(
         results          = if ( keep.results ) lapply( out, `[[`, "result" ),
@@ -227,7 +247,11 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
         medians          = medians,
         status           = status,
         time.qc          = time.qc.tbl,
-        model            = model,
+        model            = models[[ 1L ]],
+        models           = if ( per.batch ) models,
+        batch            = if ( per.batch ) stats::setNames( names( models )[ assigned$of.sample ], samples ),
+        controls         = controls,
+        combinations     = if ( nrow( combinations ) ) combinations,
         display          = display
     )
 }

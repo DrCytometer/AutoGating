@@ -8,7 +8,9 @@
 # set for and what the markers say of it, the sign written between the markers of
 # a channel that carries several, and their tissues, with the files they
 # were set for and what the file names say of them, and the decisions on second
-# cuts of time QC, with the folder they were made for.  Every change to the model
+# cuts of time QC, with the folder they were made for.  The gates calculated in
+# each batch belong to the model they were made from, and are dropped when it
+# changes.  Every change to the model
 # calculates the gates without a stored boundary on the training events; the
 # previous models are kept for Undo.
 
@@ -16,7 +18,7 @@
 # and transforms are taken up when the experiment is loaded.
 gating.engine <- function( note, saved = list() ) {
     rv <- reactiveValues( fcs.setup = NULL, ap = NULL, ts = NULL, model = NULL, result = NULL,
-                          history = list(), selected = NULL, proposals = NULL,
+                          batch.models = NULL, history = list(), selected = NULL, proposals = NULL,
                           species = saved$setup$species %||% "human", species.for = saved$setup$species.for,
                           detected = NULL, tissue = unlist( saved$setup$tissue ), tissue.for = unlist( saved$setup$tissue.for ),
                           named.tissues = NULL, second.cuts = saved$second.cuts, separator = saved$setup$separator %||% "_" )
@@ -64,6 +66,8 @@ gating.engine <- function( note, saved = list() ) {
         # A model made from marker names is checked with its own populations
         # when all of it is trained; single gates are calculated as they are set.
         check <- isTRUE( model$metadata$backgating ) && length( model$trained.boundaries ) == 0L
+        untrained <- setdiff( names( gates.by.name( model$gate.definitions ) ), names( model$trained.boundaries ) )
+        model$gate.definitions <- without.control.thresholds( model$gate.definitions, untrained )
         result <- withProgress( message = if ( check ) "Calculating and checking gates" else "Calculating gates", value = 0.5, {
             if ( check ) {
                 checked <- backgate( model, rv$ts$data, borrow.below = rv$ap$borrow.below %||% 0L, tissue = rv$ts$tissue )
@@ -74,10 +78,14 @@ gating.engine <- function( note, saved = list() ) {
                                      transforms = model$transforms, borrow.below = rv$ap$borrow.below %||% 0L, tissue = rv$ts$tissue,
                                      tail.fraction = model$application$tail.fraction )
         } )
+        set <- apply.control.thresholds( model, result, untrained, rv$fcs.setup, rv$ap, rv$ts )
+        model <- set$model
+        result <- set$result
         model <- suppressMessages( flag.dependents( flag.one.sided( record.training( model, result, rv$ts ), result, rv$ts$data ) ) )
         if ( history && !is.null( rv$model ) )
             rv$history <- c( utils::tail( rv$history, 19L ), list( rv$model ) )
         rv$model <- model
+        rv$batch.models <- NULL
         rv$result <- with.flags( result, model )
         if ( !( ( rv$selected %||% "" ) %in% names( gates.by.name( model$gate.definitions ) ) ) ) rv$selected <- NULL
         for ( g in names( result$status ) ) {

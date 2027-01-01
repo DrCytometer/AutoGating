@@ -1,19 +1,19 @@
 # data_page.R
 #
 # Data page: the experiment.  Choosing the folder of FCS files fills in one
-# row per file (sample, training or not, donor, batch, group) and one row per
+# row per file (sample, training or not, donor, batch, group, control) and one row per
 # channel (dye, antigen, type); both tables can be corrected here or opened
 # from CSV files, and are saved as the experiment and panel CSV files that
 # setup.autogating() reads.
 
-experiment.columns <- c( "filename", "sample", "gate.calculation", "donor", "batch", "Group" )
+experiment.columns <- c( "filename", "sample", "gate.calculation", "donor", "batch", "Group", "control" )
 
 # FCS files of a folder and its subfolders as an experiment table.
 experiment.from.folder <- function( dir ) {
     files <- sort( list.files( dir, pattern = "\\.fcs$", ignore.case = TRUE, recursive = TRUE ) )
     if ( length( files ) == 0L ) stop( sprintf( "No FCS files in %s or its subfolders.", dir ), call. = FALSE )
     data.frame( filename = files, sample = make.unique( sub( "\\.fcs$", "", basename( files ), ignore.case = TRUE ), sep = "_" ),
-                gate.calculation = TRUE, donor = "", batch = "", Group = "", stringsAsFactors = FALSE )
+                gate.calculation = TRUE, donor = "", batch = "", Group = "", control = "", stringsAsFactors = FALSE )
 }
 
 # Experiment CSV with the columns the page edits.
@@ -23,7 +23,7 @@ read.experiment.table <- function( file ) {
         stop( "The experiment CSV needs the columns filename and sample.", call. = FALSE )
     tbl$gate.calculation <- if ( is.null( tbl$gate.calculation ) ) TRUE else as.logical( tbl$gate.calculation ) %in% TRUE
     for ( col in setdiff( experiment.columns, names( tbl ) ) ) tbl[[ col ]] <- rep( "", nrow( tbl ) )
-    for ( col in c( "sample", "donor", "batch", "Group" ) ) {
+    for ( col in c( "sample", "donor", "batch", "Group", "control" ) ) {
         tbl[[ col ]] <- as.character( tbl[[ col ]] )
         tbl[[ col ]][ is.na( tbl[[ col ]] ) ] <- ""
     }
@@ -32,7 +32,7 @@ read.experiment.table <- function( file ) {
 
 # The table to save: optional columns nobody filled in are left out.
 experiment.to.save <- function( tbl ) {
-    empty <- vapply( c( "donor", "batch", "Group" ), function( col ) !any( nzchar( tbl[[ col ]] ) ), logical( 1 ) )
+    empty <- vapply( c( "donor", "batch", "Group", "control" ), function( col ) !any( nzchar( tbl[[ col ]] ) ), logical( 1 ) )
     tbl[ , setdiff( names( tbl ), names( empty )[ empty ] ), drop = FALSE ]
 }
 
@@ -56,7 +56,8 @@ experiment.problems <- function( experiment, panel ) {
         if ( anyDuplicated( experiment$sample ) )
             out <- c( out, sprintf( "Two files have the sample name '%s'.", experiment$sample[ anyDuplicated( experiment$sample ) ] ) )
         if ( any( !nzchar( trimws( experiment$sample ) ) ) ) out <- c( out, "A sample has no name." )
-        if ( !any( experiment$gate.calculation ) ) out <- c( out, "No sample is marked for training: every sample will be used." )
+        if ( length( experiment$control ) && all( nzchar( experiment$control ) ) ) out <- c( out, "Every sample is a control." )
+        if ( !any( experiment$gate.calculation & !nzchar( experiment$control %||% "" ) ) ) out <- c( out, "No sample is marked for training: every sample will be used." )
     }
     if ( is.null( panel ) || !nrow( panel ) ) out <- c( out, "No panel: choose the folder of FCS files or a panel CSV." ) else {
         if ( anyDuplicated( panel$antigen ) )
@@ -95,6 +96,7 @@ data.page.ui <- function( id, saved = NULL ) {
                   "Choose the folder of FCS files: its files and channels fill the two tables. Existing CSV files at the paths above are opened instead.",
                   "Samples marked for training are pooled to calculate the gates; every sample is gated on the Run page.",
                   "Give donors when a donor has more than one sample or to test how far the gates depend on the donors (Train page). The group is used on the Results page.",
+                  "Control for marks a control file: a sample stained without one antibody (FMO), or not stimulated. Give the markers it is negative for, separated by \";\", such as CD39 or IFNg;IL-2. Controls take no part in the training or the results; they check the gates on the Train page.",
                   "Load the experiment saves changed tables to the two CSV files and reads the training samples. The scale of each channel is fitted to its events, unless a transformation CSV is given." ) ),
          div( class = "ag-main",
               page.card( "Samples",
@@ -109,7 +111,8 @@ data.page.ui <- function( id, saved = NULL ) {
                                        selectInput( ns( "set_training" ), "Training", c( "(keep)" = "", "yes", "no" ), width = "100%" ),
                                        textInput( ns( "set_donor" ), "Donor", placeholder = "(keep)", width = "100%" ),
                                        textInput( ns( "set_batch" ), "Batch", placeholder = "(keep)", width = "100%" ),
-                                       textInput( ns( "set_group" ), "Group", placeholder = "(keep)", width = "100%" ) ),
+                                       textInput( ns( "set_group" ), "Group", placeholder = "(keep)", width = "100%" ),
+                                       textInput( ns( "set_control" ), "Control for", placeholder = "(keep), e.g. CD39", width = "100%" ) ),
                                   div( class = "editor-apply-row",
                                        actionButton( ns( "apply_samples" ), "Apply to selected rows", class = "btn-ag-primary btn-inline" ),
                                        hint( "Double-click a cell to change one value." ) ) ) ) ),
@@ -201,6 +204,7 @@ data.page.server <- function( id, engine, cytometer, saved = NULL, kept = NULL )
             e <- input$samples_cell_edit
             col <- names( tables$experiment )[ e$col + 1L ]
             tables$experiment[ e$row, col ] <- trimws( e$value )
+            if ( col == "control" && nzchar( trimws( e$value ) ) ) tables$experiment$gate.calculation[ e$row ] <- FALSE
             tables$changed.experiment <- TRUE
         } )
         observeEvent( input$panel_cell_edit, {
@@ -213,11 +217,12 @@ data.page.server <- function( id, engine, cytometer, saved = NULL, kept = NULL )
             i <- input$samples_rows_selected
             tbl <- tables$experiment
             if ( nzchar( input$set_training ) ) tbl$gate.calculation[ i ] <- input$set_training == "yes"
-            for ( col in c( donor = "set_donor", batch = "set_batch", Group = "set_group" ) ) {
+            for ( col in c( donor = "set_donor", batch = "set_batch", Group = "set_group", control = "set_control" ) ) {
                 v <- trimws( input[[ col ]] )
-                if ( nzchar( v ) ) tbl[ i, c( set_donor = "donor", set_batch = "batch", set_group = "Group" )[[ col ]] ] <- v
+                if ( nzchar( v ) ) tbl[ i, c( set_donor = "donor", set_batch = "batch", set_group = "Group", set_control = "control" )[[ col ]] ] <- v
                 updateTextInput( session, col, value = "" )
             }
+            tbl$gate.calculation[ nzchar( tbl$control ) ] <- FALSE
             updateSelectInput( session, "set_training", selected = "" )
             tables$experiment <- tbl
             tables$changed.experiment <- TRUE
@@ -285,6 +290,8 @@ data.page.server <- function( id, engine, cytometer, saved = NULL, kept = NULL )
             fs <- rv$fcs.setup
             lines <- if ( is.null( fs ) ) "No experiment loaded yet." else c(
                 sprintf( "Samples:          %d (%d for training)", fs$fcs.sample.n, length( rv$ts$samples ) ),
+                if ( length( fs$fcs.sample.control ) ) sprintf( "Controls:         %s", paste( sprintf( "%s (%s)", names( fs$fcs.sample.control ),
+                    vapply( fs$fcs.sample.control, paste, "", collapse = ", " ) ), collapse = "; " ) ),
                 sprintf( "Donors:           %d in the training samples", length( unique( rv$ts$donor ) ) ),
                 sprintf( "Training events:  %s", format( length( rv$ts$rows ), big.mark = "," ) ),
                 sprintf( "Channels:         %d", ncol( fs$fcs.expr.data ) ),

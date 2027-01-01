@@ -33,13 +33,14 @@ it).}
 \value{
 List named by key of lists with events (matrix with the channels
 of the gate), fractions (share of the pooled events in each population
-of the gate) and samples (those with events); \code{NULL} for a
-population without events.
+of the gate), samples (those with events) and, in a run with gates for
+each batch, batch; \code{NULL} for a population without events.
 }
 \description{
 The display events of each population's parent population, pooled over
 the samples with an equal share of each (a seeded subsample).  The events
-of a sample are read once for all populations.
+of a sample are read once for all populations.  In a run with gates for each
+batch, the samples of one batch are pooled (\code{\link{drawn.batch}}).
 }
 \details{
 Events of the parents of populations, pooled over samples

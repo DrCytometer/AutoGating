@@ -2,7 +2,8 @@
 #
 # Train page: the training samples and events the gates are calculated on,
 # recalculation of every gate, the strictness of the tail thresholds, the test of how far each gate depends on the
-# donors, and a figure of every gate.
+# donors, the gates of each batch, the check with the control files, the marker
+# combinations to count, and a figure of every gate.
 
 strictness.choices <- c( "0.01% (default, strictest)" = 1e-4, "0.1%" = 1e-3, "1%" = 1e-2, "5% (loosest)" = 5e-2 )
 
@@ -33,6 +34,9 @@ train.page.ui <- function( id ) {
               page.card( textOutput( ns( "title" ), inline = TRUE ), dot = "dot-green", table.frame( ns( "gates" ) ) ),
               conditionalPanel( "output.tested", ns = ns,
                                 page.card( "Dependence on the donors", dot = "dot-amber", table.frame( ns( "stability_table" ) ) ) ),
+              batch.card.ui( ns( "batches" ) ),
+              control.card.ui( ns( "controls" ) ),
+              combination.card.ui( ns( "combinations" ) ),
               page.card( "Figures", dot = "dot-violet", uiOutput( ns( "gallery" ) ) ) )
     )
 }
@@ -40,6 +44,9 @@ train.page.ui <- function( id ) {
 train.page.server <- function( id, engine ) {
     moduleServer( id, function( input, output, session ) {
         rv <- engine$rv
+        batch.card.server( "batches", engine )
+        control.card.server( "controls", engine )
+        combination.card.server( "combinations", engine )
         folder <- tempfile( "training_figures_" )
         dir.create( folder )
         resource <- paste0( "ag-training-", gsub( "[^A-Za-z0-9]", "", session$token ) )

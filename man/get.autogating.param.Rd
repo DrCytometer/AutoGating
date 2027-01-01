@@ -30,6 +30,8 @@ get.autogating.param(
   time.qc.filename = "time_qc.csv",
   time.qc.second.cut = character(0),
   sample.qc.filename = "sample_qc.csv",
+  control.filename = "control_check.csv",
+  combination.filename = "marker_combinations.csv",
   seed = 20180101L,
   worker.n = 1L
 )
@@ -140,6 +142,15 @@ then of the events kept.  Default \code{FALSE}.}
 \item{sample.qc.filename}{Character.  Filename (within
 \code{statistics.dir}) for the QC of each sample written by
 \code{\link{sample.qc}}.  Default \code{"sample_qc.csv"}.}
+
+\item{control.filename}{Character.  Filename (within
+\code{statistics.dir}) of the check of the gates with the control files
+(\code{\link{check.controls}}).  Default \code{"control_check.csv"}.}
+
+\item{combination.filename}{Character.  Filename (within
+\code{statistics.dir}) of the counts of the marker combinations
+(\code{\link{add.combinations}}).  Default
+\code{"marker_combinations.csv"}.}
 
 \item{seed}{Integer.  Random seed of the training subsample.
 Default \code{20180101L}.}

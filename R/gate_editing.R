@@ -234,7 +234,11 @@ gate.from.form <- function( v, old = NULL ) {
                 gp[[ key ]] <- if ( identical( shape, "sloped" ) ) "sloped"
                     else if ( !is.null( gp[[ key ]] ) ) "straight" else NULL
             }
+            from.control <- paste0( "from.control.", axis )
+            before <- gp[[ paste0( "fixed.threshold.", axis ) ]]
             set( paste0( "fixed.threshold.", axis ), v[[ paste0( "fixed.threshold.", axis ) ]] )
+            # A threshold changed by hand no longer comes from a control.
+            if ( !isTRUE( all.equal( before, gp[[ paste0( "fixed.threshold.", axis ) ]], tolerance = 1e-4 ) ) ) gp[[ from.control ]] <- NULL
             src <- v[[ paste0( "replicate.", axis ) ]] %||% ""
             gp[[ paste0( "replicate.", axis ) ]] <- if ( identical( algo, "replicate" ) ) {
                 if ( startsWith( src, "gate:" ) ) list( gate = substring( src, 6L ) )
@@ -418,7 +422,7 @@ put.gate <- function( model, gate.def, old.name = NULL, mode = NULL ) {
     defs[[ i ]] <- gate.def
     ordered.gate.defs( defs )
     model$gate.definitions <- defs
-    model
+    renamed.combinations( model, rename.key )
 }
 
 
@@ -463,7 +467,8 @@ drop.gate <- function( model, name ) {
 #' @param result Gating result on the events shown, or \code{NULL}.
 #'
 #' @return \code{data.frame} with number, gate, type, parent, channels,
-#'   algorithm ("manual" for a manual threshold), populations (with \% of
+#'   algorithm ("manual" for a manual threshold, "control" for one taken from a
+#'   control), populations (with \% of
 #'   parent), tail.fraction (as text: the tail fraction of each threshold that
 #'   depends on one, marked "own" where the gate sets it), mode and status, in
 #'   hierarchy order.
@@ -486,7 +491,8 @@ gate.table <- function( model, result = NULL ) {
             if ( is.numeric( f ) && length( f ) == 1L ) sprintf( "%s %.1f%%", p, 100 * f ) else p
         }, character( 1 ) )
         shown <- function( axis ) {
-            if ( has.value( eff$gate.param[[ paste0( "fixed.threshold.", axis ) ]] ) ) "manual"
+            if ( has.value( eff$gate.param[[ paste0( "fixed.threshold.", axis ) ]] ) )
+                if ( has.value( eff$gate.param[[ paste0( "from.control.", axis ) ]] ) ) "control" else "manual"
             else axis.algorithm( eff, axis )
         }
         algo <- if ( identical( eff$gate.type, "2dsep" ) ) paste( shown( "x" ), shown( "y" ), sep = " / " )

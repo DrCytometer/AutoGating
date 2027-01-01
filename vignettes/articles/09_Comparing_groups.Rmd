@@ -125,6 +125,24 @@ stats <- differential.statistics( gating, samples, group.column = "group", refer
 
 True concentrations (cells per microlitre) need counting beads or a known volume.
 
+## Combinations of markers
+
+T cells that make several cytokines at once often behave differently from those that make one. The run can count every combination of two to eight markers on the same parent population, for example the eight combinations of IFNg, IL-2 and TNF. Choose them before the run:
+
+```{r}
+model  <- add.combinations( model, c( "IFNg+ CD8/IFNg+ CD8", "IL-2+ CD8/IL-2+ CD8", "TNF+ CD8/TNF+ CD8" ), name = "CD8" )
+gating <- run.autogating( fcs.setup, model, ap )
+
+stats  <- combination.statistics( gating, samples, group.column = "group", reference = "control" )
+combination.figure( gating, setNames( samples$group, samples$sample ), name = "CD8", stats = stats )
+```
+
+Populations are written as gate and population, as in the first column of the table of percentages. Each marker needs a gate of its own below the same parent, which is what gates built from marker names have. In the app, choose the markers in the **Marker combinations** card of the Train page. The Results page shows the figure and tests the combinations with the other statistics.
+
+![Cytokines of stimulated lymph node CD8 T cells from three control and three scurfy mice, which lack regulatory T cells. Each dot is a mouse, each bar the median. The star marks combinations that differ. Data: Burton, Dooley and Liston, doi:10.5281/zenodo.25788352.](figures/Statistics/marker_combinations.png){width=80%}
+
+Every cell is in exactly one combination, so the shares add up to 100%. When one rises, others have to fall. Read the combinations of a parent together, not one by one.
+
 ## ANOVA: what explains the variation?
 
 An analysis of variance (ANOVA) looks at all columns of the sample table together: the group, the person, and each covariate such as batch or age. Set `run.variance = TRUE`, or tick **ANOVA: what explains the variation** below **Counts too** on the Results page. For every population and marker median it gives:

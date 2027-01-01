@@ -57,7 +57,9 @@ events in each population; then a dot and violin plot of the value of
 each sample.  The events come from the display events kept by
 \code{\link{run.autogating}}; without them only the dot and violin plot
 is made.  Boundaries recalculated on a sample are not shown: the figure
-has the boundary stored in the model.
+has the boundary stored in the model.  In a run with gates for each batch,
+the biplots show the events and the gate of one batch, named in the
+subtitle; the dot and violin plot has the samples of all batches.
 }
 \details{
 Compare one population between groups

@@ -67,6 +67,15 @@ results.page.ui <- function( id ) {
                          table.frame( ns( "populations" ), "ag-clickable" ) ),
               page.card( textOutput( ns( "flag_title" ), inline = TRUE ), dot = "dot-amber", table.frame( ns( "flags" ), "ag-resizable-short" ) ),
               page.card( "Samples", dot = "dot-violet", table.frame( ns( "qc" ), "ag-resizable-short" ) ),
+              conditionalPanel( "output.has_controls", ns = ns,
+                                page.card( "Cells of the controls above the gates", dot = "dot-amber", table.frame( ns( "controls" ), "ag-resizable-short" ),
+                                           hint( control.hint ) ) ),
+              conditionalPanel( "output.has_combinations", ns = ns,
+                                page.card( "Marker combinations", dot = "dot-green",
+                                           div( class = "ag-form-row", selectInput( ns( "combination" ), "Combinations", NULL, width = "320px" ) ),
+                                           plotOutput( ns( "combination_figure" ), height = "auto" ),
+                                           table.frame( ns( "combination_table" ), "ag-resizable-short" ),
+                                           hint( "% of the parent population in each sample. Every cell is in one combination. The colours are the groups of the group column; run the statistics to test the combinations too." ) ) ),
               conditionalPanel( "output.has_figures", ns = ns,
                                 page.card( "Gate figures", dot = "dot-violet",
                                            div( class = "ag-form-row",
@@ -163,6 +172,34 @@ results.page.server <- function( id, engine, run.dir, open.population = function
                                      `% viable` = percent( q$fraction.viable ), `% usable` = percent( q$fraction.usable ), flag = q$flag, check.names = FALSE ) )
         } )
 
+        # ---- Controls and marker combinations ----
+        output$has_controls <- reactive( NROW( result()$gating$controls ) > 0L )
+        output$controls <- DT::renderDT( { req( gating()$controls ); control.table( gating()$controls ) } )
+        output$has_combinations <- reactive( NROW( result()$gating$combinations ) > 0L )
+        observeEvent( result(), updateSelectInput( session, "combination", choices = unique( result()$gating$combinations$gate ) ) )
+        output$combination_figure <- renderPlot( {
+            req( gating()$combinations, input$combination %in% gating()$combinations$gate )
+            samples <- unique( gating()$combinations$sample )
+            tbl <- sample.table()
+            group <- as.character( if ( nzchar( input$group %||% "" ) ) tbl[[ input$group ]] else "All samples" )
+            groups <- stats::setNames( rep_len( group, nrow( tbl ) ), tbl$sample )[ samples ]
+            groups <- groups[ !is.na( groups ) & nzchar( groups ) ]
+            validate( need( length( groups ) > 0L, "No sample of this run has a group." ) )
+            tested <- compared()
+            combination.figure( gating(), groups, sort( unique( groups ) ), input$combination,
+                                if ( identical( tested$mode, "groups" ) && identical( tested$choices$group.column, input$group ) ) list( frequencies = tested$stats$combinations ) )
+        }, res = 88, height = function() {
+            d <- result()$gating$combinations
+            120 + 30 * max( 1L, length( unique( d$population[ d$gate == ( input$combination %||% "" ) ] ) ) )
+        } )
+        output$combination_table <- DT::renderDT( {
+            d <- gating()$combinations
+            req( d, input$combination )
+            d <- d[ d$gate == input$combination, , drop = FALSE ]
+            wide <- tapply( round( 100 * d$fraction.of.parent, 3 ), list( factor( d$population, unique( d$population ) ), factor( d$sample, unique( d$sample ) ) ), sum )
+            plain.table( data.frame( combination = rownames( wide ), wide, check.names = FALSE ), options = list( scrollX = TRUE ) )
+        } )
+
         # ---- Gate figures ----
         figure.files <- reactive( {
             if ( is.null( result() ) ) return( character( 0 ) )
@@ -254,6 +291,17 @@ results.page.server <- function( id, engine, run.dir, open.population = function
             unlink( list.files( out, "\\.(png|csv|rds)$", full.names = TRUE ) )
             dir.create( out, showWarnings = FALSE )
             file.copy( list.files( fresh, full.names = TRUE ), out )
+            # The marker combinations go through the same test.
+            if ( !is.null( gating()$combinations ) ) {
+                apart <- file.path( fresh, "combinations" )
+                own <- utils::modifyList( shared, list( run.markers = FALSE, run.counts = FALSE, output.dir = apart ) )
+                own[[ 1L ]]$population.table <- gating()$combinations
+                tested <- tryCatch( if ( along ) do.call( trend.statistics, c( own, list( min.r2 = input$min_r2, call = input$call ), trend() ) ) else
+                    do.call( differential.statistics, c( own, list( fc.threshold = input$fc ), groups() ) ),
+                    error = function( e ) { message( sprintf( "Marker combinations not tested: %s", conditionMessage( e ) ) ); NULL } )
+                stats$combinations <- tested$frequencies
+                file.copy( list.files( apart, full.names = TRUE ), file.path( out, paste0( "combination_", list.files( apart ) ) ) )
+            }
             for ( text in stats$notes ) message( text )
             found <- list( mode = input$mode, stats = stats, choices = if ( along ) trend() else groups(),
                            files = file.path( "comparison", list.files( out, "\\.png$" ) ) )
@@ -261,7 +309,7 @@ results.page.server <- function( id, engine, run.dir, open.population = function
             compared( found )
         } ) )
         output$compared <- reactive( !is.null( compared() ) )
-        for ( name in c( "has_figures", "compared" ) ) outputOptions( output, name, suspendWhenHidden = FALSE )
+        for ( name in c( "has_figures", "compared", "has_controls", "has_combinations" ) ) outputOptions( output, name, suspendWhenHidden = FALSE )
         along <- reactive( identical( compared()$mode, "trend" ) )
         output$statistics_title <- renderText( {
             s <- compared()$stats
@@ -270,6 +318,7 @@ results.page.server <- function( id, engine, run.dir, open.population = function
         observeEvent( compared(), {
             s <- compared()$stats
             have <- c( "Population frequencies" = "frequencies", if ( !is.null( s$counts ) ) c( Counts = "counts" ), if ( !is.null( s$markers ) ) c( "Marker medians" = "markers" ),
+                       if ( !is.null( s$combinations ) ) c( "Marker combinations" = "combinations" ),
                        if ( !is.null( s$variance$frequencies ) ) c( "ANOVA: what explains the variation" = "variance" ) )
             updateRadioButtons( session, "table", choices = have, selected = if ( isTRUE( input$table %in% have ) ) input$table else "frequencies", inline = TRUE )
             plots <- if ( along() ) c( "Volcano plot" = "volcano", "Fitted curves" = "map", "Shape patterns" = "patterns" ) else
@@ -293,7 +342,7 @@ results.page.server <- function( id, engine, run.dir, open.population = function
             x[ order( x$P.Value ), , drop = FALSE ]
         } )
         key.of <- function( row ) if ( "population" %in% names( row ) ) row$population else row$feature
-        open.row <- function( row ) if ( nrow( row ) == 1L )
+        open.row <- function( row ) if ( nrow( row ) == 1L && input$table != "combinations" )
             choose( key.of( row ), if ( input$table == "markers" ) row$channel, if ( input$table == "counts" ) "events" else "percent" )
         output$tests <- DT::renderDT( {
             x <- tests()
@@ -317,6 +366,7 @@ results.page.server <- function( id, engine, run.dir, open.population = function
         picture <- reactive( {
             req( test(), input$plot )
             words <- list( frequencies = c( "Difference (log2 odds ratio)", "log2 odds\nratio" ), counts = c( "Difference (log2 ratio)", "log2\nratio" ),
+                           combinations = c( "Difference (log2 odds ratio)", "log2 odds\nratio" ),
                            markers = c( "Difference in median (display scale)", "Difference" ) )[[ input$table ]]
             if ( along() ) switch( input$plot, map = trajectory.figure( test() ), patterns = pattern.figure( test() ), trend.volcano.figure( test() ) ) else
                 switch( input$plot, map = effect.map( test(), words[ 2L ] ), volcano.figure( test(), words[ 1L ] ) )

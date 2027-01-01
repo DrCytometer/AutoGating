@@ -20,7 +20,9 @@ utils::globalVariables( c(
     "PC1", "PC2", "label.x", "label.y", "label", "false.positive", "true.positive", "model", "direction", "n.features", "AUC",
     "actual", "predicted", "how", "selection",
     # enrichment figures
-    "immune_state", "NES", "leading.share", "ringed", "signed", "colour"
+    "immune_state", "NES", "leading.share", "ringed", "signed", "colour",
+    # marker combinations
+    "n.positive"
 ) )
 
 # Null default: a unless it is NULL, else b (the same as base R 4.4.0 and

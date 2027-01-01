@@ -79,8 +79,9 @@ run.parameters <- function( ap, inputs, options ) {
     args <- list( data.dir = normalizePath( ap$data.dir ) )
     args <- c( args, inputs )
     defaults <- formals( get.autogating.param )
-    # The training events are not used again, so few are read.
-    options$events.per.sample <- 1000L
+    # The training events are not used again, so few are read; the check of the
+    # controls compares them with the training samples.
+    if ( is.null( options$events.per.sample ) ) options$events.per.sample <- 1000L
     keep <- setdiff( names( defaults ), c( "cytometer", names( args ), names( options ), "model.filename", "population.gates.filename",
                                            "activation.gates.filename", "compensation.filename", "transformation.filename",
                                            "figure.dir", "statistics.dir" ) )
@@ -92,8 +93,9 @@ run.parameters <- function( ap, inputs, options ) {
     list( cytometer = cytometer, args = args, other = ap[ other ] )
 }
 
-# The run as an R script that also works without the app.
-run.script <- function( dir, parameters ) {
+# The run as an R script that also works without the app.  `models`: the model
+# files, relative to the run folder, named by batch where each batch has its own.
+run.script <- function( dir, parameters, models = "run_inputs/model.agmodel" ) {
     code <- function( x ) paste( deparse( x, width.cutoff = 500L ), collapse = "\n" )
     args <- parameters$args
     lines <- sprintf( "    %s = %s", names( args ), vapply( args, code, character( 1 ) ) )
@@ -109,9 +111,11 @@ run.script <- function( dir, parameters ) {
        paste0( c( sprintf( "    %s", code( parameters$cytometer ) ), lines ), c( rep( ",", length( lines ) ), " )" ) ),
        if ( length( other ) ) sprintf( "ap$%s <- %s", names( other ), vapply( other, code, character( 1 ) ) ),
        "",
-       "# Every sample of the experiment, gated with the model.",
+       if ( is.null( names( models ) ) ) "# Every sample of the experiment, gated with the model." else
+           "# Every sample of the experiment, gated with the model of its batch.",
        "fcs.setup <- setup.autogating( ap )",
-       "model     <- read.agmodel( \"run_inputs/model.agmodel\", fcs.setup$fcs.panel )",
+       if ( is.null( names( models ) ) ) sprintf( "model     <- read.agmodel( %s, fcs.setup$fcs.panel )", code( models ) ) else
+           sprintf( "model     <- lapply( %s, read.agmodel, panel = fcs.setup$fcs.panel )", code( models ) ),
        "gating    <- run.autogating( fcs.setup, model, ap )",
        "",
        "# Share of removed and viable events per sample.",
@@ -124,6 +128,7 @@ run.script <- function( dir, parameters ) {
 # Writes the inputs and the script to the run folder and starts the script in
 # a process that outlives this one (cleanup = FALSE).
 # On macOS the computer is kept from idle sleep while it runs.
+# `model`: the model, or a list of one for each batch.
 start.run <- function( dir, model, fcs.setup, ap, options ) {
     inputs <- file.path( dir, "run_inputs" )
     dir.create( inputs, recursive = TRUE, showWarnings = FALSE )
@@ -137,9 +142,17 @@ start.run <- function( dir, model, fcs.setup, ap, options ) {
     if ( !is.null( ap$compensation.filename ) ) files$compensation.filename <- copy( ap$compensation.filename, "compensation.csv" )
     write.transformation.csv( fcs.setup, file.path( inputs, "transformation.csv" ) )
     files$transformation.filename <- "run_inputs/transformation.csv"
-    write.agmodel( model, file.path( inputs, "model.agmodel" ), fcs.setup$fcs.panel )
+    unlink( list.files( inputs, "\\.agmodel$", full.names = TRUE ) )
+    if ( is.batch.models( model ) ) {
+        models <- stats::setNames( sprintf( "run_inputs/model_batch_%d.agmodel", seq_along( model ) ), names( model ) )
+        for ( b in names( model ) ) write.agmodel( model[[ b ]], file.path( dir, models[[ b ]] ), fcs.setup$fcs.panel )
+    } else {
+        models <- "run_inputs/model.agmodel"
+        write.agmodel( model, file.path( dir, models ), fcs.setup$fcs.panel )
+    }
+    if ( length( fcs.setup$fcs.sample.control ) ) options$events.per.sample <- ap$events.per.sample
     script <- file.path( dir, run.script.file )
-    writeLines( run.script( dir, run.parameters( ap, files, options ) ), script )
+    writeLines( run.script( dir, run.parameters( ap, files, options ), models ), script )
 
     log <- file.path( dir, run.log.file )
     unlink( c( log, file.path( dir, run.result.file ) ) )
@@ -185,6 +198,7 @@ run.page.ui <- function( id ) {
               actionButton( ns( "stop" ), "Stop the run", class = "btn-tool-danger btn-sidebar-tool" ),
               page.instructions(
                   "Every sample of the experiment is gated on all of its events with the gates as they stand when you press Start.",
+                  "When the gates were calculated in each batch on the Train page, every sample is gated with the gates of its batch. The control files check the gates and are left out of the results.",
                   "Each new run gets its own folder. Its run_autogating.R makes the same run from R or a terminal, without the app.",
                   "The run goes on in its own R process: closing the app or the browser does not stop it. Open its folder again to follow it.",
                   "On a Mac the computer is kept from idle sleep during the run; closing the lid still puts it to sleep." ) ),
@@ -259,7 +273,9 @@ run.page.server <- function( id, engine, run.dir, saved = NULL, kept = NULL ) {
             flagged <- names( Filter( function( s ) has.value( s$flag ), rv$result$status ) )
             drawn <- sum( vapply( engine$defs(), function( g ) identical( g$algorithm, "imported" ), logical( 1 ) ) )
             paste( c( sprintf( "Folder of FCS files:  %s", rv$ap$data.dir ),
-                      sprintf( "Samples:              %d", rv$fcs.setup$fcs.sample.n ),
+                      sprintf( "Samples:              %d%s", length( stained.samples( rv$fcs.setup ) ),
+                               if ( length( rv$fcs.setup$fcs.sample.control ) ) sprintf( " and %d control(s)", length( rv$fcs.setup$fcs.sample.control ) ) else "" ),
+                      if ( !is.null( rv$batch.models ) ) sprintf( "Gates of each batch:  %s", paste( names( rv$batch.models ), collapse = ", " ) ),
                       sprintf( "Gates:                %d%s", length( engine$defs() ), if ( drawn ) sprintf( " (%d applied as drawn)", drawn ) else "" ),
                       if ( length( flagged ) ) sprintf( "Flagged gates:        %s", paste( flagged, collapse = ", " ) ),
                       if ( length( without.boundary() ) ) sprintf( "Without a boundary:   %s", paste( without.boundary(), collapse = ", " ) ) ),
@@ -284,7 +300,7 @@ run.page.server <- function( id, engine, run.dir, saved = NULL, kept = NULL ) {
             workers <- input$workers
             options <- list( figure.samples = isTRUE( input$figures ), time.qc = isTRUE( input$time_qc ),
                              worker.n = if ( isTRUE( workers >= 1 ) ) as.integer( workers ) else 1L )
-            proc <- start.run( d, rv$model, rv$fcs.setup, rv$ap, options )
+            proc <- start.run( d, rv$batch.models %||% rv$model, rv$fcs.setup, rv$ap, options )
             run.dir( d )
             state( run.state( d ) )
             remember.run( d )

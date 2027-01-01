@@ -32,7 +32,7 @@ The pages run from left to right in the order of the work. The black panel on th
 ![The Data page.](figures/App/data.png){width=100%}
 
 1. Choose the **folder of FCS files**. One row per file and one row per channel appear.
-2. In **Samples**, say which samples to train on, and fill in donor, batch and group. Select several rows to change them together. Double-click a cell to change one value.
+2. In **Samples**, say which samples to train on, and fill in donor, batch and group. Select several rows to change them together. Double-click a cell to change one value. If you have FMO or unstimulated files, fill in **Control for** with the markers each is negative for. They then check the gates and take no part in the training.
 3. In **Panel**, check the marker of each channel and its type: `lineage` for markers that define populations, `activation` for markers you want to measure on them.
 4. Press **Load the experiment**.
 5. If you ticked **time QC**, a card appears for samples whose signal keeps jumping. Time QC keeps such jumps because they look usual for the file. Press **Check every sample** to list them, each with a proposed second cut in amber. Choose **Make the second cut** or **Keep these events** for each, then press **Use the decisions**.
@@ -102,6 +102,12 @@ Gates are calculated as soon as they are made. Press **Calculate every gate** af
 
 **Test the gates between donors** shows which gates depend on who was in the training. **Draw every gate** shows all figures together. See [Checking the Gates](08_Checking_the_gates.html).
 
+Three cards below the list of gates are optional:
+
+- **Batches** calculates every gate once in each batch and lists how far each threshold moved. Click a row to see that gate in every batch. A gate that went wrong in one batch can keep the gate of all batches. The run then uses the gates of each sample's batch. See [Training Samples and Batches](07_Training_and_batches.html).
+- **Controls** counts the cells of your FMO and unstimulated files above each gate on their marker, and flags gates with a high background.
+- **Marker combinations** chooses markers, such as IFNg, IL-2 and TNF on CD8 T cells, whose combinations the run should count. See [Comparing Groups](09_Comparing_groups.html).
+
 ## 6. Run
 
 ![A run in progress.](figures/App/run.png){width=100%}
@@ -114,7 +120,7 @@ The run is a separate program. You can close the app, and open the run folder ag
 
 ![The Results page after a comparison of two groups.](figures/App/results.png){width=100%}
 
-The top of the page shows the percentage of each population in each sample, gates with a flag, and the quality of the samples. **Check these before the statistics.**
+The top of the page shows the percentage of each population in each sample, gates with a flag, and the quality of the samples. **Check these before the statistics.** The controls and the marker combinations have a card of their own when the run has any.
 
 Then choose the group column, the reference group and the columns to adjust for, and press **Run the statistics**. Choose **Trend with a number** for age, dose or time. See [Comparing Groups](09_Comparing_groups.html) and [Trends](10_Trends.html).
 

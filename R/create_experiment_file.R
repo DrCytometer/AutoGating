@@ -13,8 +13,8 @@
 #' \code{fcs.dir} for an FCS filename that contains the sample identifier
 #' (case-insensitive partial match), then writes a CSV with columns
 #' \code{filename}, \code{sample}, \code{gate.calculation}, and, if a
-#' \code{condition.col} is specified, \code{Group}; \code{donor} and
-#' \code{batch} are added when their columns are given.
+#' \code{condition.col} is specified, \code{Group}; \code{donor},
+#' \code{batch} and \code{control} are added when their columns are given.
 #'
 #' The resulting file is written to \code{filename} and returned invisibly as
 #' a data frame so the caller can inspect it before proceeding.
@@ -27,7 +27,8 @@
 #' \code{filename} column and a warning is issued; these rows should be
 #' corrected before running the pipeline.
 #'
-#' All samples are initialised with \code{gate.calculation = TRUE}.  Set
+#' All samples but the controls are initialised with
+#' \code{gate.calculation = TRUE}.  Set
 #' individual rows to \code{FALSE} in the saved CSV to leave those samples
 #' out of the pooled training events of \code{\link{define.gates}}; every
 #' sample is still gated by \code{\link{run.autogating}}.
@@ -49,6 +50,11 @@
 #'   batch it was acquired in, written as \code{donor} and \code{batch}.
 #'   Donors are used by \code{\link{gate.stability}}.  \code{NULL} omits
 #'   the column.  Default \code{NULL}.
+#' @param control.col Character scalar or \code{NULL}.  Name of the column in
+#'   \code{metadata} with the markers a control is negative for, separated by
+#'   ";" and empty for the other samples, written as \code{control} (see
+#'   \code{\link{setup.autogating}}).  Controls get
+#'   \code{gate.calculation = FALSE}.  Default \code{NULL}.
 #'
 #' @return The experiment manifest data frame (invisibly), with columns:
 #'   \describe{
@@ -56,12 +62,14 @@
 #'       \code{fcs.dir}), or \code{NA} if no match was found.}
 #'     \item{\code{sample}}{Character.  Sample identifier from
 #'       \code{metadata[[sample.col]]}.}
-#'     \item{\code{gate.calculation}}{Logical.  \code{TRUE} for all rows.}
+#'     \item{\code{gate.calculation}}{Logical.  \code{TRUE} for all rows but
+#'       the controls.}
 #'     \item{\code{Group}}{Character (only present when \code{condition.col}
 #'       is not \code{NULL}).  Condition / group label from
 #'       \code{metadata[[condition.col]]}.}
-#'     \item{\code{donor}, \code{batch}}{Character (only present when
-#'       \code{donor.col} / \code{batch.col} is not \code{NULL}).}
+#'     \item{\code{donor}, \code{batch}, \code{control}}{Character (only
+#'       present when \code{donor.col} / \code{batch.col} / \code{control.col}
+#'       is not \code{NULL}).}
 #'   }
 #'
 #' @seealso \code{\link{create.panel.file}}, \code{\link{get.autogating.param}}
@@ -76,14 +84,15 @@ create.experiment.file <- function(
     sample.col    = "Sample",
     condition.col = NULL,
     donor.col     = NULL,
-    batch.col     = NULL
+    batch.col     = NULL,
+    control.col   = NULL
 ) {
     stopifnot( is.data.frame( metadata ) )
     stopifnot( sample.col %in% colnames( metadata ) )
 
     if ( !is.null( condition.col ) )
         stopifnot( condition.col %in% colnames( metadata ) )
-    stopifnot( c( donor.col, batch.col ) %in% colnames( metadata ) )
+    stopifnot( c( donor.col, batch.col, control.col ) %in% colnames( metadata ) )
 
     fcs.files   <- list.files( fcs.dir )
     sample.ids  <- metadata[[ sample.col ]]
@@ -117,6 +126,12 @@ create.experiment.file <- function(
         experiment.df$donor <- as.character( metadata[[ donor.col ]] )
     if ( !is.null( batch.col ) )
         experiment.df$batch <- as.character( metadata[[ batch.col ]] )
+    if ( !is.null( control.col ) ) {
+        control <- as.character( metadata[[ control.col ]] )
+        control[ is.na( control ) ] <- ""
+        experiment.df$control <- control
+        experiment.df$gate.calculation <- !nzchar( trimws( control ) )
+    }
 
     n.missing <- sum( is.na( experiment.df$filename ) )
     if ( n.missing > 0L )

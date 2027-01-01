@@ -93,6 +93,13 @@
 #'   \code{"time_qc.csv"}.
 #' @param time.qc.second.cut Character.  Samples whose second cut you approved
 #'   (see \code{\link{review.time.qc}}).  Default none.
+#' @param control.filename Character.  Filename (within
+#'   \code{statistics.dir}) of the check of the gates with the control files
+#'   (\code{\link{check.controls}}).  Default \code{"control_check.csv"}.
+#' @param combination.filename Character.  Filename (within
+#'   \code{statistics.dir}) of the counts of the marker combinations
+#'   (\code{\link{add.combinations}}).  Default
+#'   \code{"marker_combinations.csv"}.
 #' @param sample.qc.filename Character.  Filename (within
 #'   \code{statistics.dir}) for the QC of each sample written by
 #'   \code{\link{sample.qc}}.  Default \code{"sample_qc.csv"}.
@@ -139,6 +146,8 @@ get.autogating.param <- function(
     time.qc.filename               = "time_qc.csv",
     time.qc.second.cut             = character( 0 ),
     sample.qc.filename             = "sample_qc.csv",
+    control.filename               = "control_check.csv",
+    combination.filename           = "marker_combinations.csv",
     seed                           = 20180101L,
     worker.n                       = 1L
 ) {
@@ -170,6 +179,8 @@ get.autogating.param <- function(
     ap$time.qc.filename                <- time.qc.filename
     ap$time.qc.second.cut              <- as.character( time.qc.second.cut )
     ap$sample.qc.filename              <- sample.qc.filename
+    ap$control.filename                <- control.filename
+    ap$combination.filename            <- combination.filename
 
     # ---- execution ------------------------------------------------------------
 

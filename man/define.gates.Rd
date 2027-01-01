@@ -53,9 +53,10 @@ nearly negative or in two parts (\code{\link{population.shape}}).  A model with
 \code{metadata$backgating = TRUE}, as \code{\link{build.gating.model}} makes
 them, is checked with the populations it finds, and gates that cut into
 them are moved (\code{\link{backgate}}).  Gates that depend on a
-flagged gate are flagged \code{"upstream"}.  With \code{ap$figure.training},
-each gate is drawn on the pooled training events in
-\code{ap$figure.dir/training} (\code{\link{write.gate.figures}}).  Save
+flagged gate are flagged \code{"upstream"}.  Thresholds set to come from a
+control file (\code{\link{thresholds.from.controls}}) are taken from it again.
+With \code{ap$figure.training}, each gate is drawn on the pooled training
+events in \code{ap$figure.dir/training} (\code{\link{write.gate.figures}}).  Save
 the model for Honeychrome with \code{\link{write.agmodel}}, or edit it in
 \code{\link{autogating.app}}.
 }
@@ -63,6 +64,7 @@ the model for Honeychrome with \code{\link{write.agmodel}}, or edit it in
 Build and train the gating model of an experiment
 }
 \seealso{
+\code{\link{define.gates.by.batch}}, \code{\link{check.controls}},
 \code{\link{run.autogating}}, \code{\link{write.agmodel}},
 \code{\link{convert.gate.definitions}}, \code{\link{train.boundaries}}
 }

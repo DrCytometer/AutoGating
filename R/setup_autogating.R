@@ -25,13 +25,21 @@
 #'     \code{ap$events.per.sample} of its events (all of a smaller sample;
 #'     seed \code{ap$seed}).  The training samples are
 #'     those marked \code{gate.calculation} in the manifest, or every
-#'     sample when none is marked.
+#'     sample when none is marked.  Controls are never training samples.
 #'   \item Stacks these events into one matrix, with a factor giving each
 #'     event's sample.
 #' }
 #'
 #' Only the training events are held in memory.  \code{\link{run.autogating}}
 #' reads every sample in full, one at a time, when it gates it.
+#'
+#' A sample with an entry in the optional \code{control} column of the manifest
+#' is a control: a sample stained without one antibody (fluorescence minus one,
+#' FMO), or not stimulated.  The entry names the markers it is negative for,
+#' separated by ";", such as \code{CD39} or \code{IFNg;IL-2;TNF}.  Controls are
+#' left out of the training and the results, and the gates are checked with them
+#' (\code{\link{check.controls}}).  To compare unstimulated with stimulated
+#' samples, leave the column empty and give them a group instead.
 #'
 #' Compensation follows the FCS \code{$SPILLOVER} convention: the CSV holds the spillover
 #' matrix (rows = fluorochromes, columns = detectors, diagonal 1), and the
@@ -65,6 +73,8 @@
 #'       (relative to \code{ap$data.dir}), in manifest order.}
 #'     \item{\code{fcs.sample.gate.calc}}{Character vector of sample names
 #'       for which \code{gate.calculation == TRUE} in the manifest.}
+#'     \item{\code{fcs.sample.control}}{List named by control, the channels
+#'       of the markers each is negative for; empty without controls.}
 #'     \item{\code{fcs.sample.donor}, \code{fcs.sample.batch}}{Character
 #'       vectors named by sample, from the optional \code{donor} and
 #'       \code{batch} columns of the manifest.  A sample without a donor is
@@ -159,8 +169,17 @@ setup.autogating <- function( ap ) {
     }
     fcs.sample.batch <- if ( "batch" %in% names( fcs.experiment ) ) by.sample( "batch" )
 
+    control <- if ( "control" %in% names( fcs.experiment ) ) by.sample( "control" ) else character( 0 )
+    control <- control[ !is.na( control ) & nzchar( control ) ]
+    fcs.sample.gate.calc <- setdiff( fcs.sample.gate.calc, names( control ) )
+    if ( length( control ) == fcs.sample.n )
+        stop( "Every sample is marked as a control.", call. = FALSE )
+
     message( sprintf( "%d samples total, %d used for gate calculation.",
                       fcs.sample.n, length( fcs.sample.gate.calc ) ) )
+    if ( length( control ) )
+        message( sprintf( "%d control(s), left out of the training and the results: %s.", length( control ),
+                          paste( sprintf( "%s (%s)", names( control ), control ), collapse = ", " ) ) )
 
 
     # ==========================================================================
@@ -201,6 +220,11 @@ setup.autogating <- function( ap ) {
     stacked <- several.markers( fcs.channel.map, fcs.panel )
     if ( length( stacked ) )
         message( sprintf( "Channels with several markers: %s.", paste( stacked, collapse = ", " ) ) )
+
+    signal <- fcs.panel$type %in% c( "lineage", "activation" )
+    fcs.sample.control <- lapply( control, control.channels,
+                                  channel.map = fcs.channel.map[ names( fcs.channel.map ) %in% fcs.panel$antigen[ signal ] ],
+                                  dye = stats::setNames( fcs.panel$dye, fcs.panel$antigen ) )
 
     # Figure axis labels: fluorescence channels prefixed with dye name
     fcs.marker.label <- c(
@@ -247,6 +271,7 @@ setup.autogating <- function( ap ) {
         fcs.sample.n             = fcs.sample.n,
         fcs.sample.filename      = fcs.sample.filename,
         fcs.sample.gate.calc     = fcs.sample.gate.calc,
+        fcs.sample.control       = fcs.sample.control,
         fcs.sample.donor         = fcs.sample.donor,
         fcs.sample.batch         = fcs.sample.batch,
         fcs.panel                = fcs.panel,
@@ -270,7 +295,7 @@ setup.autogating <- function( ap ) {
     # 4. Read the training samples, at most events.per.sample events each
     # ==========================================================================
 
-    training <- if ( length( fcs.sample.gate.calc ) ) fcs.sample.gate.calc else fcs.sample
+    training <- training.samples( fcs.setup )
     events.per.sample <- as.integer( ap$events.per.sample %||% 50000L )
     qc.channels <- c( fcs.marker.scatter, fcs.marker.lineage, fcs.marker.activation )
     qc.time.channel <- if ( length( fcs.marker.time ) ) fcs.marker.time[ 1L ] else NULL

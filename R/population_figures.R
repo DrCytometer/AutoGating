@@ -166,10 +166,10 @@ p.value.text <- function( tests, key, comparison = NULL ) {
 pooled.gate.figure <- function( gating, key, samples, title, dir = NULL, max.events = 100000L,
                                 use.stats.parent = TRUE, pooled = pooled.population( gating, key, samples, dir, max.events ) ) {
     if ( is.null( pooled ) ) return( NULL )
-    defs <- gating$model$gate.definitions
-    by.name <- gates.by.name( defs )
+    model <- if ( is.null( pooled$batch ) ) gating$model else gating$models[[ pooled$batch ]]
+    by.name <- gates.by.name( model$gate.definitions )
     name <- parse.population.key( key, by.name )[ 1L ]
-    boundary <- gating$model$trained.boundaries[[ name ]]
+    boundary <- model$trained.boundaries[[ name ]]
     if ( length( boundary ) == 0L ) return( NULL )
     for ( p in names( boundary ) ) boundary[[ p ]]$fraction <- unname( pooled$fractions[ p ] )
     fig <- gate.figure( effective.gate.def( by.name[[ name ]], by.name ),
@@ -177,10 +177,12 @@ pooled.gate.figure <- function( gating, key, samples, title, dir = NULL, max.eve
                               parent.events = stats::setNames( list( seq_len( nrow( pooled$events ) ) ), name ) ),
                         pooled$events, gating$display$axes, gating$display$param )
     if ( is.null( fig ) ) return( NULL )
-    mean.value <- mean( population.values( gating, key, samples, "percent", use.stats.parent ), na.rm = TRUE )
+    shown <- if ( is.null( pooled$batch ) ) samples else pooled$samples
+    mean.value <- mean( population.values( gating, key, shown, "percent", use.stats.parent ), na.rm = TRUE )
     fig$title <- title
-    fig$subtitle <- c( sprintf( "%s events pooled from %d sample%s", format( nrow( pooled$events ), big.mark = "," ),
-                                length( pooled$samples ), if ( length( pooled$samples ) == 1L ) "" else "s" ),
+    fig$subtitle <- c( sprintf( "%s events pooled from %d sample%s%s", format( nrow( pooled$events ), big.mark = "," ),
+                                length( pooled$samples ), if ( length( pooled$samples ) == 1L ) "" else "s",
+                                if ( is.null( pooled$batch ) ) "" else sprintf( " of batch %s", pooled$batch ) ),
                        if ( is.finite( mean.value ) ) sprintf( "mean %.3g%% of parent", mean.value ) )
     fig
 }
@@ -198,7 +200,9 @@ pooled.gate.figure <- function( gating, key, samples, title, dir = NULL, max.eve
 #' each sample.  The events come from the display events kept by
 #' \code{\link{run.autogating}}; without them only the dot and violin plot
 #' is made.  Boundaries recalculated on a sample are not shown: the figure
-#' has the boundary stored in the model.
+#' has the boundary stored in the model.  In a run with gates for each batch,
+#' the biplots show the events and the gate of one batch, named in the
+#' subtitle; the dot and violin plot has the samples of all batches.
 #'
 #' @param gating Result of \code{\link{run.autogating}}.
 #' @param key Population key (\code{"gate/population"}, the \code{key}

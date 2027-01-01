@@ -9,7 +9,8 @@ run.autogating(fcs.setup, model, ap, keep.results = FALSE)
 \arguments{
 \item{fcs.setup}{Named list returned by \code{\link{setup.autogating}}.}
 
-\item{model}{Gating model with trained boundaries.}
+\item{model}{Gating model with trained boundaries, or a list of them named
+by batch.}
 
 \item{ap}{Autogating parameter object returned by
 \code{\link{get.autogating.param}}.}
@@ -30,7 +31,14 @@ each sample (\code{\link{qc.time}}); otherwise \code{NULL}.}
 \item{\code{population.table}, \code{medians}, \code{status}}{The
 tables written to disk.}
 \item{\code{model}}{The model as applied (boundaries in the data's
-transforms).}
+transforms); with one per batch, that of the first batch.}
+\item{\code{models}, \code{batch}}{With one model per batch, the models
+as applied and the batch of each sample; otherwise \code{NULL}.}
+\item{\code{controls}}{Result of \code{\link{check.controls}}, or
+\code{NULL} without controls.}
+\item{\code{combinations}}{Counts of the marker combinations
+(\code{\link{combination.table}}), or \code{NULL} when none were
+chosen.}
 \item{\code{display}}{Where the display events are and how they are
 drawn: dir, files (named by sample), axes and param; \code{NULL}
 when none are kept.}
@@ -47,6 +55,14 @@ the drift limit).  Stored boundaries are first converted to the data's
 axis transforms (\code{\link{remap.model}}).  With
 \code{ap$worker.n > 1}, samples are gated in parallel through
 \code{\link[AutoSpectral]{create.parallel.lapply}}.
+
+With a list of models named by batch (\code{\link{define.gates.by.batch}}),
+each sample is gated with the model of its batch.
+
+Controls (\code{control} column of the experiment file) are not in the
+tables; the gates are checked with them (\code{\link{check.controls}}).  The
+combinations of markers chosen with \code{\link{add.combinations}} are counted
+in every sample.
 
 With \code{ap$time.qc}, the events acquired while the flow was disturbed
 are removed from each sample first (\code{\link{qc.time}}), so the root
@@ -67,7 +83,9 @@ scale and \code{median.raw} in raw units.}
 boundary, drift, flag and message.}
 }
 With \code{ap$time.qc}, the time QC summary of each sample is written to
-\code{ap$time.qc.filename} as well.
+\code{ap$time.qc.filename} as well, the check of the controls to
+\code{ap$control.filename} and the marker combinations to
+\code{ap$combination.filename}.
 
 With \code{ap$display.events} above 0, that many events of each sample are
 kept in \code{ap$statistics.dir/display_events}, so that populations can be

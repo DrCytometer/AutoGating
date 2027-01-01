@@ -149,7 +149,7 @@ prepare.model <- function( model, fcs.setup ) {
 #'
 #' @description
 #' The samples marked \code{gate.calculation} in the experiment file (every
-#' sample when none is marked) and \code{ap$events.per.sample} events drawn
+#' sample that is not a control when none is marked) and \code{ap$events.per.sample} events drawn
 #' from each (\code{\link{training.events}}, seed \code{ap$seed}): the
 #' events \code{\link{define.gates}} trains on.  Pass \code{data} to
 #' \code{\link{convert.imported.gates}} to convert imported gates on the
@@ -164,11 +164,9 @@ prepare.model <- function( model, fcs.setup ) {
 #' @export
 training.set <- function( fcs.setup, ap ) {
     messages <- character( 0 )
-    samples <- fcs.setup$fcs.sample.gate.calc
-    if ( length( samples ) == 0L ) {
-        samples <- fcs.setup$fcs.sample
+    samples <- training.samples( fcs.setup )
+    if ( length( fcs.setup$fcs.sample.gate.calc ) == 0L )
         messages <- "No samples are marked for gate calculation; training on every sample."
-    }
     events.per.sample <- as.integer( ap$events.per.sample %||% 50000L )
     tr <- training.events( fcs.setup, samples, events.per.sample, ap$seed )
     list( samples = samples, events.per.sample = events.per.sample, seed = ap$seed,
@@ -398,9 +396,10 @@ flag.dependents <- function( model ) {
 #' \code{metadata$backgating = TRUE}, as \code{\link{build.gating.model}} makes
 #' them, is checked with the populations it finds, and gates that cut into
 #' them are moved (\code{\link{backgate}}).  Gates that depend on a
-#' flagged gate are flagged \code{"upstream"}.  With \code{ap$figure.training},
-#' each gate is drawn on the pooled training events in
-#' \code{ap$figure.dir/training} (\code{\link{write.gate.figures}}).  Save
+#' flagged gate are flagged \code{"upstream"}.  Thresholds set to come from a
+#' control file (\code{\link{thresholds.from.controls}}) are taken from it again.
+#' With \code{ap$figure.training}, each gate is drawn on the pooled training
+#' events in \code{ap$figure.dir/training} (\code{\link{write.gate.figures}}).  Save
 #' the model for Honeychrome with \code{\link{write.agmodel}}, or edit it in
 #' \code{\link{autogating.app}}.
 #'
@@ -413,7 +412,8 @@ flag.dependents <- function( model ) {
 #'
 #' @return Gating model with trained boundaries.
 #'
-#' @seealso \code{\link{run.autogating}}, \code{\link{write.agmodel}},
+#' @seealso \code{\link{define.gates.by.batch}}, \code{\link{check.controls}},
+#'   \code{\link{run.autogating}}, \code{\link{write.agmodel}},
 #'   \code{\link{convert.gate.definitions}}, \code{\link{train.boundaries}}
 #'
 #' @export
@@ -451,16 +451,20 @@ define.gates <- function( fcs.setup, ap, model = NULL, retrain = FALSE ) {
         message( msg )
     message( sprintf( "Training %d gate(s) on %d events from %d sample(s).",
                       length( to.train ), length( ts$rows ), length( ts$samples ) ) )
+    model$gate.definitions <- gate.defs <- without.control.thresholds( gate.defs, to.train )
     if ( isTRUE( model$metadata$backgating ) ) {
         checked <- backgate( model, ts$data, done = done, borrow.below = ap$borrow.below %||% 0L, tissue = ts$tissue )
         model <- checked$model
-        gate.defs <- model$gate.definitions
         result <- checked$result
         report.moves( checked$moves )
     } else
         result <- train.boundaries( gate.defs, ts$data, done = done, transforms = model$transforms,
                                     borrow.below = ap$borrow.below %||% 0L, tissue = ts$tissue,
                                     tail.fraction = model$application$tail.fraction )
+    set <- apply.control.thresholds( model, result, to.train, fcs.setup, ap, ts )
+    model <- set$model
+    result <- set$result
+    gate.defs <- model$gate.definitions
     for ( g in names( result$status ) ) {
         s <- result$status[[ g ]]
         if ( isTRUE( s$flag %in% c( "failed", "skipped" ) ) )
@@ -483,7 +487,7 @@ define.gates <- function( fcs.setup, ap, model = NULL, retrain = FALSE ) {
     model <- flag.dependents( model )
 
     if ( isTRUE( ap$figure.training ) ) {
-        dir <- file.path( ap$figure.dir %||% "figures", "training" )
+        dir <- file.path( ap$figure.dir %||% "figures", ap$training.folder %||% "training" )
         files <- write.gate.figures( gate.defs, result, ts$data, fcs.setup, ap, dir,
                                      title = "Training" )
         message( sprintf( "%d gate figure(s) written to %s.", length( files ), dir ) )

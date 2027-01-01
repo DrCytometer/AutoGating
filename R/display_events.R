@@ -90,7 +90,8 @@ has.display.events <- function( gating, dir = NULL ) {
 #' @description
 #' The display events of each population's parent population, pooled over
 #' the samples with an equal share of each (a seeded subsample).  The events
-#' of a sample are read once for all populations.
+#' of a sample are read once for all populations.  In a run with gates for each
+#' batch, the samples of one batch are pooled (\code{\link{drawn.batch}}).
 #'
 #' @param gating Result of \code{\link{run.autogating}}.
 #' @param keys Population keys (\code{"gate/population"}).
@@ -103,19 +104,25 @@ has.display.events <- function( gating, dir = NULL ) {
 #'
 #' @return List named by key of lists with events (matrix with the channels
 #'   of the gate), fractions (share of the pooled events in each population
-#'   of the gate) and samples (those with events); \code{NULL} for a
-#'   population without events.
+#'   of the gate), samples (those with events) and, in a run with gates for
+#'   each batch, batch; \code{NULL} for a population without events.
 #'
 #' @keywords internal
 pooled.populations <- function( gating, keys, samples, dir = NULL, max.events = 100000L, seed = 0L, progress = NULL ) {
     d <- gating$display
     samples <- intersect( samples, names( d$files ) )
+    shown <- drawn.batch( gating, samples )
+    model <- gating$model
+    if ( !is.null( shown ) && length( samples ) ) {
+        samples <- shown$samples
+        model <- gating$models[[ shown$batch ]]
+    }
     out <- stats::setNames( vector( "list", length( keys ) ), keys )
     if ( length( samples ) == 0L ) return( out )
-    gates <- gates.by.name( gating$model$gate.definitions )
+    gates <- gates.by.name( model$gate.definitions )
     plans <- lapply( stats::setNames( nm = keys ), function( key ) {
         gate <- gates[[ parse.population.key( key, gates )[ 1L ] ]]
-        boundary <- gating$model$trained.boundaries[[ gate$gate.name ]]
+        boundary <- model$trained.boundaries[[ gate$gate.name ]]
         full <- effective.gate.def( gate, gates )
         list( parent = if ( has.value( gate$parent.gate ) ) population.key( gate$parent.gate, gate$parent.popul %||% "" ),
               populations = names( gate$populations ), siblings = population.key( gate$gate.name, names( gate$populations ) ),
@@ -139,7 +146,7 @@ pooled.populations <- function( gating, keys, samples, dir = NULL, max.events = 
         if ( sum( n ) == 0 ) next
         out[[ j ]] <- list( events = do.call( rbind, lapply( own, `[[`, "events" ) ),
                                 fractions = stats::setNames( Reduce( `+`, lapply( own, `[[`, "inside" ) ) / sum( n ), plans[[ j ]]$populations ),
-                                samples = samples[ n > 0 ] )
+                                samples = samples[ n > 0 ], batch = shown$batch )
     }
     out
 }

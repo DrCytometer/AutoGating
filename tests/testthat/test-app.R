@@ -1,16 +1,5 @@
 # The functions of the app's pages that need no browser.
 
-app.functions <- function() {
-    skip_if_not_installed( "shiny" )
-    skip_if_not_installed( "DT" )
-    dir <- system.file( "shiny", "modules", package = "AutoGating" )
-    if ( !nzchar( dir ) ) skip( "The app is not installed." )
-    env <- new.env( parent = asNamespace( "AutoGating" ) )
-    suppressPackageStartupMessages( library( shiny ) )
-    for ( f in list.files( dir, full.names = TRUE ) ) sys.source( f, envir = env )
-    env
-}
-
 test_that( "shapes sent by the browser keep open sides", {
     env <- app.functions()
     s <- env$shape.geometry( list( kind = "rectangle", lower = list( 0.2, NULL ), upper = list( 0.8, 0.5 ) ) )
