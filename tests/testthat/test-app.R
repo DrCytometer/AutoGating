@@ -110,6 +110,32 @@ test_that( "another sign between stacked markers is used for the panel", {
     expect_equal( env$stacked.text( c( a = "CD8 and CD14" ) ), "1 channel with several markers: CD8 and CD14." )
 } )
 
+test_that( "presets follow the tissues of the files and are added to the plan", {
+    env <- app.functions()
+    env$training.set <- function( ... ) list( messages = NULL, data = matrix( 0, 0, 7 ), rows = 1:3, samples = "a" )
+    antigens <- c( "Viability", "CD45", "CD64", "F4/80", "Siglec F", "CD11c", "CD11b" )
+    panel <- data.frame( dye = paste0( "D", 1:7, "-A" ), antigen = antigens, type = "lineage" )
+    setup <- list( fcs.sample.filename = "Lung_1.fcs", fcs.sample = "a", fcs.marker = antigens, fcs.panel = panel,
+                   fcs.channel.map = panel.channel.map( antigens, panel ),
+                   fcs.expr.data = matrix( 0, 1, 7, dimnames = list( NULL, antigens ) ) )
+    testServer( function( input, output, session ) {
+        engine <- env$gating.engine( function( source, text, kind ) if ( identical( kind, "error" ) ) stop( text ), list() )
+        auto <- env$setup.auto.server( "auto", engine )
+    }, {
+        engine$install.data( setup, get.autogating.param( "aurora", data.dir = ".", panel.filename = "p.csv", experiment.filename = "e.csv" ) )
+        engine$rv$species <- "mouse"
+        session$flushReact()
+        expect_equal( engine$rv$tissue, "Lung" )
+        session$setInputs( `auto-preset` = "Lung macrophages", `auto-add_preset` = 1 )
+        expect_true( all( c( "Macrophage", "Alveolar Mac", "Interstitial Mac" ) %in% auto$plan()$cell_type ) )
+        expect_false( "Ly6G+ lung Mac" %in% auto$plan()$cell_type )
+        expect_match( output[[ "auto-preset_text" ]], "No markers for" )
+        engine$rv$tissue <- "Spleen"
+        session$flushReact()
+        expect_match( output[[ "auto-preset_text" ]], "^Published strategies" )
+    } )
+} )
+
 test_that( "second cuts are made for the samples approved in the review", {
     env <- app.functions()
     proposal <- list( summary = data.frame( fraction.removed = 0.1, fraction.proposed = 0.25, proposed.channel = "SSC-A" ) )

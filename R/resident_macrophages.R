@@ -16,6 +16,12 @@
 #                cells below that peak
 #   min.weight   smallest share of a separate component
 #   below        share of the other leukocytes below the threshold for dim cells
+#   apart        fewest standard deviations between the upper two of three
+#                components for the highest to count as a population
+#   above        tail of the negative cells that the threshold keeps clear of where
+#                it does not
+#   rare.peak    smallest peak above a valley, as a fraction of the highest
+#   valley       density at the valley, as a fraction of the lower of its two peaks
 ag.resident <- list(
     separation = 3,
     dim        = 2.5,
@@ -23,7 +29,11 @@ ag.resident <- list(
     peak       = 0.1,
     spreads    = 3,
     min.weight = 0.02,
-    below      = 0.02
+    below      = 0.02,
+    apart      = 2,
+    above      = 0.001,
+    rare.peak  = 0.01,
+    valley     = 0.9
 )
 
 
@@ -96,4 +106,39 @@ threshold.separate <- function( x, other = NULL ) {
     fit <- fit.mixture( x, 2L )
     if ( component.separation( fit ) >= ag.resident$dim ) return( mixture.crossing( fit ) )
     threshold.positive.tail( if ( length( other ) >= ag.defaults$min.events ) other else x, ag.resident$below )
+}
+
+
+#' Threshold of the brightest of three populations
+#'
+#' @title Brightest Threshold
+#'
+#' @param x Values of the marker.
+#'
+#' @return The crossing of the upper two of three components.  Where these are
+#'   not separate (\code{ag.resident$apart}), few cells may be positive and the
+#'   components only divide the negative ones.  The threshold is then the first
+#'   valley of the density above that crossing (\code{ag.resident$valley}) or,
+#'   without one, at least the upper tail of the negative cells
+#'   (\code{ag.resident$above}).
+#'
+#' @keywords internal
+threshold.brightest <- function( x ) {
+    x <- as.numeric( x )
+    x <- x[ is.finite( x ) ]
+    cut <- threshold.mixture( x, 3L, "upper" )
+    if ( length( x ) < ag.defaults$min.events ) return( cut )
+    fit <- fit.mixture( x, 3L )
+    top <- order( fit$mean )[ 2:3 ]
+    if ( diff( fit$mean[ top ] ) / mean( fit$sd[ top ] ) >= ag.resident$apart ) return( cut )
+    k <- kde.grid( x )
+    peaks <- find.peaks( k$density )
+    peaks <- peaks[ k$density[ peaks ] > ag.resident$rare.peak * max( k$density ) ]
+    for ( i in seq_along( peaks )[ -1L ] ) {
+        between <- peaks[ i - 1L ]:peaks[ i ]
+        low <- between[ which.min( k$density[ between ] ) ]
+        if ( k$grid[ low ] > cut && k$density[ low ] <= ag.resident$valley * min( k$density[ peaks[ c( i - 1L, i ) ] ] ) )
+            return( k$grid[ low ] )
+    }
+    max( cut, threshold.robust.tail( x, ag.resident$above ) )
 }

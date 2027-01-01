@@ -1,5 +1,19 @@
 # AutoGating 0.5.4
 
+## New
+
+* Macrophages of mouse lung, liver, gut, brain and skin. 22 mouse cell types are added, such as
+  interstitial, monocyte-derived and resident Kupffer macrophages, Ly6C low monocytes and the TIM-4
+  and CD4 subsets of the gut. Each is offered only in its own tissue.
+* Presets for a tissue, each a set of populations from a published strategy: lung macrophages, lung
+  infection and repair, liver macrophages, fatty liver and fibrosis, gut monocytes to macrophages,
+  long-lived gut macrophages, microglia and border macrophages, disease-associated microglia, dermis
+  and epidermis. In the app, pick one or more on the Setup page; the general preset of each tissue
+  named in the files is already picked. `tissue.presets()` lists them with their source and the
+  populations that your panel cannot gate.
+* Expected expression of 24 markers on mouse macrophages, monocytes, granulocytes and dendritic
+  cells, from two public data sets of lung, liver and gut.
+
 ## Changed
 
 * `convert.imported.gates()` keeps a gate as drawn when calculated thresholds would lose one of its
@@ -16,6 +30,13 @@
 * Human ILC1, ILC2 and ILC3 are gated from the innate lymphoid cells, by T-bet, GATA-3 and RORgT or
   by CD117 and CRTH2 (CD294). Mouse innate lymphoid cells are found by CD127 with CD25 where CD90
   is not stained.
+* Mouse macrophages are gated from all leukocytes, and neutrophils and macrophages are taken out
+  before monocytes and dendritic cells. CD64, F4/80, Ly6C, Ly6G and the markers of macrophage
+  subsets are cut above the cells that carry a little of them, and backgating leaves these
+  thresholds in place. Expect other numbers of these cells than before.
+  In mouse panels with CD64 or F4/80, the leukocytes are gated without the dump channel, which
+  would leave out macrophages, as they are autofluorescent.
+* Mouse neutrophils and monocytes are found with Gr-1 where Ly6G is not stained.
 * Invariant natural killer T cells of human panels (TCR Va24) are cut at the gap below them, looked
   for beyond the edge of the other T cells. The threshold before let in many of those.
 

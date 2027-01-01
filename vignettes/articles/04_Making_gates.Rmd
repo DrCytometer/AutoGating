@@ -41,7 +41,7 @@ The definitions come from a table of cell types shared with Honeychrome. The cho
 - **Several markers on one fluorophore**: write them in one antigen name, such as `CD4_IgM`. For another sign, set `stacked.separator` in the parameters ([Input Files and Scales](03_Inputs_and_scales.html)).
 - **Mouse**: give `species = "mouse"`. `detect.species( markers )$species` tells the species from the marker names.
 - **Whole blood**: give `sample = "whole blood"` to `build.gating.model()`, so that the Cells gate keeps small granulocytes. Do not use it for isolated mononuclear cells, where it lets in debris.
-- **Tissues**: some cells are listed only for their tissue, such as microglia with `tissue = "Brain"`.
+- **Tissues**: some cells are listed only for their tissue, such as microglia with `tissue = "Brain"`. `tissue.presets( markers, tissue = "Lung" )` gives published sets of macrophages and other myeloid cells for mouse lung, liver, gut, brain and skin.
 - **Backgating**: these models are trained in rounds. After the first, each population is looked up again without the marker of a gate above it. If the gate cuts through the population, its threshold is moved to the edge of that population. The moves are printed during training. In OMIP-069 version 2, the first CD45 threshold lost 61% of the conventional dendritic cells, which carry less CD45 than lymphocytes, and the corrected one lost 1%.
 
 ### How good are the results?

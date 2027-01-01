@@ -52,6 +52,9 @@ marker.synonyms <- c( NKP46 = "CD335", OX40 = "CD134", CD152 = "CTLA4", CD183 = 
                       INJECTEDCD45 = "IVCD45", INJCD45 = "IVCD45", INTRAVENOUSCD45 = "IVCD45", CD45IV = "IVCD45",
                       CRTH2 = "CD294", CKIT = "CD117",
                       LIN = "DUMP", LINEAGE = "DUMP", LINEAGECOCKTAIL = "DUMP", DUMPCHANNEL = "DUMP",
+                      SIRPA = "CD172A", SIRPALPHA = "CD172A", CD192 = "CCR2", CD170 = "SIGLECF",
+                      MMR = "CD206", MRC1 = "CD206", C5AR1 = "CD88", TIMD4 = "TIM4", CLEC1B = "CLEC2", CD169 = "SIGLEC1",
+                      CD326 = "EPCAM", LANGERIN = "CD207",
                       TNFRII = "CD120B", TNFR2 = "CD120B", IL7R = "CD127", IL7RA = "CD127", IL7RALPHA = "CD127" )
 
 ag.species <- c( "human", "mouse" )
@@ -253,6 +256,8 @@ usable.definition <- function( type, db, stained, known = character( 0 ), above 
             # granulocytes, its parent takes its place.
             skipped <- !grepl( "+", db[ from, "gate_markers" ], fixed = TRUE ) &&
                 !startsWith( db[ from, "gate_markers" ], "not " ) && is.na( usable.definition( from, db, stained ) )
+            # Panels without CD45 gate from the viable cells.
+            skipped <- skipped || ( from == "Leukocyte" && is.na( usable.definition( from, db, stained ) ) )
             if ( db[ from, "gate_optional" ] == "yes" && !( from %in% above ) && !skipped ) next
             if ( !is.na( usable.definition( other, db, stained, known, above ) ) ) return( option )
             next
@@ -264,6 +269,9 @@ usable.definition <- function( type, db, stained, known = character( 0 ), above 
         }
         s <- parse.signs( option )
         if ( !all( plain.marker( names( s ) ) %in% names( stained ) ) ) next
+        # Macrophages are autofluorescent, which a dump channel shows as staining.
+        if ( length( s ) > 1L && "DUMP" %in% plain.marker( names( s ) ) && identical( attr( db, "species" ), "mouse" ) &&
+             any( plain.marker( c( "F4/80", "CD64" ) ) %in% names( stained ) ) ) next
         if ( any( mapply( marker.sign.relation, names( s ), s, MoreArgs = list( known = known ) ) == "contradicts" ) ) next
         # Alpha-beta T cells do not carry the gamma-delta receptor.
         if ( any( known[ names( known ) %in% c( "TCRAB", "TCRBETA" ) ] == "+" ) && "TCRgd" %in% names( s ) && s[[ "TCRgd" ]] == "+" ) next
@@ -393,6 +401,33 @@ gating.line <- function( type, db, stained ) {
 }
 
 
+# Mouse cell types with a signature of their own, which are also gated on panels
+# of myeloid markers that cannot leave lymphocytes out.
+ag.without.lymphocyte.gate <- c( "Monocyte", "Ly6Clo Monocyte", "DC" )
+
+
+#' Whether a panel of myeloid markers has no means to leave lymphocytes out
+#'
+#' @title Lacks Lymphocyte Markers
+#'
+#' @param above Population above the cell type that cannot be gated.
+#' @param type Cell type.
+#' @param db Gating rows.
+#' @param stained Stained channels.
+#'
+#' @return \code{TRUE} when \code{above} is the gate that leaves lymphocytes out,
+#'   none of its markers is stained, and \code{type} belongs to
+#'   \code{ag.without.lymphocyte.gate}.
+#'
+#' @keywords internal
+lacks.lymphocyte.markers <- function( above, type, db, stained ) {
+    if ( above != "Non-T non-B" || !( "Non-neutrophil" %in% db$cell_type ) ||
+         !any( ag.without.lymphocyte.gate %in% database.line( type, db ) ) ) return( FALSE )
+    options <- strsplit( db[ above, "gate_markers" ], "|", fixed = TRUE )[[ 1L ]]
+    !any( plain.marker( unlist( lapply( options, function( o ) names( parse.signs( o ) ) ) ) ) %in% names( stained ) )
+}
+
+
 #' Resolve a cell type and the populations above it on a panel
 #'
 #' @title Resolve Line
@@ -412,7 +447,7 @@ resolve.line <- function( type, db, stained ) {
     for ( t in gating.line( type, db, stained ) ) {
         d <- usable.definition( t, db, stained, known, names( out ) )
         if ( is.na( d ) ) {
-            if ( t != type && db[ t, "gate_optional" ] == "yes" ) next
+            if ( t != type && ( db[ t, "gate_optional" ] == "yes" || lacks.lymphocyte.markers( t, type, db, stained ) ) ) next
             return( NULL )
         }
         out[ t ] <- d

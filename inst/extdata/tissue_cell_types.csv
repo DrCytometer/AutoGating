@@ -7,6 +7,28 @@ BAM,mouse,Brain,Leukocyte,CD11b+;CD206+|CD64+;CD206+|F4/80+;CD206+|CD11b+;LYVE1+
 BAM,human,Brain,Leukocyte,CD11b+;CD206+|CD64+;CD206+|CD11b+;LYVE1+
 Oligodendrocyte,human;mouse,Brain,Viable cells,CD45-;O4+
 Astrocyte,human;mouse,Brain,Viable cells,CD45-;ACSA-2+|CD45-;GFAP+
+MHCII+ BAM,mouse,Brain,BAM,MHCII+
+MHCII- BAM,mouse,Brain,BAM,MHCII-
+Ly6Clo Monocyte,mouse,,Non-macrophage,CD11b+;CX3CR1+;CD64-;Ly6C-;MHCII-;NK1.1-|CD11b+;CX3CR1+;CD64-;Ly6C-;MHCII-
+MHCII- Monocyte,mouse,Tissue,Monocyte,MHCII-
+MHCII+ Monocyte,mouse,Tissue,Monocyte,MHCII+
+CD206+ Interstitial Mac,mouse,Lung,Interstitial Mac,CD206+|LYVE1+
+CD206- Interstitial Mac,mouse,Lung,Interstitial Mac,CD206-|LYVE1-
+MHCII+ Interstitial Mac,mouse,Lung,Interstitial Mac,MHCII+
+MHCII- Interstitial Mac,mouse,Lung,Interstitial Mac,MHCII-
+Monocyte-derived lung Mac,mouse,Lung,Macrophage,Siglec F-;Ly6C+
+Ly6G+ lung Mac,mouse,Lung,Macrophage,Siglec F-;Ly6G+
+Resident Kupffer cell,mouse,Liver,Kupffer cell,TIM-4+
+Monocyte-derived Kupffer cell,mouse,Liver,Kupffer cell,TIM-4-
+Monocyte-derived liver Mac,mouse,Liver,Macrophage,CLEC4F-;CD11b+|CLEC2-;CD11b+|VSIG4-;CD11b+|TIM-4-;CD11b+
+Lipid-associated liver Mac,mouse,Liver,Monocyte-derived liver Mac,CD9+;CD63+|CD9+;TREM2+|CD9+|TREM2+
+Intestinal Mac,mouse,Gut,Macrophage,MHCII+;Ly6C-|MHCII+
+TIM-4+CD4+ Intestinal Mac,mouse,Gut,Intestinal Mac,TIM-4+;CD4+
+TIM-4-CD4+ Intestinal Mac,mouse,Gut,Intestinal Mac,TIM-4-;CD4+
+TIM-4-CD4- Intestinal Mac,mouse,Gut,Intestinal Mac,TIM-4-;CD4-
+Dermal Mac,mouse,Skin,Macrophage,CD24-|Ly6C-|CCR2-
+MHCII+ Dermal Mac,mouse,Skin,Dermal Mac,MHCII+
+MHCII- Dermal Mac,mouse,Skin,Dermal Mac,MHCII-
 LSEC,human;mouse,Liver,Viable cells,CD45-;CD146+|CD45-;Stabilin2+
 Langerhans cell,human,Skin,DC,CD207+;EpCAM+|CD207+
 Macrophage,human,Tissue,Non-T non-B,CD64+;MerTK+|CD64+;CD68+|HLA-DR+;CD206+|HLA-DR+;CD68+

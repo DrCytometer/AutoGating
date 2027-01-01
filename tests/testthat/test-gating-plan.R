@@ -297,4 +297,8 @@ test_that( "cells in a dump channel are left out of the leukocytes", {
     model <- build.gating.model( plan, map, species = "mouse" )
     first <- Filter( function( g ) "Leukocyte" %in% names( g$populations ), model$gate.definitions )[[ 1L ]]
     expect_setequal( c( first$gate.marker.x, first$gate.marker.y ), c( "CD45", "Lineage" ) )
+    # Macrophages would be lost to it.
+    map <- stats::setNames( nm = c( "CD45", "Lineage", "CD64", "F4/80", "CD3", "CD19" ) )
+    plan <- plan.populations( "Macrophage", map, species = "mouse" )
+    expect_equal( plan$gate_markers[ plan$cell_type == "Leukocyte" ], "CD45+" )
 } )

@@ -198,6 +198,15 @@ a sample whose name mentions another tissue does not get the population: CD11b+ 
 little CD45 are microglia in brain samples only. A sample whose name mentions no tissue
 gets every population of the model.
 
+`tissue.presets()` lists published strategies for the macrophages of the mouse lung, liver,
+gut, brain and skin, with the populations your panel can gate:
+
+```{r}
+lung <- tissue.presets( markers, fcs.setup$fcs.panel, tissue = "Lung" )
+plan <- plan.populations( strsplit( lung$populations[ 1 ], ";" )[[ 1 ]],
+                          markers, fcs.setup$fcs.panel, species = "mouse" )
+```
+
 ## Editing in the app
 
 `autogating.app()` opens the model in a browser. Its Setup page makes gates in

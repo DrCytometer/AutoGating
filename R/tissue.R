@@ -129,3 +129,44 @@ lives.here <- function( lives.in, tissue = NULL ) {
         length( t ) == 0L || offered.in( lives.in, t ), logical( 1 ) )
     possible[ match( tissue, kinds ) ]
 }
+
+
+#' Sets of cell types for one tissue
+#'
+#' @title Tissue Presets
+#'
+#' @description
+#' Published gating strategies for the macrophages and other myeloid cells of a
+#' tissue, each as a list of cell types to add to a gating plan
+#' (\code{tissue_presets.csv}).  Without \code{channel.map} the whole table is
+#' returned, otherwise the presets of which the panel can gate at least one
+#' population.
+#'
+#' @inheritParams gateable.populations
+#' @param tissue Tissues of the samples (\code{\link{detect.tissue}}), or
+#'   \code{NULL} for the presets of every tissue.
+#'
+#' @return Data frame with \code{preset}, \code{tissue}, \code{populations} (the
+#'   ones the panel can gate, separated by ";"), \code{not.gated} (those it has
+#'   no markers for) and \code{source}.
+#'
+#' @examples
+#' tissue.presets( species = "mouse", tissue = "Lung" )$preset
+#'
+#' @seealso \code{\link{plan.populations}}, which takes the populations of a
+#'   preset after \code{strsplit( populations, ";" )}.
+#'
+#' @export
+tissue.presets <- function( channel.map = NULL, panel = NULL, species = "mouse", tissue = NULL ) {
+    out <- utils::read.csv( system.file( "extdata", "tissue_presets.csv", package = "AutoGating" ), stringsAsFactors = FALSE )
+    out <- out[ of.species( out$species, species ) & ( is.null( tissue ) | tolower( out$tissue ) %in% tolower( unlist( tissue ) ) ), ]
+    wanted <- strsplit( out$populations, ";", fixed = TRUE )
+    can <- if ( is.null( channel.map ) || nrow( out ) == 0L ) unlist( wanted ) else
+        gateable.populations( channel.map, panel, species = species, tissue = unique( out$tissue ) )$cell_type
+    join <- function( sets ) vapply( sets, paste, character( 1 ), collapse = ";" )
+    out$populations <- join( lapply( wanted, intersect, can ) )
+    out$not.gated <- join( lapply( wanted, setdiff, can ) )
+    out <- out[ nzchar( out$populations ), c( "preset", "tissue", "populations", "not.gated", "source" ) ]
+    rownames( out ) <- NULL
+    out
+}

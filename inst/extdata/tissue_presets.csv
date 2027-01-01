@@ -1,0 +1,11 @@
+preset,species,tissue,populations,source
+Lung macrophages,mouse,Lung,Macrophage;Alveolar Mac;Interstitial Mac;CD206+ Interstitial Mac;CD206- Interstitial Mac;Monocyte;Ly6Clo Monocyte;Neutrophil;Eosinophil;cDC1;cDC2,doi:10.1002/cpz1.70276; doi:10.1016/j.xpro.2020.100029
+Lung infection and repair,mouse,Lung,Alveolar Mac;Interstitial Mac;Monocyte-derived lung Mac;Ly6G+ lung Mac;MHCII- Monocyte;MHCII+ Monocyte;Neutrophil,doi:10.1002/cpz1.70276
+Liver macrophages,mouse,Liver,Macrophage;Kupffer cell;Liver Capsular Mac;Monocyte;Ly6Clo Monocyte;Neutrophil;Eosinophil;cDC1;cDC2,doi:10.1002/cyto.a.24845; doi:10.1016/j.xpro.2020.100029
+Fatty liver and fibrosis,mouse,Liver,Kupffer cell;Resident Kupffer cell;Monocyte-derived Kupffer cell;Monocyte-derived liver Mac;Lipid-associated liver Mac;MHCII- Monocyte;MHCII+ Monocyte,doi:10.1002/cyto.a.24845; doi:10.1016/j.xpro.2021.100511
+Gut monocytes to macrophages,mouse,Gut,MHCII- Monocyte;MHCII+ Monocyte;Intestinal Mac;Neutrophil;Eosinophil;cDC1;cDC2,doi:10.1038/mi.2012.89
+Long-lived gut macrophages,mouse,Gut,Intestinal Mac;TIM-4+CD4+ Intestinal Mac;TIM-4-CD4+ Intestinal Mac;TIM-4-CD4- Intestinal Mac,doi:10.1084/jem.20180019
+Microglia and border macrophages,mouse,Brain,Microglia;BAM;MHCII+ BAM;MHCII- BAM;Monocyte;Neutrophil;cDC1;cDC2,doi:10.1016/j.xpro.2020.100029; doi:10.1016/j.immuni.2018.01.011
+Disease-associated microglia,mouse,Brain,Microglia;DAM,doi:10.1016/j.immuni.2018.01.011
+Dermis,mouse,Skin,Dermal Mac;MHCII+ Dermal Mac;MHCII- Dermal Mac;MHCII- Monocyte;MHCII+ Monocyte;cDC1;cDC2;Langerhans cell,doi:10.1016/j.immuni.2013.10.004; doi:10.1016/j.xpro.2020.100029
+Epidermis,mouse,Skin,Langerhans cell,doi:10.1016/j.xpro.2020.100029

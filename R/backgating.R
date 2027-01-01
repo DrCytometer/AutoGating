@@ -524,8 +524,8 @@ backgate.move <- function( rows, distance, events, parent, settings = ag.backgat
 #' \code{max.rounds} is reached.  The method is described at the top of
 #' \code{backgating.R}.
 #'
-#' Gates drawn by hand, thresholds set by hand and replicated gates are not
-#' moved.  The moves are kept in the gate definitions
+#' Gates drawn by hand, thresholds set by hand, replicated gates and the
+#' thresholds that a marker rule settles are not moved.  The moves are kept in the gate definitions
 #' (\code{gate.param$threshold.shift.x} and \code{.y}, display scale) and are
 #' added to the calculated threshold whenever the gate is calculated.  Earlier
 #' moves of the gates in \code{gates} are discarded first.
@@ -566,7 +566,8 @@ backgate <- function( model, data, transforms = model$transforms, done = NULL, b
         !has.value( g$replicate.of ) && !identical( g$algorithm, "imported" ) &&
         !has.value( g$gate.param[[ paste0( "fixed.threshold.", axis ) ]] ) &&
         !( "separate" %in% c( g$gate.param[[ paste0( "mixture.cut.", axis ) ]], if ( axis == "x" ) g$gate.param$mixture.cut ) ) &&
-        !is.matrix( g$gate.param[[ paste0( "fixed.curve.", axis ) ]] ) && !isTRUE( g$gate.param$clean.up )
+        !is.matrix( g$gate.param[[ paste0( "fixed.curve.", axis ) ]] ) && !isTRUE( g$gate.param$clean.up ) &&
+        !isTRUE( g$gate.param[[ paste0( "settled.", axis ) ]] )
     names( defs ) <- vapply( defs, function( g ) g$gate.name, character( 1 ) )
     for ( g in setdiff( names( defs ), names( done ) ) )
         defs[[ g ]]$gate.param[ c( "threshold.shift.x", "threshold.shift.y", "threshold.shift.ratio" ) ] <- NULL

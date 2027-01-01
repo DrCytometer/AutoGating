@@ -45,8 +45,8 @@ The gates are then trained again and checked again, until nothing moves or
 \code{max.rounds} is reached.  The method is described at the top of
 \code{backgating.R}.
 
-Gates drawn by hand, thresholds set by hand and replicated gates are not
-moved.  The moves are kept in the gate definitions
+Gates drawn by hand, thresholds set by hand, replicated gates and the
+thresholds that a marker rule settles are not moved.  The moves are kept in the gate definitions
 (\code{gate.param$threshold.shift.x} and \code{.y}, display scale) and are
 added to the calculated threshold whenever the gate is calculated.  Earlier
 moves of the gates in \code{gates} are discarded first.

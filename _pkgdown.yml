@@ -57,6 +57,7 @@ reference:
   - stacked.markers
   - detect.species
   - detect.tissue
+  - tissue.presets
 - title: Display scales
   contents:
   - auto.transform

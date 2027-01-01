@@ -31,6 +31,12 @@
 # data, but their percentages on B cells, monocytes (CD39) and the populations
 # above them are medians of public data sets counted by sequencing; subsets
 # without an entry use the one of the population above.
+# Mouse macrophages, monocytes, granulocytes and dendritic cells have percentages
+# from two public data sets, Zenodo 22228367 (lung of four naive mice) and 5593273
+# (lung, liver and gut of ageing mice), measured on the cells that this package
+# gates.  Neither has FMO controls.  Macrophages are autofluorescent and seem to
+# carry markers that they lack, so markers they are not known for have no entry, and
+# neither have those on which the two sets differ by more than 40 points.
 #
 # Choice for a marker on a parent population:
 #   1. When a population of the gate is a cell type that is much brighter than
@@ -575,7 +581,7 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 }
 
 # Markers with a rule of their own, by the population that is split:
-#   marker     the marker whose threshold it sets
+#   marker     the marker whose threshold it sets, or several with the same rule
 #   on         cell types of the parent population
 #   algorithm, components, cut   as in the gate parameters
 #   within     second marker of the gate and the side of it whose cells are used
@@ -591,6 +597,8 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 #   lower.on   the first of these markers that is stained is shown beside the
 #              marker, and its positive cells get a lower threshold where they
 #              are dimmer (stepped.threshold())
+#   settled    backgating does not move the threshold; a rule for "Cells" then also
+#              holds for a gate at the top of the hierarchy
 #   bright     the population is a small group brighter than cells that carry some
 #              of the marker themselves: the threshold is the dip below it, and
 #              algorithm is used where there is no dip (checked.on.parent())
@@ -629,18 +637,45 @@ recommend.for.types <- function( gate.def, gate.defs, channel.map, types, table 
 # threshold found on dendritic cells, whose plasmacytoid ones are a clear CD123+
 # group.  Most conventional dendritic cells carry some CD141, and cDC1 are the few
 # bright ones.
+# CD64, F4/80, Ly6C and Ly6G (or Gr-1) tell the myeloid cells of the mouse from
+# each other, and each is carried a little by cells that are not meant.  They are
+# cut above these, on all leukocytes, so that macrophages, monocytes, dendritic
+# cells and neutrophils part at the same place wherever the marker is used.  Where
+# the bright cells are no separate group, the cut is a valley above the others, or
+# the tail of the negative cells.  Most other markers are shared, so cells found
+# without one of the four are largely of another of these types, and backgating
+# leaves the thresholds where they are.
+# Where CD64 stains weakly, as on Kupffer cells, its cut comes from the F4/80+
+# cells: between two groups of them, or below all of them.
+# T cells and many others carry some Ly6C, so for monocytes it is cut on the CD11b+
+# cells that are neither neutrophils nor macrophages.
+# Nearly all macrophages of a tissue can carry a marker of their subsets, such as
+# Siglec F in the lung or TIM-4 in the liver, and all of them are brighter than
+# other cells from autofluorescence.  These markers are cut on all leukocytes too.
 # The share of CD45+ cells in mouse tissues runs from a few percent (brain, gut)
 # to nearly all (spleen, lymph node, blood).
+ag.ungated.leukocytes <- c( "Cells", "Single cells", "Viable cells", "Leukocyte" )
 ag.marker.rules <- list(
     list( marker = "CD45", on = "Leukocyte", algorithm = "mixture", cut = "separate",
           within = c( CD11b = "+", CD64 = "+", `F4/80` = "+" ), outline = c( CD11b = "ellipse" ) ),
     list( marker = "CD45", on = c( "Cells", "Single cells", "Leukocyte" ), species = "mouse", algorithm = "mixture",
           negatives.may.lack = TRUE, lower.on = c( "CD11b", "CD64", "F4/80" ) ),
     list( marker = "CD45", on = "Leukocyte", species = "human", algorithm = "mixture", negatives.may.lack = TRUE ),
-    list( marker = "F4/80", on = "Leukocyte", species = "mouse", algorithm = "mixture", components = 3L, cut = "upper",
-          from = "Leukocyte" ),
-    list( marker = "CD64", on = "Leukocyte", species = "mouse", algorithm = "mixture", components = 3L, cut = "upper",
-          from = "Leukocyte" ),
+    list( marker = "F4/80", on = c( ag.ungated.leukocytes, "Non-neutrophil" ), species = "mouse", algorithm = "mixture",
+          cut = "brightest", from = "Leukocyte", settled = TRUE ),
+    list( marker = "CD64", on = c( ag.ungated.leukocytes, "Non-neutrophil" ), species = "mouse", algorithm = "mixture", cut = "edge",
+          within = c( `F4/80` = "+" ), from = "Leukocyte", settled = TRUE ),
+    list( marker = "CD64", on = c( ag.ungated.leukocytes, "Non-T non-B", "Non-neutrophil", "Non-macrophage", "DC" ), species = "mouse",
+          algorithm = "mixture", cut = "brightest", from = "Leukocyte", settled = TRUE ),
+    list( marker = c( "Ly6G", "Gr-1" ), on = c( ag.ungated.leukocytes, "Non-T non-B", "Macrophage" ), species = "mouse",
+          algorithm = "mixture", cut = "brightest", from = "Leukocyte", settled = TRUE ),
+    list( marker = "Ly6C", on = c( "Non-neutrophil", "Non-macrophage" ), species = "mouse", algorithm = "mixture", cut = "brightest",
+          within = c( CD11b = "+" ), settled = TRUE ),
+    list( marker = "Ly6C", on = c( "Non-neutrophil", "Non-macrophage", "Macrophage", "Intestinal Mac" ), species = "mouse",
+          algorithm = "mixture", cut = "brightest", from = "Leukocyte", settled = TRUE ),
+    list( marker = c( "Siglec F", "TIM-4", "CX3CR1", "CLEC4F", "CLEC2", "VSIG4", "CD11b", "CD11c", "CD206", "LYVE1" ),
+          on = c( "Macrophage", "Interstitial Mac", "Kupffer cell", "Intestinal Mac" ), species = "mouse", algorithm = "mixture",
+          cut = "brightest", from = "Leukocyte", settled = TRUE ),
     list( marker = "CD11c", on = "Microglia", algorithm = "robust_tail" ),
     list( marker = "CD9", on = "Microglia", algorithm = "robust_tail" ),
     list( marker = "CD45", on = c( "Cells", "Single cells" ), algorithm = "robust_tail" ),
@@ -769,7 +804,7 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
         plain.marker( name ) %in% plain.marker( carried )
     }
     for ( axis in threshold.axes( gate.def ) ) for ( rule in ag.marker.rules ) {
-        if ( !( type %in% rule$on ) || !( species %in% ( rule$species %||% species ) ) || !is.marker( axis, rule$marker ) ) next
+        if ( !( type %in% rule$on || is.na( type ) && "Cells" %in% rule$on && isTRUE( rule$settled ) ) || !( species %in% ( rule$species %||% species ) ) || !any( is.marker( axis, rule$marker ) ) ) next
         if ( !is.null( rule$beside ) && !( two && is.marker( setdiff( c( "x", "y" ), axis ), rule$beside ) ) ) next
         side <- NULL
         if ( !is.null( rule$within ) ) {
@@ -783,6 +818,7 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
         gp[ paste0( c( "replicate.", "expected.", "borrowed." ), axis ) ] <- NULL
         gp[[ paste0( "bright.group.", axis ) ]] <- if ( isTRUE( rule$bright ) ) rule$algorithm
         gp[[ paste0( "rare.group.", axis ) ]] <- if ( isTRUE( rule$rare ) ) rule$algorithm
+        gp[[ paste0( "settled.", axis ) ]] <- rule$settled
         gp[[ paste0( "mixture.components", s ) ]] <- rule$components
         gp[[ paste0( "mixture.cut", s ) ]] <- rule$cut
         if ( !is.null( side ) ) gp[[ paste0( "within.", axis ) ]] <- unname( side )
@@ -801,7 +837,7 @@ apply.marker.rules <- function( gate.def, line, channel.map, reason = character(
         named <- plain.marker( sub( "^.*/", "", from ) ) %in% plain.marker( rule$from )
         from <- c( from[ named ], from[ !named ] )[ 1L ]
         if ( length( from ) && !is.na( from ) && nzchar( from ) ) gate.def <- threshold.on.population( gate.def, axis, from )
-        out$reason[[ axis ]] <- sprintf( "rule for %s on %s", rule$marker, type )
+        out$reason[[ axis ]] <- sprintf( "rule for %s on %s", rule$marker[ is.marker( axis, rule$marker ) ][ 1L ], type )
         break
     }
     if ( two ) gate.def$algorithm <- gate.def$gate.param$algorithm.x %||% gate.def$algorithm

@@ -15,7 +15,9 @@ compute.threshold(x, algorithm, params = list())
 \item{params}{Named list: \code{tail.fraction},
 \code{mixture.components}, \code{mixture.cut} ("separate" cuts between two
 components only where they are clearly apart, see
-\code{\link{threshold.separate}}).}
+\code{\link{threshold.separate}}; "edge" does the same but else cuts at the
+lower edge of the cells themselves; "brightest" is
+\code{\link{threshold.brightest}}).}
 }
 \value{
 Numeric threshold.

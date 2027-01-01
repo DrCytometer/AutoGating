@@ -702,7 +702,9 @@ threshold.without.negatives <- function( x, threshold, zero ) {
 #' @param params Named list: \code{tail.fraction},
 #'   \code{mixture.components}, \code{mixture.cut} ("separate" cuts between two
 #'   components only where they are clearly apart, see
-#'   \code{\link{threshold.separate}}).
+#'   \code{\link{threshold.separate}}; "edge" does the same but else cuts at the
+#'   lower edge of the cells themselves; "brightest" is
+#'   \code{\link{threshold.brightest}}).
 #'
 #' @return Numeric threshold.
 #'
@@ -713,7 +715,9 @@ compute.threshold <- function( x, algorithm, params = list() ) {
     cut <- as.character( params[[ "mixture.cut" ]] %||% "outer" )
     switch( algorithm,
         kde_min = threshold.kde.min( x ),
-        mixture = if ( cut == "separate" ) threshold.separate( x, params[[ "other.cells" ]] ) else threshold.mixture( x, nc, cut ),
+        mixture = switch( cut, separate = threshold.separate( x, params[[ "other.cells" ]] ), edge = threshold.separate( x ),
+                          brightest = threshold.brightest( x ),
+                          threshold.mixture( x, nc, cut ) ),
         otsu    = threshold.otsu( x ),
         bimodal = threshold.kde.min( x ),
         robust_tail = threshold.robust.tail( x, tf ),

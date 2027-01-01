@@ -86,3 +86,78 @@ test_that( "a plan marks the populations of one tissue, also in a saved model", 
     suppressMessages( write.agmodel( model, file ) )
     expect_equal( marked( suppressMessages( read.agmodel( file ) ) ), c( Microglia = "Brain" ) )
 } )
+
+myeloid.panel <- channel.map( c( "Viability", "CD45", "CD3", "CD19", "CD11b", "F4/80", "CD64", "Ly6G", "Ly6C", "CD11c", "MHC-II", "Siglec F", "CX3CR1", "CD206", "TIM-4", "CD4" ) )
+
+test_that( "every preset names cell types of the database that live in its tissue", {
+    for ( species in ag.species ) {
+        all <- tissue.presets( species = species )
+        db <- gating.database( species )
+        for ( i in seq_len( nrow( all ) ) ) {
+            types <- strsplit( all$populations[ i ], ";", fixed = TRUE )[[ 1L ]]
+            expect_true( all( types %in% db$cell_type ), info = all$preset[ i ] )
+            expect_true( all( offered.in( db[ types, "tissue" ], all$tissue[ i ] ) ), info = all$preset[ i ] )
+        }
+        expect_true( all( all$tissue %in% names( ag.tissue.words ) ) )
+        expect_true( all( grepl( "^doi:", all$source ) ) )
+    }
+    expect_setequal( unique( tissue.presets()$tissue ), c( "Brain", "Gut", "Liver", "Lung", "Skin" ) )
+} )
+
+test_that( "a preset tells what the panel can gate and what it has no markers for", {
+    lung <- tissue.presets( myeloid.panel, tissue = "Lung" )
+    expect_equal( unique( lung$tissue ), "Lung" )
+    can <- strsplit( lung$populations[ 1L ], ";", fixed = TRUE )[[ 1L ]]
+    expect_true( all( c( "Alveolar Mac", "Interstitial Mac", "Monocyte" ) %in% can ) )
+    expect_match( tissue.presets( myeloid.panel, tissue = "Liver" )$not.gated[ 2L ], "Lipid-associated liver Mac" )
+    expect_equal( nrow( tissue.presets( channel.map( c( "CD3", "CD4" ) ), tissue = "Lung" ) ), 0L )
+    plan <- plan.populations( can, myeloid.panel, species = "mouse" )
+    model <- suppressMessages( build.gating.model( plan, myeloid.panel, species = "mouse" ) )
+    expect_true( all( !is.na( attr( model, "plan" )$gate ) ) )
+} )
+
+test_that( "myeloid cells are gated without lymphocyte markers, other cells are not", {
+    bare <- channel.map( c( "Viability", "CD45", "CD11b", "F4/80", "CD64", "Ly6G", "Ly6C", "CD11c", "MHCII", "NK1.1" ) )
+    got <- offered( bare, "mouse" )
+    expect_true( all( c( "Macrophage", "Monocyte", "DC", "Neutrophil" ) %in% got ) )
+    expect_false( "NK" %in% got )
+    no.cd45 <- offered( myeloid.panel[ names( myeloid.panel ) != "CD45" ], "mouse" )
+    expect_true( "Non-macrophage" %in% no.cd45 )
+} )
+
+test_that( "CD64 is cut between two groups of F4/80+ cells, and below a single one", {
+    plan <- plan.populations( c( "Macrophage", "Monocyte" ), myeloid.panel, species = "mouse" )
+    model <- suppressMessages( build.gating.model( plan, myeloid.panel, species = "mouse" ) )
+    g <- gates.by.name( model$gate.definitions )$Macrophage
+    axis <- if ( g$gate.marker.x == "CD64" ) "x" else "y"
+    expect_equal( g$gate.param[[ paste0( "within.", axis ) ]], "+" )
+    expect_equal( g$gate.param[[ paste0( "mixture.cut.", axis ) ]], "edge" )
+    expect_true( g$gate.param[[ paste0( "settled.", axis ) ]] )
+    set.seed( 1 )
+    two <- c( rnorm( 800, 0.4, 0.03 ), rnorm( 400, 0.6, 0.03 ) )
+    expect_lt( abs( compute.threshold( two, "mixture", list( mixture.cut = "edge" ) ) - 0.5 ), 0.03 )
+    one <- rnorm( 1200, 0.45, 0.05 )
+    expect_gt( mean( one > compute.threshold( one, "mixture", list( mixture.cut = "edge" ) ) ), 0.95 )
+} )
+
+test_that( "a threshold taken from another population uses the same side of the other marker", {
+    set.seed( 1 )
+    x <- cbind( a = c( rnorm( 3000, 0.2, 0.03 ), rnorm( 600, 0.4, 0.03 ), rnorm( 600, 0.6, 0.03 ) ),
+                b = c( rnorm( 3000, 0.2, 0.03 ), rnorm( 1200, 0.7, 0.03 ) ) )
+    gate <- list( gate.name = "g", gate.type = "2dsep", gate.marker.x = "a", gate.marker.y = "b", algorithm = "replicate", populations = list( p = list( label = "p", region = "x+y+" ) ),
+                  gate.param = list( algorithm.x = "replicate", within.x = "+", mixture.cut.x = "edge", replicate.x = list( population = "all/all", algorithm = "mixture" ),
+                                     algorithm.y = "replicate", replicate.y = list( population = "all/all", algorithm = "mixture" ) ) )
+    got <- resolve.replicates( gate, x, list( events = list( all = list( all = seq_len( nrow( x ) ) ) ) ), list( g = gate ), gate.context() )$gate.def$gate.param
+    expect_lt( abs( got$fixed.threshold.x - 0.5 ), 0.03 )
+    expect_lt( abs( got$fixed.threshold.y - 0.45 ), 0.15 )
+} )
+
+test_that( "the brightest group is cut off only where it is one", {
+    set.seed( 1 )
+    negative <- rnorm( 5000, 0.25, 0.04 )
+    groups <- c( negative, rnorm( 1000, 0.45, 0.04 ), rnorm( 800, 0.75, 0.04 ) )
+    cut <- threshold.brightest( groups )
+    expect_true( cut > 0.52 && cut < 0.68 )
+    # Without bright cells the cut stays above nearly all of the others.
+    expect_lt( mean( negative > threshold.brightest( negative ) ), 0.01 )
+} )

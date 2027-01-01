@@ -138,10 +138,11 @@ test_that( "unknown markers get blend, and unknown populations use the one above
 
 test_that( "the shipped tables agree with the cell type database", {
     database <- utils::read.csv( system.file( "extdata", "cell_type_database.csv", package = "AutoGating" ), encoding = "UTF-8" )
+    tissue <- utils::read.csv( system.file( "extdata", "tissue_cell_types.csv", package = "AutoGating" ), encoding = "UTF-8" )
     for ( species in ag.species ) {
         table <- marker.expression( species = species )
         aliases <- cell.type.aliases( species )
-        names <- database$cell_type[ of.species( database$species, species ) ]
+        names <- c( database$cell_type[ of.species( database$species, species ) ], tissue$cell_type[ of.species( tissue$species, species ) ] )
         expect_true( all( table$cell_type %in% names ) )
         expect_true( all( aliases$cell_type %in% c( names, table$cell_type ) ) )
         expect_false( anyDuplicated( table[ c( "cell_type", "marker" ) ] ) > 0L )

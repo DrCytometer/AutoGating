@@ -284,7 +284,8 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
     out <- gate.def
     gp <- out$gate.param %||% list()
     fail <- function( reason ) list( gate.def = NULL, reason = reason )
-    for ( axis in names( sources ) ) {
+    within <- vapply( names( sources ), function( axis ) gp[[ paste0( "within.", axis ) ]] %||% "", character( 1 ) )
+    for ( axis in names( sources )[ order( nzchar( within ) ) ] ) {
         src <- sources[[ axis ]]
         channel <- axis.channel( gate.def, axis )
         cond <- condition.channel( gate.def, axis )
@@ -313,6 +314,12 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
             if ( is.null( idx ) || !( channel %in% colnames( data ) ) )
                 return( fail( sprintf( "reference population %s is not available", src$population ) ) )
             q <- trim.quantile( gp )
+            beside <- if ( nzchar( within[[ axis ]] ) ) gp[[ paste0( "fixed.threshold.", setdiff( c( "x", "y" ), axis ) ) ]]
+            if ( has.value( beside ) ) {
+                high <- data[ idx, axis.channel( gate.def, setdiff( c( "x", "y" ), axis ) ) ] >= beside
+                side <- idx[ which( high == ( within[[ axis ]] == "+" ) ) ]
+                if ( length( side ) >= ag.defaults$min.events ) idx <- side
+            }
             suffix <- if ( identical( gate.def$gate.type, "2dsep" ) ) paste0( ".", axis ) else ""
             algo <- if ( has.value( src$algorithm ) && src$algorithm %in% ag.threshold.algorithms )
                 src$algorithm else "tail"

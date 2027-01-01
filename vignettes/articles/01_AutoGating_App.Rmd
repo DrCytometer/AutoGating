@@ -57,7 +57,7 @@ There are four ways to make the gates, chosen at the top of the page.
 
 1. Choose the species, and the tissue if it is not blood. Choose **Whole blood** only if the red cells were lysed and the granulocytes are still there.
    If your panel has several markers on one fluorophore, choose the sign you write between them under **Stacked markers written with**. The line below it lists the channels read that way.
-2. The left table lists every population your panel can gate. Select rows and press **Add selected**, or **Add all**.
+2. The left table lists every population your panel can gate. Select rows and press **Add selected**, or **Add all**. For mouse lung, liver, gut, brain and skin there are also **Presets for the tissues**: published strategies for the macrophages and other myeloid cells of that tissue. The general preset of each tissue named in the files is already chosen. Pick others if you like, then press **Add presets**.
 3. The plan on the right shows the markers of each population. Double-click them to change a definition.
 4. Add a population of your own below the plan, if needed.
 5. Press **Build the gates**.

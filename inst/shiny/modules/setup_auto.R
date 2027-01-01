@@ -37,6 +37,12 @@ setup.auto.ui <- function( id, species = NULL, sample = NULL, tissue = NULL, sep
                              div( class = "tbl-toolbar",
                                   actionButton( ns( "add_all" ), "Add all", class = "btn-ag-primary btn-inline" ),
                                   actionButton( ns( "add" ), "Add selected", class = "btn-tool" ) ),
+                             conditionalPanel( "output.has_presets", ns = ns,
+                                 div( class = "ag-form-row",
+                                      selectizeInput( ns( "preset" ), "Presets for the tissues", NULL, multiple = TRUE, width = "360px",
+                                                      options = list( placeholder = "Pick one or more" ) ),
+                                      actionButton( ns( "add_preset" ), "Add presets", class = "btn-ag-primary btn-inline", style = "margin-bottom: 8px" ) ),
+                                 hint( textOutput( ns( "preset_text" ), inline = TRUE ) ) ),
                              table.frame( ns( "can" ) ),
                              hint( "Definitions come from the cell type database shared with Honeychrome. The populations they are gated from are added with them." ) ) ),
              div( class = "ag-wide",
@@ -64,6 +70,15 @@ setup.auto.ui <- function( id, species = NULL, sample = NULL, tissue = NULL, sep
 stacked.text <- function( stacked ) {
     if ( length( stacked ) == 0L ) return( "No channel with several markers." )
     sprintf( "%d channel%s with several markers: %s.", length( stacked ), if ( length( stacked ) == 1L ) "" else "s", paste( stacked, collapse = ", " ) )
+}
+
+# What the chosen presets add, and what the panel lacks markers for.
+preset.text <- function( presets ) {
+    populations <- function( column ) unique( unlist( strsplit( presets[[ column ]], ";", fixed = TRUE ) ) )
+    out <- sprintf( "Adds %s.", paste( populations( "populations" ), collapse = ", " ) )
+    left <- populations( "not.gated" )
+    if ( length( left ) ) out <- sprintf( "%s No markers for %s.", out, paste( left, collapse = ", " ) )
+    sprintf( "%s Source: %s.", out, paste( unique( unlist( strsplit( presets$source, "; ", fixed = TRUE ) ) ), collapse = ", " ) )
 }
 
 setup.auto.server <- function( id, engine, saved = NULL ) {
@@ -114,11 +129,36 @@ setup.auto.server <- function( id, engine, saved = NULL ) {
 
         add <- function( types ) engine$run.step( "Gating plan", {
             engine$need.experiment()
-            if ( length( types ) == 0L ) stop( "Select the populations to add.", call. = FALSE )
+            if ( length( types ) == 0L ) stop( "Select the populations or presets to add.", call. = FALSE )
             plan( plan.add.populations( plan(), types, map(), panel(), species = rv$species ) )
         } )
         observeEvent( input$add_all, add( if ( !is.null( rv$fcs.setup ) ) can()$cell_type ) )
         observeEvent( input$add, add( can()$cell_type[ input$can_rows_selected ] ) )
+
+        # ---- Presets of the tissues ----
+        presets <- reactive( {
+            if ( is.null( rv$fcs.setup ) || length( rv$tissue ) == 0L ) return( NULL )
+            tissue.presets( map(), panel(), species = rv$species, tissue = rv$tissue )
+        } )
+        output$has_presets <- reactive( NROW( presets() ) > 0L )
+        outputOptions( output, "has_presets", suspendWhenHidden = FALSE )
+        observeEvent( presets(), {
+            p <- presets()
+            if ( is.null( p ) ) p <- data.frame( preset = character( 0 ), tissue = character( 0 ) )
+            kept <- intersect( isolate( input$preset ), p$preset )
+            # The first preset of a tissue is the general one.
+            new <- p$preset[ !duplicated( p$tissue ) & !( p$tissue %in% p$tissue[ p$preset %in% kept ] ) ]
+            updateSelectizeInput( session, "preset", choices = lapply( split( p$preset, p$tissue ), as.list ), selected = c( kept, new ) )
+        }, ignoreNULL = FALSE )
+        output$preset_text <- renderText( {
+            p <- presets()
+            p <- p[ p$preset %in% input$preset, , drop = FALSE ]
+            if ( NROW( p ) == 0L ) "Published strategies for the macrophages and other myeloid cells of the tissues chosen above." else preset.text( p )
+        } )
+        observeEvent( input$add_preset, {
+            p <- presets()
+            add( unique( unlist( strsplit( p$populations[ p$preset %in% input$preset ], ";", fixed = TRUE ) ) ) )
+        } )
 
         output$plan_title <- renderText( sprintf( "Gating plan (%d populations)", NROW( plan() ) ) )
         output$plan <- DT::renderDT( {
