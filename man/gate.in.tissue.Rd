@@ -15,7 +15,8 @@ gate.in.tissue(gate.def, boundary, tissue)
 }
 \value{
 List with \code{gate.def} and \code{boundary}, with the channels and thresholds
-of the tissue (\code{\link{add.tissue.cuts}}), or \code{NULL} where it has none.
+of the tissue (\code{\link{add.tissue.cuts}}), or \code{NULL} where it has none.  A second
+marker that does not divide the cells has the threshold \code{-Inf}.
 }
 \description{
 A gate as it holds in one tissue

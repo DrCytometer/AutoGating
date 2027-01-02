@@ -30,6 +30,9 @@
   All samples of a tissue share them. Other tissues keep the gate of all tissues together, and all other
   gates stay the same in every tissue. A message lists the tissues. `compare.batch.gates()` lists the
   cuts of all tissues together only.
+* Mouse macrophages are gated after T cells, B cells and neutrophils are removed. Microglia with some
+  background on CD3 or CD19 can be lost from the macrophages, and are found in their own gate.
+  A panel without markers of T and B cells skips that removal.
 * Mouse eosinophils are kept out of the macrophages where Siglec F is stained. Siglec F+ cells stay
   only if they carry CD64, as alveolar macrophages do. Gut macrophages must be Siglec F-.
 * Human transitional B cells are gated with a diagonal cut on CD24 and CD38, in gates built from

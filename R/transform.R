@@ -290,7 +290,7 @@ remap.boundaries <- function( gate.defs, boundaries, src.params, dst.params,
                 for ( axis in c( "x", "y" ) ) {
                     convert <- converter( cut[[ paste0( "channel.", axis ) ]] )
                     key <- paste0( "threshold.", axis )
-                    if ( !is.null( convert ) ) cut[[ key ]] <- convert( cut[[ key ]] )
+                    if ( !is.null( convert ) && has.value( cut[[ key ]] ) ) cut[[ key ]] <- convert( cut[[ key ]] )
                 }
                 cut
             } )

@@ -28,8 +28,8 @@ add.tissue.cuts(
 }
 \value{
 The boundary entries, each with \code{tissue.cuts}: a list with \code{tissue},
-\code{channel.x} (the lead marker), \code{channel.y}, \code{threshold.x} and
-\code{threshold.y} for each tissue.
+\code{channel.x} (the lead marker), \code{channel.y}, \code{threshold.x} and, where the
+second marker divides the cells further, \code{threshold.y} for each tissue.
 }
 \description{
 Calculates the two cuts of each tissue that has a lead marker of its own

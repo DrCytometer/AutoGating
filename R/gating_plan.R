@@ -447,7 +447,7 @@ gating.line <- function( type, db, stained ) {
 
 # Mouse cell types with a signature of their own, which are also gated on panels
 # of myeloid markers that cannot leave lymphocytes out.
-ag.without.lymphocyte.gate <- c( "Monocyte", "Ly6Clo Monocyte", "DC" )
+ag.without.lymphocyte.gate <- c( "Macrophage", "Monocyte", "Ly6Clo Monocyte", "DC" )
 
 
 #' Whether a panel of myeloid markers has no means to leave lymphocytes out

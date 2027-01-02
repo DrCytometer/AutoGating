@@ -287,7 +287,7 @@ gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL, ti
                          stringsAsFactors = FALSE )
     labels <- data.frame( x = numeric( 0 ), y = numeric( 0 ), text = character( 0 ),
                           hjust = numeric( 0 ), vjust = numeric( 0 ), stringsAsFactors = FALSE )
-    add.line <- function( axis, at, lim )
+    add.line <- function( axis, at, lim ) if ( is.finite( at ) )
         lines[ nrow( lines ) + 1L, ] <<- list( axis, clamp( at, lim ) )
     add.path <- function( x, y, group )
         paths <<- rbind( paths, data.frame( x = x, y = y, group = group, stringsAsFactors = FALSE ) )
@@ -396,7 +396,8 @@ gate.annotations <- function( gate.def, boundary, chans, lim.x, lim.y = NULL, ti
     for ( cut in first$tissue.cuts ) {
         at <- match( chans, c( cut$channel.x, cut$channel.y ) )
         if ( anyNA( at ) || length( tissue ) && !( cut$tissue %in% tissue ) ) next
-        from <- unlist( cut[ c( "threshold.x", "threshold.y" ) ] )[ at ]
+        from <- c( cut$threshold.x, cut$threshold.y %||% -Inf )[ at ]
+        from <- pmax( from, c( lim.x[ 1L ], lim.y[ 1L ] ) )
         add.path( c( from[ 1L ], from[ 1L ], lim.x[ 2L ] ), c( lim.y[ 2L ], from[ 2L ], from[ 2L ] ), paste( "cuts", cut$tissue ) )
         labels[ nrow( labels ) + 1L, ] <- list( clamp( from[[ 1L ]], lim.x ), clamp( from[[ 2L ]], lim.y ), cut$tissue, 0, 0 )
     }

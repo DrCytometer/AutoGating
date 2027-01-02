@@ -4,6 +4,8 @@ channel.map <- function( markers ) stats::setNames( as.list( markers ), markers 
 panel <- function( ... ) channel.map( c( "CD45", "CD3", "CD19", "CD11b", "Ly6G", "Ly6C", ... ) )
 macrophage.model <- function( map, types = c( "Macrophage", "Monocyte" ) )
     suppressMessages( build.gating.model( plan.populations( types, map, species = "mouse" ), map, species = "mouse" ) )
+macrophage.cells <- function( fit ) fit$result$events[[ macrophage.gate( fit$model$gate.definitions )$gate.name ]]$Macrophage
+macrophage.cuts <- function( fit ) fit$result$boundaries[[ macrophage.gate( fit$model$gate.definitions )$gate.name ]]$Macrophage$tissue.cuts
 macrophage.gate <- function( defs ) Filter( function( g ) "Macrophage" %in% names( g$populations ), defs )[[ 1L ]]
 
 # T cells, B cells, neutrophils, other CD11b+ cells and macrophages.
@@ -112,9 +114,10 @@ test_that( "a tissue whose macrophages the gate of all tissues misses has its ow
     fit <- suppressMessages( backgate( macrophage.model( map ), d$x, tissue = d$tissue ) )
     gate <- macrophage.gate( fit$model$gate.definitions )
     expect_equal( gate$gate.param$lead$tissues, list( Lung = "CD64", Spleen = "F4/80" ) )
-    cuts <- fit$result$boundaries$Macrophage$Macrophage$tissue.cuts
+    cuts <- macrophage.cuts( fit )
     expect_equal( lapply( cuts, `[`, c( "tissue", "channel.x" ) ), list( list( tissue = "Lung", channel.x = "CD64" ) ) )
-    found <- fit$result$events$Macrophage$Macrophage
+    expect_null( cuts[[ 1L ]]$threshold.y )      # F4/80 does not divide the lung macrophages
+    found <- macrophage.cells( fit )
     for ( t in c( "Lung", "Spleen" ) ) {
         of <- which( d$tissue == t )
         expect_gt( mean( intersect( d$mac, of ) %in% found ), 0.9 )
@@ -124,10 +127,10 @@ test_that( "a tissue whose macrophages the gate of all tissues misses has its ow
     # A sample of one tissue takes its cuts from the model, and one of unknown tissue the shared ones.
     defs <- fit$model$gate.definitions
     alone <- function( t, mode = "fixed" ) run.gating( defs, d$x[ d$tissue == "Lung", ], reference = fit$result$boundaries, default.mode = mode, tissue = t )
-    expect_equal( alone( "Lung" )$events$Macrophage$Macrophage, intersect( found, which( d$tissue == "Lung" ) ) )
-    expect_equal( alone( "Lung", "recalculate" )$boundaries$Macrophage$Macrophage$tissue.cuts, cuts )
+    expect_equal( alone( "Lung" )$events[[ gate$gate.name ]]$Macrophage, intersect( found, which( d$tissue == "Lung" ) ) )
+    expect_equal( alone( "Lung", "recalculate" )$boundaries[[ gate$gate.name ]]$Macrophage$tissue.cuts, cuts )
     shared <- lapply( fit$result$boundaries, lapply, function( e ) { e$tissue.cuts <- NULL; e } )
-    expect_equal( alone( NULL )$events$Macrophage, run.gating( defs, d$x[ d$tissue == "Lung", ], reference = shared )$events$Macrophage )
+    expect_equal( alone( NULL )$events[[ gate$gate.name ]], run.gating( defs, d$x[ d$tissue == "Lung", ], reference = shared )$events[[ gate$gate.name ]] )
 } )
 
 test_that( "only tissues whose macrophages the gate of all tissues misses have cuts of their own", {
@@ -136,7 +139,7 @@ test_that( "only tissues whose macrophages the gate of all tissues misses have c
     lung <- cells( list( CD64 = high, `F4/80` = low ) )$x
     with.cuts <- function( liver ) {
         fit <- suppressMessages( backgate( macrophage.model( panel( "CD64", "F4/80" ) ), rbind( lung, liver ), tissue = rep( c( "Lung", "Liver" ), each = nrow( lung ) ) ) )
-        vapply( fit$result$boundaries$Macrophage$Macrophage$tissue.cuts, `[[`, "", "tissue" )
+        vapply( macrophage.cuts( fit ), `[[`, "", "tissue" )
     }
     expect_length( with.cuts( cells( list( CD64 = c( low[ 1:4 ], .6 ), `F4/80` = low ) )$x ), 0L )
     # F4/80 of the liver macrophages sets a cut above that of the lung macrophages.
@@ -147,7 +150,7 @@ test_that( "events of one tissue, or without a tissue, have one gate", {
     d <- cells( list( CD64 = c( rep( .2, 4 ), .7 ), `F4/80` = rep( .2, 5 ) ) )
     for ( t in list( NULL, rep( "Lung", nrow( d$x ) ), rep( "", nrow( d$x ) ) ) ) {
         fit <- suppressMessages( backgate( macrophage.model( panel( "CD64", "F4/80" ) ), d$x, tissue = t ) )
-        expect_null( fit$result$boundaries$Macrophage$Macrophage$tissue.cuts )
+        expect_null( macrophage.cuts( fit ) )
     }
 } )
 
@@ -183,8 +186,24 @@ test_that( "figures show the cuts of a tissue", {
     expect_equal( lung$paths$y, c( 1, .4, .4 ) )
     expect_equal( lung$lines$at, c( .5, .6 ) )
     expect_equal( nrow( drawn( "Spleen" )$paths ), 0L )
+    entries$Macrophage$tissue.cuts[[ 1L ]]$threshold.y <- NULL
+    one <- drawn( "Lung" )
+    expect_equal( one$paths$y, c( 1, .4, .4 ) )
+    expect_equal( one$paths$x, c( 0, 0, 1 ) )
     local <- gate.in.tissue( gate, entries, "Lung" )
     expect_equal( local$gate.def$gate.marker.x, "CD64" )
     expect_equal( local$boundary$Macrophage$threshold.x, .4 )
     expect_null( gate.in.tissue( gate, entries, "Spleen" ) )
+} )
+
+test_that( "macrophages are gated without T cells, B cells and neutrophils", {
+    low <- rep( .2, 5 )
+    for ( markers in list( c( "CD64", "F4/80" ), c( "CD64", "F4/80", "Siglec F" ) ) ) {
+        map <- do.call( panel, as.list( markers ) )
+        d <- cells( list( CD64 = c( .7, low[ 2:4 ], .7 ), `F4/80` = c( .7, low[ 2:4 ], .7 ), `Siglec F` = low ) )
+        fit <- suppressMessages( backgate( macrophage.model( map ), d$x ) )
+        found <- macrophage.cells( fit )
+        expect_gt( mean( d$mac %in% found ), 0.9 )
+        expect_lt( mean( found <= 5000 ), 0.01 )         # the T cells, as bright, the B cells and the neutrophils
+    }
 } )

@@ -15,7 +15,8 @@
 #                       tissue and boundary, which replace the thresholds in
 #                       samples of that tissue (see dim_outline.R), or
 #                       tissue.cuts, a list of tissue, channel.x, channel.y,
-#                       threshold.x and threshold.y, the channels and thresholds
+#                       threshold.x and threshold.y (absent without a second cut), the
+#                       channels and thresholds
 #                       in samples of that tissue (see lead_marker.R)
 #   channel.map         channel -> antigen
 #   transforms          channel -> transform parameters (see transform.R);

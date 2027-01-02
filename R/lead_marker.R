@@ -126,9 +126,17 @@ dip.of.values <- function( x ) {
 threshold.parted <- function( x ) {
     x <- as.numeric( x )
     x <- x[ is.finite( x ) ]
-    if ( length( x ) >= ag.lead$min.events && dip.of.values( x )[[ "p" ]] < ag.lead$level ) return( threshold.mixture( x, 2L ) )
+    if ( has.two.groups( x ) ) return( threshold.mixture( x, 2L ) )
     threshold.positive.tail( x, ag.resident$below )
 }
+
+
+#' Whether the dip test finds more than one group
+#' @title Has Two Groups
+#' @param x Values of a marker, all finite.
+#' @return \code{TRUE} or \code{FALSE}, which it also is for too few values.
+#' @keywords internal
+has.two.groups <- function( x ) length( x ) >= ag.lead$min.events && dip.of.values( x )[[ "p" ]] < ag.lead$level
 
 
 #' How well markers divide cells into two groups
@@ -233,8 +241,8 @@ second.marker <- function( lead, markers )
 #' @param reference Boundary entries calculated before, or \code{NULL}.
 #'
 #' @return The boundary entries, each with \code{tissue.cuts}: a list with \code{tissue},
-#'   \code{channel.x} (the lead marker), \code{channel.y}, \code{threshold.x} and
-#'   \code{threshold.y} for each tissue.
+#'   \code{channel.x} (the lead marker), \code{channel.y}, \code{threshold.x} and, where the
+#'   second marker divides the cells further, \code{threshold.y} for each tissue.
 #'
 #' @keywords internal
 add.tissue.cuts <- function( gate.def, boundary, data, result, tissue = NULL, reference = NULL ) {
@@ -266,11 +274,10 @@ add.tissue.cuts <- function( gate.def, boundary, data, result, tissue = NULL, re
         tx <- threshold.mixture( x[ is.finite( x ) ], 2L )
         if ( !is.finite( tx ) || mean( all.tissues( rows[ which( x >= tx ) ] ) ) >= 1 - ag.lead$missed ) next
         positive <- data[ rows[ which( x >= tx ) ], use[ 2L ] ]
-        ty <- if ( second %in% ag.lead$classical ) threshold.parted( positive ) else
-            threshold.positive.tail( positive[ is.finite( positive ) ], ag.resident$below )
-        if ( is.finite( ty ) )
-            cuts[[ length( cuts ) + 1L ]] <- list( tissue = t, channel.x = use[ 1L ], channel.y = use[ 2L ],
-                                                   threshold.x = tx, threshold.y = ty )
+        positive <- positive[ is.finite( positive ) ]
+        cut <- list( tissue = t, channel.x = use[ 1L ], channel.y = use[ 2L ], threshold.x = tx )
+        if ( second %in% ag.lead$classical && has.two.groups( positive ) ) cut$threshold.y <- threshold.mixture( positive, 2L )
+        cuts[[ length( cuts ) + 1L ]] <- cut
     }
     if ( length( cuts ) ) for ( p in names( boundary ) ) boundary[[ p ]]$tissue.cuts <- cuts
     boundary
@@ -312,7 +319,8 @@ report.tissue.cuts <- function( gate.defs, boundaries ) {
 #' @param tissue One tissue.
 #'
 #' @return List with \code{gate.def} and \code{boundary}, with the channels and thresholds
-#'   of the tissue (\code{\link{add.tissue.cuts}}), or \code{NULL} where it has none.
+#'   of the tissue (\code{\link{add.tissue.cuts}}), or \code{NULL} where it has none.  A second
+#'   marker that does not divide the cells has the threshold \code{-Inf}.
 #'
 #' @keywords internal
 gate.in.tissue <- function( gate.def, boundary, tissue ) {
@@ -323,7 +331,8 @@ gate.in.tissue <- function( gate.def, boundary, tissue ) {
     gate.def$gate.marker.x <- cut$channel.x
     gate.def$gate.marker.y <- cut$channel.y
     boundary <- lapply( boundary, function( e ) {
-        e[ c( "threshold.x", "threshold.y" ) ] <- cut[ c( "threshold.x", "threshold.y" ) ]
+        e$threshold.x <- cut$threshold.x
+        e$threshold.y <- cut$threshold.y %||% -Inf
         e[ c( "curve.x", "curve.y", "tissue.cuts" ) ] <- NULL
         e
     } )
