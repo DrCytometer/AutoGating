@@ -100,6 +100,19 @@
 #'   \code{statistics.dir}) of the counts of the marker combinations
 #'   (\code{\link{add.combinations}}).  Default
 #'   \code{"marker_combinations.csv"}.
+#' @param discovery Logical.  Explore the cells that the gates leave without a
+#'   name, after the gating (\code{\link{discover.populations}}).  Exploratory.
+#'   Default \code{FALSE}.
+#' @param discovery.condition Character or \code{NULL}.  Column of the experiment
+#'   file with the groups of samples that are explored one by one, such as
+#'   genotypes.  \code{NULL} takes the column \code{Group} where there is one, and
+#'   \code{""} explores all samples together.
+#' @param discovery.start Character.  Populations to explore, by name, instead of the
+#'   basic lineages without gated subsets and the left-over cells.
+#' @param discovery.filename Character.  Filename (within
+#'   \code{statistics.dir}) of the cells in each group found.  The lists of the groups and the splits
+#'   have the same name with \code{_list} and \code{_splits}.  Default
+#'   \code{"discovered_populations.csv"}.
 #' @param sample.qc.filename Character.  Filename (within
 #'   \code{statistics.dir}) for the QC of each sample written by
 #'   \code{\link{sample.qc}}.  Default \code{"sample_qc.csv"}.
@@ -148,6 +161,10 @@ get.autogating.param <- function(
     sample.qc.filename             = "sample_qc.csv",
     control.filename               = "control_check.csv",
     combination.filename           = "marker_combinations.csv",
+    discovery                      = FALSE,
+    discovery.condition            = NULL,
+    discovery.start                = character( 0 ),
+    discovery.filename             = "discovered_populations.csv",
     seed                           = 20180101L,
     worker.n                       = 1L
 ) {
@@ -181,6 +198,10 @@ get.autogating.param <- function(
     ap$sample.qc.filename              <- sample.qc.filename
     ap$control.filename                <- control.filename
     ap$combination.filename            <- combination.filename
+    ap$discovery                       <- isTRUE( discovery )
+    ap$discovery.condition             <- discovery.condition
+    ap$discovery.start                 <- as.character( discovery.start )
+    ap$discovery.filename              <- discovery.filename
 
     # ---- execution ------------------------------------------------------------
 

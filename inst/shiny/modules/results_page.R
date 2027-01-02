@@ -76,6 +76,19 @@ results.page.ui <- function( id ) {
                                            plotOutput( ns( "combination_figure" ), height = "auto" ),
                                            table.frame( ns( "combination_table" ), "ag-resizable-short" ),
                                            hint( "% of the parent population in each sample. Every cell is in one combination. The colours are the groups of the group column; run the statistics to test the combinations too." ) ) ),
+              conditionalPanel( "output.has_discovery", ns = ns,
+                                page.card( "Cells without a name (exploratory)", dot = "dot-amber",
+                                           hint( "Markers that divide cells without a gated subset into two clear groups. The groups are defined by their markers; they are not cell types. Each group of samples was explored by itself." ),
+                                           uiOutput( ns( "discovery_none" ) ),
+                                           conditionalPanel( "output.has_splits", ns = ns,
+                                                             div( class = "ag-form-row", selectInput( ns( "explored" ), "Population", NULL, width = "320px" ),
+                                                                  selectInput( ns( "split_markers" ), "Markers drawn", NULL, multiple = TRUE, width = "420px" ) ),
+                                                             plotOutput( ns( "split_figure" ), height = "auto" ),
+                                                             hint( "The markers on the whole population, at first those that divide it first; one line per sample. Dashed: the cut, the same in every sample (of a batch)." ),
+                                                             plotOutput( ns( "discovery_figure" ), height = "auto" ),
+                                                             hint( "% of the population in each group of cells. Read the top panel first: each level below divides the groups above it again, and can cut one cell type into several. Run the statistics to test the groups too." ),
+                                                             div( class = "ag-subhead", "Splits" ), table.frame( ns( "splits" ), "ag-resizable-short" ),
+                                                             div( class = "ag-subhead", "Groups of cells" ), table.frame( ns( "discovered" ), "ag-resizable-short" ) ) ) ),
               conditionalPanel( "output.has_figures", ns = ns,
                                 page.card( "Gate figures", dot = "dot-violet",
                                            div( class = "ag-form-row",
@@ -173,21 +186,27 @@ results.page.server <- function( id, engine, run.dir, open.population = function
         } )
 
         # ---- Controls and marker combinations ----
+        # Group of each sample in the figures, and the tests of those groups.
+        groups.shown <- function( samples ) {
+            tbl <- sample.table()
+            group <- as.character( if ( nzchar( input$group %||% "" ) ) tbl[[ input$group ]] else "All samples" )
+            groups <- stats::setNames( rep_len( group, nrow( tbl ) ), tbl$sample )[ samples ]
+            groups <- groups[ !is.na( groups ) & nzchar( groups ) ]
+            validate( need( length( groups ) > 0L, "No sample of this run has a group." ) )
+            groups
+        }
+        stats.shown <- function( kind ) {
+            tested <- compared()
+            if ( identical( tested$mode, "groups" ) && identical( tested$choices$group.column, input$group ) ) list( frequencies = tested$stats[[ kind ]] )
+        }
         output$has_controls <- reactive( NROW( result()$gating$controls ) > 0L )
         output$controls <- DT::renderDT( { req( gating()$controls ); control.table( gating()$controls ) } )
         output$has_combinations <- reactive( NROW( result()$gating$combinations ) > 0L )
         observeEvent( result(), updateSelectInput( session, "combination", choices = unique( result()$gating$combinations$gate ) ) )
         output$combination_figure <- renderPlot( {
             req( gating()$combinations, input$combination %in% gating()$combinations$gate )
-            samples <- unique( gating()$combinations$sample )
-            tbl <- sample.table()
-            group <- as.character( if ( nzchar( input$group %||% "" ) ) tbl[[ input$group ]] else "All samples" )
-            groups <- stats::setNames( rep_len( group, nrow( tbl ) ), tbl$sample )[ samples ]
-            groups <- groups[ !is.na( groups ) & nzchar( groups ) ]
-            validate( need( length( groups ) > 0L, "No sample of this run has a group." ) )
-            tested <- compared()
-            combination.figure( gating(), groups, sort( unique( groups ) ), input$combination,
-                                if ( identical( tested$mode, "groups" ) && identical( tested$choices$group.column, input$group ) ) list( frequencies = tested$stats$combinations ) )
+            groups <- groups.shown( unique( gating()$combinations$sample ) )
+            combination.figure( gating(), groups, sort( unique( groups ) ), input$combination, stats.shown( "combinations" ) )
         }, res = 88, height = function() {
             d <- result()$gating$combinations
             120 + 30 * max( 1L, length( unique( d$population[ d$gate == ( input$combination %||% "" ) ] ) ) )
@@ -198,6 +217,46 @@ results.page.server <- function( id, engine, run.dir, open.population = function
             d <- d[ d$gate == input$combination, , drop = FALSE ]
             wide <- tapply( round( 100 * d$fraction.of.parent, 3 ), list( factor( d$population, unique( d$population ) ), factor( d$sample, unique( d$sample ) ) ), sum )
             plain.table( data.frame( combination = rownames( wide ), wide, check.names = FALSE ), options = list( scrollX = TRUE ) )
+        } )
+
+        # ---- Cells without a name ----
+        found <- reactive( result()$gating$discovery )
+        output$has_discovery <- reactive( !is.null( found() ) )
+        output$has_splits <- reactive( NROW( found()$splits ) > 0L )
+        output$discovery_none <- renderUI( if ( !is.null( found() ) && NROW( found()$splits ) == 0L )
+            hint( sprintf( "No marker divides these cells into two clear groups: %s.", paste( found()$starts, collapse = ", " ) ) ) )
+        observeEvent( result(), updateSelectInput( session, "explored", choices = unique( found()$splits$start ) ) )
+        of.start <- function( d ) { req( NROW( d ), input$explored ); d[ d$start == input$explored, , drop = FALSE ] }
+        observeEvent( input$explored, {
+            d <- of.start( found()$splits )
+            updateSelectInput( session, "split_markers", choices = unique( d$marker ), selected = unique( d$marker[ d$level == 1L ] ) )
+        } )
+        output$split_figure <- renderPlot( {
+            req( nrow( of.start( found()$splits ) ) )
+            req( all( input$split_markers %in% of.start( found()$splits )$marker ) )
+            discovery.split.figure( gating(), input$explored, input$split_markers, dir = file.path( run.dir(), "statistics" ) )
+        }, res = 88, height = function() 90 + 150 * max( 1L, length( unique( stats::na.omit( found()$groups ) ) ) ) )
+        output$discovery_figure <- renderPlot( {
+            d <- found()$table
+            req( d, input$explored %in% d$gate )
+            groups <- groups.shown( unique( d$sample ) )
+            discovery.figure( gating(), groups, input$explored, sort( unique( groups ) ), stats.shown( "discovered" ) )
+        }, res = 88, height = function() {
+            d <- found()$populations
+            150 + 30 * max( 1L, sum( d$start == ( input$explored %||% "" ) ) )
+        } )
+        output$splits <- DT::renderDT( {
+            d <- of.start( found()$splits )
+            plain.table( data.frame( level = d$level, marker = d$marker, `divides` = ifelse( nzchar( d$above ), d$above, d$start ), `found in` = d$group,
+                                     samples = sprintf( "%.0f of %.0f", d$samples, d$tested ), `follows marker` = d$follows, check.names = FALSE ) )
+        } )
+        output$discovered <- DT::renderDT( {
+            d <- of.start( found()$populations )
+            shares <- found()$table
+            shares <- shares[ shares$gate == input$explored, , drop = FALSE ]
+            wide <- tapply( round( 100 * shares$fraction.of.parent, 2 ), list( factor( shares$population, unique( shares$population ) ), factor( shares$sample, unique( shares$sample ) ) ), sum )
+            plain.table( data.frame( level = d$level, `group of cells` = d$population, `found in` = d$found.in, `check for` = d$flags,
+                                     wide[ d$population, , drop = FALSE ], check.names = FALSE ), options = list( scrollX = TRUE ) )
         } )
 
         # ---- Gate figures ----
@@ -291,16 +350,17 @@ results.page.server <- function( id, engine, run.dir, open.population = function
             unlink( list.files( out, "\\.(png|csv|rds)$", full.names = TRUE ) )
             dir.create( out, showWarnings = FALSE )
             file.copy( list.files( fresh, full.names = TRUE ), out )
-            # The marker combinations go through the same test.
-            if ( !is.null( gating()$combinations ) ) {
-                apart <- file.path( fresh, "combinations" )
+            # The marker combinations and the discovered groups of cells go through the same test.
+            more <- list( combinations = gating()$combinations, discovered = gating()$discovery$table )
+            for ( kind in names( more )[ vapply( more, NROW, integer( 1 ) ) > 0L ] ) {
+                apart <- file.path( fresh, kind )
                 own <- utils::modifyList( shared, list( run.markers = FALSE, run.counts = FALSE, output.dir = apart ) )
-                own[[ 1L ]]$population.table <- gating()$combinations
+                own[[ 1L ]]$population.table <- more[[ kind ]]
                 tested <- tryCatch( if ( along ) do.call( trend.statistics, c( own, list( min.r2 = input$min_r2, call = input$call ), trend() ) ) else
                     do.call( differential.statistics, c( own, list( fc.threshold = input$fc ), groups() ) ),
-                    error = function( e ) { message( sprintf( "Marker combinations not tested: %s", conditionMessage( e ) ) ); NULL } )
-                stats$combinations <- tested$frequencies
-                file.copy( list.files( apart, full.names = TRUE ), file.path( out, paste0( "combination_", list.files( apart ) ) ) )
+                    error = function( e ) { message( sprintf( "%s not tested: %s", c( combinations = "Marker combinations", discovered = "Cells without a name" )[[ kind ]], conditionMessage( e ) ) ); NULL } )
+                stats[[ kind ]] <- tested$frequencies
+                file.copy( list.files( apart, full.names = TRUE ), file.path( out, paste0( sub( "s$", "", kind ), "_", list.files( apart ) ) ) )
             }
             for ( text in stats$notes ) message( text )
             found <- list( mode = input$mode, stats = stats, choices = if ( along ) trend() else groups(),
@@ -309,7 +369,7 @@ results.page.server <- function( id, engine, run.dir, open.population = function
             compared( found )
         } ) )
         output$compared <- reactive( !is.null( compared() ) )
-        for ( name in c( "has_figures", "compared", "has_controls", "has_combinations" ) ) outputOptions( output, name, suspendWhenHidden = FALSE )
+        for ( name in c( "has_figures", "compared", "has_controls", "has_combinations", "has_discovery", "has_splits" ) ) outputOptions( output, name, suspendWhenHidden = FALSE )
         along <- reactive( identical( compared()$mode, "trend" ) )
         output$statistics_title <- renderText( {
             s <- compared()$stats
@@ -319,6 +379,7 @@ results.page.server <- function( id, engine, run.dir, open.population = function
             s <- compared()$stats
             have <- c( "Population frequencies" = "frequencies", if ( !is.null( s$counts ) ) c( Counts = "counts" ), if ( !is.null( s$markers ) ) c( "Marker medians" = "markers" ),
                        if ( !is.null( s$combinations ) ) c( "Marker combinations" = "combinations" ),
+                       if ( !is.null( s$discovered ) ) c( "Cells without a name" = "discovered" ),
                        if ( !is.null( s$variance$frequencies ) ) c( "ANOVA: what explains the variation" = "variance" ) )
             updateRadioButtons( session, "table", choices = have, selected = if ( isTRUE( input$table %in% have ) ) input$table else "frequencies", inline = TRUE )
             plots <- if ( along() ) c( "Volcano plot" = "volcano", "Fitted curves" = "map", "Shape patterns" = "patterns" ) else
@@ -342,7 +403,7 @@ results.page.server <- function( id, engine, run.dir, open.population = function
             x[ order( x$P.Value ), , drop = FALSE ]
         } )
         key.of <- function( row ) if ( "population" %in% names( row ) ) row$population else row$feature
-        open.row <- function( row ) if ( nrow( row ) == 1L && input$table != "combinations" )
+        open.row <- function( row ) if ( nrow( row ) == 1L && !( input$table %in% c( "combinations", "discovered" ) ) )
             choose( key.of( row ), if ( input$table == "markers" ) row$channel, if ( input$table == "counts" ) "events" else "percent" )
         output$tests <- DT::renderDT( {
             x <- tests()
@@ -366,7 +427,7 @@ results.page.server <- function( id, engine, run.dir, open.population = function
         picture <- reactive( {
             req( test(), input$plot )
             words <- list( frequencies = c( "Difference (log2 odds ratio)", "log2 odds\nratio" ), counts = c( "Difference (log2 ratio)", "log2\nratio" ),
-                           combinations = c( "Difference (log2 odds ratio)", "log2 odds\nratio" ),
+                           combinations = c( "Difference (log2 odds ratio)", "log2 odds\nratio" ), discovered = c( "Difference (log2 odds ratio)", "log2 odds\nratio" ),
                            markers = c( "Difference in median (display scale)", "Difference" ) )[[ input$table ]]
             if ( along() ) switch( input$plot, map = trajectory.figure( test() ), patterns = pattern.figure( test() ), trend.volcano.figure( test() ) ) else
                 switch( input$plot, map = effect.map( test(), words[ 2L ] ), volcano.figure( test(), words[ 1L ] ) )

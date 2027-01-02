@@ -50,7 +50,7 @@ section.}
 \item{coherence}{Result of \code{\link{state.coherence}}, or \code{NULL}.}
 
 \item{sections}{Sections included, from Samples, Gates, Statistics,
-Populations, Explore and Enrichment.}
+Populations, Discovery, Explore and Enrichment.}
 
 \item{title}{Title of the report.}
 

@@ -118,8 +118,8 @@ gating.database <- function( species = "human" ) {
     db$tissue <- tissue.of( db$notes )
     more <- utils::read.csv( system.file( "extdata", "tissue_cell_types.csv", package = "AutoGating" ),
                              encoding = "UTF-8", na.strings = character( 0 ), stringsAsFactors = FALSE )
-    more$gate_optional <- ""
-    columns <- c( "cell_type", "gate_parent", "gate_markers", "gate_optional", "tissue" )
+    more[ c( "gate_optional", "discovery" ) ] <- ""
+    columns <- c( "cell_type", "gate_parent", "gate_markers", "gate_optional", "tissue", "discovery" )
     own <- function( d ) d[ nzchar( d$gate_markers ) & of.species( d$species, species ), columns ]
     db <- own( db )
     more <- own( more )

@@ -51,6 +51,13 @@
   and CD3 thresholds" on the Train page. `boundary.correction.table()` lists the markers that were
   compared and how many cells moved. The correction is saved in the model file. Honeychrome does not
   apply it.
+* Explore cells without a name, off by default. Set `discovery = TRUE` in `get.autogating.param()`, or tick
+  the box on the Run page. Basic cell types without a gated subset, and the cells in no named
+  population, are divided by the markers that show two clear groups in most samples. Each condition
+  is explored by itself, and all samples are then counted with the same cuts. Results are on the
+  Results page, in the report and in three tables. This is exploratory: groups are defined by
+  their markers, not by cell type. New functions: `discover.populations()`, `discovery.statistics()`,
+  `discovery.figure()` and `discovery.split.figure()`.
 
 ## Changed
 

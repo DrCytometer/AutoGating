@@ -22,7 +22,9 @@ utils::globalVariables( c(
     # enrichment figures
     "immune_state", "NES", "leading.share", "ringed", "signed", "colour",
     # marker combinations
-    "n.positive"
+    "n.positive",
+    # discovered groups of cells
+    "marker", "cut", "text"
 ) )
 
 # Null default: a unless it is NULL, else b (the same as base R 4.4.0 and

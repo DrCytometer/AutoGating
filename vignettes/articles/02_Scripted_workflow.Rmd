@@ -112,6 +112,7 @@ Saving the model with `write.agmodel()` keeps the gates, their settings, the cal
 | Gate status | For every gate in every sample: where the threshold came from, how far it moved, and any flag |
 | Control check | With control files: how many of their cells lie above each gate ([Checking the Gates](08_Checking_the_gates.html)) |
 | Marker combinations | With chosen markers: cells of every combination ([Comparing Groups](09_Comparing_groups.html)) |
+| Cells without a name | With `discovery = TRUE`: groups of cells that no gate names ([Comparing Groups](09_Comparing_groups.html#cells-without-a-name)) |
 
 By default the same trained thresholds are used on every sample. With several batches, train once in each: `define.gates.by.batch()` returns one model per batch, and `run.autogating()` takes them in place of the single model. This is discussed in [Training Samples and Batches](07_Training_and_batches.html).
 

@@ -32,6 +32,10 @@ get.autogating.param(
   sample.qc.filename = "sample_qc.csv",
   control.filename = "control_check.csv",
   combination.filename = "marker_combinations.csv",
+  discovery = FALSE,
+  discovery.condition = NULL,
+  discovery.start = character(0),
+  discovery.filename = "discovered_populations.csv",
   seed = 20180101L,
   worker.n = 1L
 )
@@ -151,6 +155,23 @@ then of the events kept.  Default \code{FALSE}.}
 \code{statistics.dir}) of the counts of the marker combinations
 (\code{\link{add.combinations}}).  Default
 \code{"marker_combinations.csv"}.}
+
+\item{discovery}{Logical.  Explore the cells that the gates leave without a
+name, after the gating (\code{\link{discover.populations}}).  Exploratory.
+Default \code{FALSE}.}
+
+\item{discovery.condition}{Character or \code{NULL}.  Column of the experiment
+file with the groups of samples that are explored one by one, such as
+genotypes.  \code{NULL} takes the column \code{Group} where there is one, and
+\code{""} explores all samples together.}
+
+\item{discovery.start}{Character.  Populations to explore, by name, instead of the
+basic lineages without gated subsets and the left-over cells.}
+
+\item{discovery.filename}{Character.  Filename (within
+\code{statistics.dir}) of the cells in each group found.  The lists of the groups and the splits
+have the same name with \code{_list} and \code{_splits}.  Default
+\code{"discovered_populations.csv"}.}
 
 \item{seed}{Integer.  Random seed of the training subsample.
 Default \code{20180101L}.}

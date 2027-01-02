@@ -143,6 +143,37 @@ Populations are written as gate and population, as in the first column of the ta
 
 Every cell is in exactly one combination, so the shares add up to 100%. When one rises, others have to fall. Read the combinations of a parent together, not one by one.
 
+## Cells without a name
+
+Your panel may hold more than your gates use. A run can explore the cells that you did not gate further, and show which markers divide them into two clear groups. This is off by default and exploratory: it is a way to look at cells you have no name for, not a way to find cell types.
+
+```{r, eval = FALSE}
+ap$discovery           <- TRUE
+ap$discovery.condition <- "group"     # explore each group of samples by itself
+gating <- run.autogating( fcs.setup, model, ap )
+
+gating$discovery$splits               # which marker divides which cells, and in which group
+gating$discovery$populations          # the groups of cells, upper levels first
+groups <- setNames( samples$group, samples$sample )
+discovery.split.figure( gating )
+discovery.figure( gating, groups )
+stats  <- discovery.statistics( gating, samples, group.column = "group", reference = "control" )
+```
+
+In the app, tick **Explore cells without a name** on the Run page and choose the column with your groups. The results are on the Results page and in the report.
+
+It starts from the basic cell types without a gated subset, such as B cells or CD8 T cells, and from the cells that are in no named population. To start somewhere else, name the populations in `ap$discovery.start`, for example `"CD4"`. A marker counts only when more than half of the samples show two separate peaks. The clearest marker comes first, and each half is tested again, to three markers at most. Groups are named by their markers, such as CX3CR1+ CD39-.
+
+- **Explore each condition by itself.** Two peaks in healthy mice can merge into one in sick mice. The table of splits shows in which condition each one was found. Every sample is then counted with the same cuts, so the percentages can be compared.
+- **Read the first level first.** Deeper levels can divide one cell type into several parts, for example by activation.
+- **Look at the population you start from.** A few percent of other cells in it, such as NK1.1+ T cells among CD4 T cells, can change which marker comes first.
+- **A missing group means little.** Cells are found only when one of your markers shows them as a separate peak. Regulatory T cells without a Foxp3 stain, for example, are found only as far as another marker divides them from the rest.
+- **Use several samples of one tissue.** With one or two samples, a split cannot be confirmed.
+- **Check the warnings.** A group can also consist of doublets, dying cells or autofluorescent cells. A split that follows another marker closely can be spillover.
+- **Confirm what you find.** The groups were found in the samples in which they are then tested. Look at the cells in a plot, give them a gate, and test that in new samples.
+
+The idea of one cut per marker, decided by the vote of the samples, comes from FAUST ([Greene et al. 2021](https://doi.org/10.1016/j.patter.2021.100372)).
+
 ## ANOVA: what explains the variation?
 
 An analysis of variance (ANOVA) looks at all columns of the sample table together: the group, the person, and each covariate such as batch or age. Set `run.variance = TRUE`, or tick **ANOVA: what explains the variation** below **Counts too** on the Results page. For every population and marker median it gives:

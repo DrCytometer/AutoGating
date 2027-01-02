@@ -228,7 +228,27 @@ combination.figure <- function( gating, groups, group.levels = unique( groups ),
     if ( is.null( d ) ) stop( "The run counted no combinations.", call. = FALSE )
     if ( is.null( name ) ) name <- d$gate[ 1L ]
     if ( !( name %in% d$gate ) ) stop( sprintf( "The run has no combinations called '%s'.", name ), call. = FALSE )
-    d <- d[ d$gate == name & d$n.positive > 0L & d$sample %in% names( groups ), , drop = FALSE ]
+    d <- d[ d$gate == name & d$n.positive > 0L, , drop = FALSE ]
+    d$panel <- factor( d$n.positive, levels = sort( unique( d$n.positive ), decreasing = TRUE ) )
+    share.figure( d, groups, group.levels, name, stats, "Sorted by the number of positive markers" )
+}
+
+
+#' Draw the share of groups of cells in each sample
+#'
+#' @title Share Figure
+#'
+#' @param d \code{data.frame} with the columns of the population table, for one parent, and
+#'   panel, a factor: the panels from top to bottom.
+#' @param groups,group.levels,stats See \code{\link{combination.figure}}.
+#' @param name Name of the parent in the title and on the axis.
+#' @param subtitle Line below the title.
+#'
+#' @return A \pkg{ggplot2} object.
+#'
+#' @keywords internal
+share.figure <- function( d, groups, group.levels, name, stats = NULL, subtitle = NULL ) {
+    d <- d[ d$sample %in% names( groups ), , drop = FALSE ]
     d$group <- unname( groups[ d$sample ] )
     d$value <- 100 * d$fraction.of.parent
     d <- d[ d$group %in% group.levels & is.finite( d$value ), , drop = FALSE ]
@@ -237,17 +257,16 @@ combination.figure <- function( gating, groups, group.levels = unique( groups ),
     d$display <- paste0( d$population, ifelse( d$key %in% hit, " *", "" ) )
     d$display <- factor( d$display, levels = rev( unique( d$display ) ) )
     d$group <- factor( d$group, levels = group.levels )
-    d$n.positive <- factor( d$n.positive, levels = sort( unique( d$n.positive ), decreasing = TRUE ) )
-    middle <- stats::aggregate( value ~ display + group + n.positive, data = d, FUN = stats::median )
+    middle <- stats::aggregate( value ~ display + group + panel, data = d, FUN = stats::median )
     ggplot( d, aes( x = value, y = display, colour = group ) ) +
         geom_point( position = position_jitterdodge( jitter.width = 0.15, jitter.height = 0, dodge.width = 0.7, seed = 1L ), size = 1.6, alpha = 0.8 ) +
         geom_errorbar( data = middle, aes( xmin = value, xmax = value, group = group ), colour = "black", linewidth = 0.8, width = 0.6,
                        position = position_dodge( width = 0.7 ), show.legend = FALSE ) +
-        facet_grid( vars( n.positive ), scales = "free_y", space = "free_y", switch = "y" ) +
+        facet_grid( vars( panel ), scales = "free_y", space = "free_y", switch = "y" ) +
         scale_colour_manual( values = group.colours( group.levels ), drop = FALSE ) +
         scale_x_sqrt( limits = c( 0, NA ) ) +
         labs( x = sprintf( "%% of %s (square-root scale)", name ), y = NULL, colour = NULL, title = name,
-              subtitle = "Sorted by the number of positive markers" ) +
+              subtitle = subtitle ) +
         theme_bw() +
         theme( panel.grid.minor = element_blank(), panel.grid.major.y = element_blank(), strip.placement = "outside",
                plot.title = element_text( size = 11 ), plot.subtitle = element_text( size = 9 ), legend.position = "top" )

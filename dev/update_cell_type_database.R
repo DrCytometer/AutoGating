@@ -17,6 +17,8 @@ new <- read( from )
 key <- function( d ) paste( d$cell_type, d$species, sep = " / " )
 stopifnot( c( "cell_type", "species", "positive_markers", "negative_markers" ) %in% names( new ),
            !anyDuplicated( key( new ) ) )
+if ( !( "discovery" %in% names( new ) ) )
+    stop( "The file has no column 'discovery', which marks where discover.populations() starts: add it there first." )
 if ( file.exists( to ) ) {
     old <- read( to )
     row <- function( d ) stats::setNames( do.call( paste, c( unname( as.list( d ) ), sep = "\r" ) ), key( d ) )

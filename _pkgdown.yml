@@ -129,6 +129,10 @@ reference:
   - anchor.population
   - combination.statistics
   - combination.figure
+  - discover.populations
+  - discovery.statistics
+  - discovery.figure
+  - discovery.split.figure
   - trend.statistics
   - write.trend.figures
   - population.figure

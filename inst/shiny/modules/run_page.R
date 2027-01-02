@@ -192,6 +192,10 @@ run.page.ui <- function( id ) {
               section.label( "Options" ),
               checkboxInput( ns( "figures" ), "Draw every gate for every sample", FALSE ),
               checkboxInput( ns( "time_qc" ), "Remove events of disturbed flow (time QC)", FALSE ),
+              checkboxInput( ns( "discovery" ), "Explore cells without a name (exploratory)", FALSE ),
+              conditionalPanel( "input.discovery", ns = ns,
+                                selectInput( ns( "discovery_condition" ), "Explore each group by itself", c( "(all samples together)" = "" ), width = "100%" ),
+                                selectInput( ns( "discovery_start" ), "Populations to explore (empty: automatic)", NULL, multiple = TRUE, width = "100%" ) ),
               numericInput( ns( "workers" ), "Samples gated at the same time", 1L, min = 1, step = 1 ),
               section.label( "Run" ),
               actionButton( ns( "start" ), "Start the run", class = "btn-ag-save" ),
@@ -200,6 +204,8 @@ run.page.ui <- function( id ) {
                   "Every sample of the experiment is gated on all of its events with the gates as they stand when you press Start.",
                   "When the gates were calculated in each batch on the Train page, every sample is gated with the gates of its batch. The control files check the gates and are left out of the results.",
                   "Each new run gets its own folder. Its run_autogating.R makes the same run from R or a terminal, without the app.",
+                  "Exploring looks for markers that divide the cells you did not gate further into two clear groups. It starts from the basic lineages without gated subsets and from the cells in no named population. It shows what is there; it does not name cell types.",
+                  "Choose the column with your conditions, such as genotype, to see which groups of cells exist in which condition. The same cuts are then used in every sample.",
                   "The run goes on in its own R process: closing the app or the browser does not stop it. Open its folder again to follow it.",
                   "On a Mac the computer is kept from idle sleep during the run; closing the lid still puts it to sleep." ) ),
          div( class = "ag-main",
@@ -257,6 +263,19 @@ run.page.server <- function( id, engine, run.dir, saved = NULL, kept = NULL ) {
             updateCheckboxInput( session, "figures", value = isTRUE( rv$ap$figure.samples ) )
             updateCheckboxInput( session, "time_qc", value = isTRUE( rv$ap$time.qc ) )
             updateNumericInput( session, "workers", value = rv$ap$worker.n %||% 1L )
+            updateCheckboxInput( session, "discovery", value = isTRUE( rv$ap$discovery ) )
+        } )
+        # Columns of the experiment table and populations offered for exploring.
+        observeEvent( list( input$discovery, rv$ap, rv$fcs.setup, rv$model ), {
+            if ( !isTRUE( input$discovery ) ) return()
+            file <- rv$ap$experiment.filename
+            columns <- if ( length( file ) && file.exists( file ) )
+                setdiff( names( utils::read.csv( file, nrows = 1L, check.names = FALSE ) ), c( "filename", "sample", "gate.calculation" ) )
+            now <- intersect( c( input$discovery_condition[ nzchar( input$discovery_condition ) ], rv$ap$discovery.condition, columns[ tolower( columns ) == "group" ] ), columns )
+            updateSelectInput( session, "discovery_condition", choices = c( "(all samples together)" = "", columns ), selected = c( now, "" )[ 1L ] )
+            kinds <- if ( length( engine$defs() ) ) population.kinds( engine$defs() )
+            updateSelectInput( session, "discovery_start", choices = if ( length( kinds$key ) ) stats::setNames( kinds$key, make.unique( as.character( kinds$label ) ) ) else character( 0 ),
+                               selected = intersect( c( input$discovery_start, rv$ap$discovery.start ), kinds$key ) )
         } )
 
         # ---- What the run will use ----
@@ -299,7 +318,9 @@ run.page.server <- function( id, engine, run.dir, saved = NULL, kept = NULL ) {
             d <- normalizePath( d )
             workers <- input$workers
             options <- list( figure.samples = isTRUE( input$figures ), time.qc = isTRUE( input$time_qc ),
-                             worker.n = if ( isTRUE( workers >= 1 ) ) as.integer( workers ) else 1L )
+                             worker.n = if ( isTRUE( workers >= 1 ) ) as.integer( workers ) else 1L, discovery = isTRUE( input$discovery ) )
+            if ( options$discovery ) options <- c( options, list( discovery.condition = input$discovery_condition %||% "",
+                                                                  discovery.start = input$discovery_start %||% character( 0 ) ) )
             proc <- launch.run( d, rv$batch.models %||% rv$model, rv$fcs.setup, rv$ap, options )
             run.dir( d )
             state( run.state( d ) )

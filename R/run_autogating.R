@@ -57,6 +57,11 @@
 #' kept in \code{ap$statistics.dir/display_events}, so that populations can be
 #' drawn after the run (\code{\link{population.figure}}).
 #'
+#' With \code{ap$discovery}, the basic lineages without gated subsets and the cells
+#' in no named population are explored after the gating, and the groups of cells
+#' found are written to \code{ap$discovery.filename}
+#' (\code{\link{discover.populations}}).  This is exploratory and off by default.
+#'
 #' @param fcs.setup Named list returned by \code{\link{setup.autogating}}.
 #' @param model Gating model with trained boundaries, or a list of them named
 #'   by batch.
@@ -85,6 +90,8 @@
 #'     \item{\code{combinations}}{Counts of the marker combinations
 #'       (\code{\link{combination.table}}), or \code{NULL} when none were
 #'       chosen.}
+#'     \item{\code{discovery}}{With \code{ap$discovery}, the result of
+#'       \code{\link{discover.populations}}; otherwise \code{NULL}.}
 #'     \item{\code{display}}{Where the display events are and how they are
 #'       drawn: dir, files (named by sample), axes and param; \code{NULL}
 #'       when none are kept.}
@@ -132,6 +139,17 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
         display.chans <- unique( unlist( lapply( models, function( m ) display.channels( m$gate.definitions, m$trained.boundaries ) ) ) )
     }
 
+    discovery <- NULL
+    if ( isTRUE( ap$discovery ) ) {
+        explored.groups <- experiment.groups( ap )
+        starts <- discovery.starts( models[[ 1L ]], marker.channels, fcs.setup$fcs.panel, ap$discovery.start )
+        viability <- viability.channels( marker.channels, fcs.setup$fcs.panel )
+        dir.create( file.path( ap$statistics.dir, discovery.folder ), recursive = TRUE, showWarnings = FALSE )
+        discovery <- list( dir = normalizePath( ap$statistics.dir ), recorded = starts, viability = viability,
+                           files = stats::setNames( sprintf( "sample_%04d.rds", seq_along( samples ) ), samples ),
+                           batch = if ( per.batch ) stats::setNames( names( models )[ assigned$of.sample ], samples ) )
+    }
+
 
     # ==========================================================================
     # 1. Gate each sample
@@ -170,6 +188,9 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
         if ( !is.null( display ) )
             saveRDS( display.record( gate.defs, res, d, display.chans, display.n, ap$seed %||% 0L ),
                      file.path( display.dir, display$files[[ s ]] ) )
+        if ( length( discovery$recorded ) )
+            saveRDS( discovery.record( discovery$recorded, gate.defs, res, d, discovery$viability, ap$seed %||% 0L ),
+                     file.path( discovery$dir, discovery.folder, discovery$files[[ s ]] ), compress = "gzip" )
         list( result = if ( keep.results ) res, populations = pt, medians = med, status = st,
               time.qc = read$time.qc, combinations = combination.table( m, res, s ) )
     }
@@ -239,6 +260,9 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
     if ( figures )
         message( sprintf( "Gate figures of each sample written to %s.", figure.dir ) )
 
+    if ( !is.null( discovery ) )
+        discovery <- record.discovery( discovery, ap, explored.groups )
+
     controls <- if ( length( fcs.setup$fcs.sample.control ) )
         check.controls( fcs.setup, if ( per.batch ) models else models[[ 1L ]], ap )
 
@@ -253,6 +277,7 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
         batch            = if ( per.batch ) stats::setNames( names( models )[ assigned$of.sample ], samples ),
         controls         = controls,
         combinations     = if ( nrow( combinations ) ) combinations,
+        discovery        = discovery,
         display          = display
     )
 }

@@ -39,6 +39,8 @@ as applied and the batch of each sample; otherwise \code{NULL}.}
 \item{\code{combinations}}{Counts of the marker combinations
 (\code{\link{combination.table}}), or \code{NULL} when none were
 chosen.}
+\item{\code{discovery}}{With \code{ap$discovery}, the result of
+\code{\link{discover.populations}}; otherwise \code{NULL}.}
 \item{\code{display}}{Where the display events are and how they are
 drawn: dir, files (named by sample), axes and param; \code{NULL}
 when none are kept.}
@@ -90,6 +92,11 @@ With \code{ap$time.qc}, the time QC summary of each sample is written to
 With \code{ap$display.events} above 0, that many events of each sample are
 kept in \code{ap$statistics.dir/display_events}, so that populations can be
 drawn after the run (\code{\link{population.figure}}).
+
+With \code{ap$discovery}, the basic lineages without gated subsets and the cells
+in no named population are explored after the gating, and the groups of cells
+found are written to \code{ap$discovery.filename}
+(\code{\link{discover.populations}}).  This is exploratory and off by default.
 }
 \details{
 Apply a gating model to every sample

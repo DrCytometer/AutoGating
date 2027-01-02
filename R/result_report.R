@@ -9,11 +9,12 @@
 #   Statistics    each test's volcano plot, significant results and figures
 #   Populations   chosen populations: pooled biplots of each group and the
 #                 value of every sample
+#   Discovery     cells without a name, when they were explored
 #   Explore       map of the samples, prediction of a group, immune age model
 #   Enrichment    immune states, their coherence and network
 
 
-report.sections <- c( "Samples", "Gates", "Statistics", "Populations", "Explore", "Enrichment" )
+report.sections <- c( "Samples", "Gates", "Statistics", "Populations", "Discovery", "Explore", "Enrichment" )
 
 
 html.escape <- function( x ) {
@@ -84,7 +85,7 @@ report.table <- function( x, max.rows = 60L ) {
 #'   \code{\link{trend.enrichment}}, or \code{NULL}.
 #' @param coherence Result of \code{\link{state.coherence}}, or \code{NULL}.
 #' @param sections Sections included, from Samples, Gates, Statistics,
-#'   Populations, Explore and Enrichment.
+#'   Populations, Discovery, Explore and Enrichment.
 #' @param title Title of the report.
 #' @param dir Statistics directory of the run (default: where the run wrote
 #'   it), for the events of the gate figures.
@@ -172,6 +173,27 @@ write.result.report <- function(
             c( head2( fig$title ), report.figure( fig, 4.2 * ( length( fig$biplots ) + 1 ), 4.6 ),
                if ( !is.null( composition ) ) report.figure( composition.figure( composition, statistics$settings, "Make-up of the gate" ), 8, 5 ) )
         } ) )
+    }
+
+    found <- gating$discovery
+    if ( "Discovery" %in% sections && !is.null( found ) ) {
+        says( 0.82, "Discovery" )
+        out <- note( c( "Exploratory. Markers that divide cells without a gated subset into two clear groups, looked for in each group of samples by itself. The groups of cells are defined by their markers; they are not cell types.",
+                        sprintf( "Explored: %s.", paste( found$starts, collapse = ", " ) ) ) )
+        if ( NROW( found$splits ) == 0L ) out <- c( out, "<p>No marker divides these cells into two clear groups.</p>" )
+        rows <- length( unique( stats::na.omit( found$groups ) ) )
+        for ( start in unique( found$splits$start ) ) {
+            p <- found$populations[ found$populations$start == start, , drop = FALSE ]
+            markers <- unique( found$splits$marker[ found$splits$start == start ] )
+            out <- c( out, head2( start ),
+                      tryCatch( report.figure( discovery.split.figure( gating, start, markers, dir ), 1.5 + 2.2 * length( markers ), 1 + 1.6 * rows,
+                                               "Every marker that divides these cells, in the order of the splits, drawn on all of them: one line per sample, with the cut. The text says whether the marker divides all of these cells." ), error = function( e ) "" ),
+                      report.figure( if ( is.null( statistics$groups ) ) discovery.figure( gating, found$groups, start, sort( unique( stats::na.omit( unname( found$groups ) ) ) ) ) else
+                          discovery.figure( gating, groups, start, levels ), 8, 1.6 + 0.32 * nrow( p ),
+                                     "Share of these cells in each group. Read the top panel first: each level below divides the groups above it again." ),
+                      report.table( data.frame( level = p$level, `group of cells` = p$population, `found in` = p$found.in, `check for` = p$flags, check.names = FALSE ) ) )
+        }
+        body$Discovery <- out
     }
 
     if ( "Explore" %in% sections && !( is.null( pca ) && is.null( prediction ) && is.null( age.model ) ) ) {
