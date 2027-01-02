@@ -9,6 +9,6 @@ Run in this folder, in a UTF-8 locale:
 1. `Rscript 1_select_cells.R` applies the drawn gates and draws up to 100,000 live single lymphocytes per sample
 2. `Rscript 2_make_runs.R` chooses the companions and scales the cells for FlowSOM
 3. `Rscript 3_autogating.R` and `Rscript 4_flowsom.R`; names of runs can be added (`007_01 007_02`) to divide the work
-4. `Rscript 5_score.R` writes `reproducibility_pairs.csv` and `reproducibility_tregs.csv`, which `../hpap_benchmark/figures_paper/fig4_clusters.R` draws
+4. `Rscript 5_score.R` writes `reproducibility_pairs.csv` (cells changing group and, for the supplement, the adjusted Rand index of every pair of runs) and `reproducibility_tregs.csv`, which `../hpap_benchmark/figures_paper/fig4_clusters.R` draws
 
 FlowSOM gets cells already cleaned with the drawn gates; AutoGating gets the same cells with the debris, doublets and dead cells around them. `gating_plan.R` holds the gating plan, which is written by hand because the panel has no CD8 marker.

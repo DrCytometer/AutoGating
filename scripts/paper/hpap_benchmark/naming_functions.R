@@ -1,7 +1,8 @@
 # naming_functions.R
 #
 # Clusters named from their markers, without the drawn gates.  Shared by
-# 13_name_clusters.R, 15_cost_of_splitting.R and 16_power_same_change.R.
+# 13_name_clusters.R, 15_cost_of_splitting.R, 16_power_same_change.R and
+# 19_top_feature_ari.R.
 #
 # What the names use: the median of each marker over the scoring cells of a cluster,
 # and the definitions of the cell types.  Neither the drawn gates nor the thresholds

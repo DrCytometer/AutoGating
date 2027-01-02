@@ -29,7 +29,8 @@ Run every script from this folder with `Rscript <script>`, those of `figures_pap
 5. Names-only model with its activation states and converted model through the same steps, and the three models side by side: `run_automated_models.R`. It starts `train_automated_models.R`, `gate_samples.R`, `donor_groups.R` and `summary.R` itself. `names_only_states.R` makes `names_only_states.agmodel` and `activation_names_only.csv`, which are included.
 6. Clusters named from their markers: `13_name_clusters.R` (the naming rule is in `naming_functions.R`), `14_one_to_one.R`, `15_cost_of_splitting.R` and `16_power_same_change.R`
 7. `17_gating_time.R` (time to gate all samples one at a time) and `18_without_hpap_entries.R` (names-only model without the entries of the expected expression that come from HPAP)
-8. Figures and tables: `figures_paper/`
+8. `19_top_feature_ari.R`: adjusted Rand index between the strongest cluster or gate of each method and the cells that were changed in the simulation of `16_power_same_change.R`; it needs the results of steps 2 and 5
+9. Figures and tables: `figures_paper/`
 
 ## Figures and tables
 
@@ -42,6 +43,7 @@ Run every script from this folder with `Rscript <script>`, those of `figures_pap
 | Supplementary Figure 4 | `figS4_batch_shift.R` | 12 |
 | Supplementary Figure 5 | `figS5_power_same_change.R` | 16 |
 | Supplementary Figure 6 | `figS6_power_own_population.R` | 15 |
+| Supplementary results, "Which cells a method points to" | none; written by `19_top_feature_ari.R` | |
 | Supplementary Table 3 | none; the edits are in `model/flowjo_review_edits.R` | |
 | Supplementary Table 4 | `tableS4_pvalue_excess.R` | 07 |
 | Supplementary Table 5 | none; written by `15_cost_of_splitting.R` | |
