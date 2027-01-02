@@ -324,7 +324,7 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
                                        src$gate, channel ) ) )
         } else {
             key <- parse.population.key( src$population )
-            idx <- result$events[[ key[ 1 ] ]][[ key[ 2 ] ]]
+            idx <- source.events( src, result )
             if ( is.null( idx ) || !( channel %in% colnames( data ) ) )
                 return( fail( sprintf( "reference population %s is not available", src$population ) ) )
             q <- trim.quantile( gp )
@@ -441,6 +441,27 @@ edge.over.samples <- function( edges )
     stats::quantile( edges, ag.edge$samples, names = FALSE )
 
 
+#' Events of the population that a replicated threshold is calculated on
+#'
+#' @title Source Events
+#'
+#' @param src Replicate source with \code{population}, and with a second one in
+#'   \code{with} if the threshold is calculated on two populations together.
+#' @param result Gating result so far.
+#'
+#' @return Integer vector of rows, or \code{NULL} when the population is missing.
+#'
+#' @keywords internal
+source.events <- function( src, result ) {
+    events.of <- function( population ) {
+        key <- parse.population.key( population )
+        result$events[[ key[ 1L ] ]][[ key[ 2L ] ]]
+    }
+    idx <- events.of( src$population )
+    if ( is.null( idx ) || !is.list( src$with ) ) idx else sort( union( idx, events.of( src$with$population ) ) )
+}
+
+
 #' Thresholds of naive T cells where there are too few of them
 #'
 #' @title Without Naive Cells
@@ -461,7 +482,7 @@ without.naive.cells <- function( gate.def, result, ctx ) {
         src <- sources[[ axis ]]
         if ( !is.list( src$otherwise ) ) next
         key <- parse.population.key( src$population )
-        n <- length( result$events[[ key[ 1L ] ]][[ key[ 2L ] ]] )
+        n <- length( source.events( src, result ) )
         if ( n < ag.edge$few.events )
             ctx$notes <- c( ctx$notes, sprintf( if ( n < ag.edge$min.events ) "%s: only %d cells of %s, too few for its threshold"
                 else "%s: threshold rests on only %d cells of %s", axis.channel( gate.def, axis ), n, key[ 2L ] ) )

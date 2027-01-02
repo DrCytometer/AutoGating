@@ -162,3 +162,26 @@ test_that( "the source survives the editor, a rename and the model file", {
     expect_equal( source.of( read.agmodel( file ), g$gate.name )$otherwise, g$gate.param$replicate.x$otherwise )
     expect_equal( source.of( read.agmodel( file ), g$gate.name )$beside, g$gate.param$replicate.x$beside )
 } )
+
+human.states <- function( extra ) model.of( c( "CD4 Tconv", "CD4 Treg", "CD8 Tconv", "Na\u00efve CD4 Tconv", "CD4 Tconv CM", "CD4 Tconv EM",
+    "CD4 Tconv TEMRA", "Na\u00efve CD8 Tconv", "CD8 Tconv CM", "CD8 Tconv EM" ), c( "CD45RA", "CCR7", extra ),
+    c( "CD4 Treg", "Na\u00efve CD4 Tconv", "CD8 Tconv EM" ), extra, "human" )
+
+test_that( "CD38 of human T cells has one threshold, from the memory CD4 T cells", {
+    m <- human.states( "CD38" )
+    for ( on in c( "CD4 Treg", "Na\u00efve CD4 Tconv", "CD8 Tconv EM" ) ) {
+        src <- Find( function( g ) identical( g$gate.marker.x, "CD38" ) && g$parent.popul == on, m$gate.definitions )$gate.param$replicate.x
+        expect_match( src$population, "/CD4 Tconv CM$" )
+        expect_match( src$with$population, "/CD4 Tconv EM$" )
+        expect_equal( src$algorithm, "mixture" )
+        expect_null( src$beside )
+    }
+    expect_setequal( source.events( list( population = "a/p", with = list( population = "a/q" ) ),
+                                    list( events = list( a = list( p = 1:3, q = 3:5 ) ) ) ), 1:5 )
+    expect_null( source.events( list( population = "a/r" ), list( events = list( a = list( p = 1:3 ) ) ) ) )
+    renamed <- map.source.parts( list( population = "a/p", with = list( population = "a/q" ) ), function( s ) list( population = paste0( s$population, "2" ), with = s$with ) )
+    expect_equal( renamed$with$population, "a/q2" )
+    # without the memory cells, the rule is not used
+    m <- model.of( c( "CD8 Tconv", "Na\u00efve CD8 Tconv", "CD8 Tconv EM" ), c( "CD45RA", "CCR7", "CD38" ), "CD8 Tconv EM", "CD38", "human" )
+    for ( g in m$gate.definitions ) expect_null( g$gate.param$replicate.x$otherwise )
+} )

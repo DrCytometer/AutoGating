@@ -467,6 +467,7 @@ drop.gate <- function( model, name ) {
     for ( i in seq_along( model$gate.definitions ) ) for ( r in c( "replicate.x", "replicate.y" ) ) {
         src <- model$gate.definitions[[ i ]]$gate.param[[ r ]]
         if ( is.list( src$beside ) && gone( src$beside ) ) model$gate.definitions[[ i ]]$gate.param[[ r ]]$beside <- NULL
+        if ( is.list( src$with ) && gone( src$with ) ) model$gate.definitions[[ i ]]$gate.param[[ r ]]$with <- NULL
         if ( is.list( src$otherwise$replicate ) && gone( src$otherwise$replicate ) )
             model$gate.definitions[[ i ]]$gate.param[[ r ]]$otherwise <- NULL
     }

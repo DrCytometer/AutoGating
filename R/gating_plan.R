@@ -1269,7 +1269,7 @@ build.gating.model <- function( plan, channel.map, panel = NULL, table = marker.
     reason <- passed$reason
     for ( k in seq_along( defs ) ) {
         name <- defs[[ k ]]$gate.name
-        naive <- naive.threshold( list( gate.def = defs[[ k ]], reason = reason[[ name ]] ), defs, map, types, table )
+        naive <- naive.threshold( list( gate.def = defs[[ k ]], reason = reason[[ name ]] ), defs, map, types, table, species )
         defs[[ k ]] <- naive$gate.def
         if ( length( naive$reason ) ) reason[[ name ]] <- naive$reason
     }

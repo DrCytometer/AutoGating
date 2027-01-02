@@ -116,6 +116,10 @@
   hardly any effector memory, or naive, T cells were left, mostly in models trained on few samples.
   The gates of the cell types are now the same with and without them. Build and train such models
   again.
+* CD38 on human T cells has one threshold for all CD4 and CD8 T cells, a mixture on the central and
+  effector memory CD4 T cells. CD8 T cells took it from naive CD8 T cells before. Many of these carry
+  CD38, and in some donors the threshold lay above nearly all T cells. This needs the memory CD4 T
+  cells among the populations of the model. Build and train such models again.
 * The viability gate no longer runs past a small population of dead cells. In samples with a few
   percent of dead cells the threshold could fall beyond them, and dead cells counted among the
   populations below could move it further up. It now stops at the low point between the living and

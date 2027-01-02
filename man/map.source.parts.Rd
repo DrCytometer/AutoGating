@@ -17,7 +17,8 @@ map.source.parts(src, fn)
 \description{
 A threshold taken from naive T cells (\code{\link{naive.threshold}}) also names the
 naive cells of the other lineage (\code{beside}) and the source it has where there
-are too few naive cells (\code{otherwise$replicate}).
+are too few naive cells (\code{otherwise$replicate}).  \code{with} is a second
+population that the threshold is calculated on.
 }
 \details{
 Parts of a replicate source that name a gate or population

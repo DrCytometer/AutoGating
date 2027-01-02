@@ -83,6 +83,7 @@ The algorithm is `robust_tail`, as above. Train samples of different batches sep
 - The model must gate the naive cells of the lineage (CD44 and CD62L in mice, CD45RA and CCR7 in humans). Without them, thresholds are calculated as for other markers.
 - With fewer than 100 naive cells in the training events, the gate falls back to the method it would have had, and a note says so. Gut samples alone often have too few. Train them together with spleen or lymph nodes.
 - Where naive cells carry the marker, their tail is too high. If that of the naive cells of the other lineage is clearly lower, that threshold is used, with a note. CD103 on CD8 T cells of mice is an example.
+- Human naive T cells often carry CD38. Its threshold is a mixture on the central and effector memory CD4 T cells, one for all CD4 and CD8 T cells.
 - Markers that naive cells carry, such as CD127, CD27 and CD28, markers with a rule of their own, and thresholds you set by hand are left as they are.
 
 To set it up for a gate of your own, choose `replicate`, the population of naive cells as its source, and `robust_tail` as the algorithm on that population.

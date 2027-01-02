@@ -503,7 +503,8 @@ safe.name <- function( name ) gsub( "/", "\u2215", as.character( name ), fixed =
 #' @description
 #' A threshold taken from naive T cells (\code{\link{naive.threshold}}) also names the
 #' naive cells of the other lineage (\code{beside}) and the source it has where there
-#' are too few naive cells (\code{otherwise$replicate}).
+#' are too few naive cells (\code{otherwise$replicate}).  \code{with} is a second
+#' population that the threshold is calculated on.
 #'
 #' @param src Replicate source, or \code{NULL}.
 #' @param fn Function of a list with \code{gate} or \code{population}.
@@ -515,6 +516,7 @@ map.source.parts <- function( src, fn ) {
     if ( !is.list( src ) ) return( src )
     src <- fn( src )
     if ( is.list( src$beside ) ) src$beside <- fn( src$beside )
+    if ( is.list( src$with ) ) src$with <- fn( src$with )
     if ( is.list( src$otherwise$replicate ) ) src$otherwise$replicate <- fn( src$otherwise$replicate )
     src
 }

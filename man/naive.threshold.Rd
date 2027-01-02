@@ -4,7 +4,14 @@
 \alias{naive.threshold}
 \title{Threshold of Naive Cells}
 \usage{
-naive.threshold(chosen, gate.defs, channel.map, types, table)
+naive.threshold(
+  chosen,
+  gate.defs,
+  channel.map,
+  types,
+  table,
+  species = "human"
+)
 }
 \arguments{
 \item{chosen}{List with \code{gate.def} and \code{reason}, the choice for the
@@ -18,6 +25,8 @@ algorithms chosen.}
 \item{types}{Named character vector, population key to cell type.}
 
 \item{table}{Expression table.}
+
+\item{species}{Species of the cell types.}
 }
 \value{
 \code{chosen}, with the thresholds concerned calculated on naive cells.
@@ -39,6 +48,10 @@ When the gates are trained, the threshold of the other lineage's naive cells is 
 where it is more than \code{ag.edge$carried} lower: naive CD8 T cells of mice carry
 CD103.  With fewer than \code{ag.edge$min.events} naive cells, the threshold is
 calculated as it would be without this rule (\code{\link{without.naive.cells}}).
+
+Human naive T cells often carry CD38 (\code{ag.expression$on.memory}).  Its threshold
+is a mixture on the central and effector memory CD4 T cells together, the same for
+CD4 and CD8 T cells.  Without a gate of these cells CD38 is left as it is.
 }
 \details{
 Take the thresholds of activation markers from naive T cells

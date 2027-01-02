@@ -67,6 +67,9 @@
 #      (naive.threshold()), the same for all its subsets, regulatory T cells
 #      included.  Markers that most naive cells carry (ag.expression$on.naive, and by
 #      the table) and markers with a rule of their own are left to 1 to 5.
+#      Human naive T cells often carry CD38, so its threshold is the mixture on the
+#      central and effector memory CD4 T cells (ag.expression$on.memory), one for all
+#      T cells.
 # A marker without an entry gets the blend algorithm.
 #
 # A threshold calculated on the parent itself, or by rule 5 on a steadier
@@ -84,7 +87,9 @@ ag.expression <- list(
     steadier      = c( MAIT = "CD4 Tconv" ),
     naive         = list( CD4 = "Na\u00efve CD4 Tconv", CD8 = c( "Na\u00efve CD8", "Na\u00efve CD8 Tconv" ) ),
     on.naive      = c( "CD2", "CD3", "TCRab", "TCRbeta", "CD5", "CD6", "CD7", "CD27", "CD28", "CD31", "CD45", "CD45RA",
-                       "CD45RB", "CD62L", "CD90", "CD90.2", "CD127", "CCR7", "Bcl-2", "LEF1", "TCF1" )
+                       "CD45RB", "CD62L", "CD90", "CD90.2", "CD127", "CCR7", "Bcl-2", "LEF1", "TCF1" ),
+    on.memory     = list( human = "CD38" ),
+    memory        = c( "CD4 Tconv CM", "CD4 Tconv EM" )
 )
 
 
@@ -327,7 +332,7 @@ recommend.algorithm <- function( gate.def, gate.defs, channel.map, cell.types = 
     types[ names( own ) ] <- own
     chosen <- recommend.for.types( gate.def, gate.defs, channel.map, types, table )
     chosen <- threshold.from.steadier( chosen, gate.defs, channel.map, types, table )
-    chosen <- naive.threshold( chosen, gate.defs, channel.map, types, table )
+    chosen <- naive.threshold( chosen, gate.defs, channel.map, types, table, species )
     apply.origin.rules( chosen$gate.def, origin.channels( stained.channels( channel.map ) ), chosen$reason )
 }
 
@@ -1004,19 +1009,24 @@ shared.naive.tail <- function( gate.def ) {
 #' CD103.  With fewer than \code{ag.edge$min.events} naive cells, the threshold is
 #' calculated as it would be without this rule (\code{\link{without.naive.cells}}).
 #'
+#' Human naive T cells often carry CD38 (\code{ag.expression$on.memory}).  Its threshold
+#' is a mixture on the central and effector memory CD4 T cells together, the same for
+#' CD4 and CD8 T cells.  Without a gate of these cells CD38 is left as it is.
+#'
 #' @inheritParams threshold.from.steadier
+#' @param species Species of the cell types.
 #'
 #' @return \code{chosen}, with the thresholds concerned calculated on naive cells.
 #'
 #' @keywords internal
-naive.threshold <- function( chosen, gate.defs, channel.map, types, table ) {
+naive.threshold <- function( chosen, gate.defs, channel.map, types, table, species = "human" ) {
     g <- chosen$gate.def
     lineage <- tcell.lineage( g, gate.defs, types )
     if ( !nzchar( lineage ) || identical( g$algorithm, "imported" ) ) return( chosen )
     by.name <- gates.by.name( gate.defs )
-    naive <- vapply( names( ag.expression$naive ), function( l ) {
-        keys <- independent.populations( names( types )[ types %in% ag.expression$naive[[ l ]] ], g, gate.defs )
-        c( keys, NA_character_ )[ 1L ] }, character( 1 ) )
+    first <- function( type ) c( independent.populations( names( types )[ types %in% type ], g, gate.defs ), NA_character_ )[ 1L ]
+    naive <- vapply( ag.expression$naive, first, character( 1 ) )
+    memory <- vapply( ag.expression$memory, first, character( 1 ), USE.NAMES = FALSE )
     own <- naive[[ lineage ]]
     if ( is.na( own ) ) return( chosen )
     beside <- naive[[ setdiff( names( naive ), lineage ) ]]
@@ -1039,20 +1049,26 @@ naive.threshold <- function( chosen, gate.defs, channel.map, types, table ) {
              identical( cut, "upper" ) || identical( cut, "naive" ) ||
              isTRUE( startsWith( as.character( chosen$reason[ axis ] ), "rule for " ) ) ||
              is.list( ours( "replicate." )$otherwise ) ) next
+        on.memory <- any( markers %in% plain.marker( ag.expression$on.memory[[ species ]] ) )
+        if ( on.memory && anyNA( memory ) ) next
         entries <- lapply( line[ !is.na( line ) ], expression.entry, table = table, antigen = antigen )
         nearest <- Filter( Negate( is.null ), entries )
-        if ( length( nearest ) && nearest[[ 1L ]]$percent_positive > ag.expression$majority ) next
+        if ( !on.memory && length( nearest ) && nearest[[ 1L ]]$percent_positive > ag.expression$majority ) next
         otherwise <- Filter( Negate( is.null ), list(
             algorithm = axis.algorithm( g, axis ), replicate = ours( "replicate." ), expected = ours( "expected." ),
             borrowed = ours( "borrowed." ), components = gp[[ paste0( "mixture.components", s ) ]], cut = cut ) )
         gp[ c( paste0( c( "expected.", "borrowed." ), axis ), paste0( c( "mixture.components", "mixture.cut" ), s ) ) ] <- NULL
-        gp[[ paste0( "replicate.", axis ) ]] <- c( list( population = own, algorithm = "robust_tail" ),
-            if ( !is.na( beside ) ) list( beside = list( population = beside ) ), list( otherwise = otherwise ) )
+        gp[[ paste0( "replicate.", axis ) ]] <- c(
+            if ( on.memory ) list( population = memory[ 1L ], algorithm = "mixture", with = list( population = memory[ 2L ] ) )
+            else list( population = own, algorithm = "robust_tail" ),
+            if ( !on.memory && !is.na( beside ) ) list( beside = list( population = beside ) ),
+            list( otherwise = otherwise ) )
         if ( two ) {
             gp[[ paste0( "algorithm.", axis ) ]] <- "replicate"
             gp[[ boundary.shape.key( g, axis ) ]] <- "straight"
         } else g$algorithm <- "replicate"
-        chosen$reason[[ axis ]] <- sprintf( "robust tail of the naive %s T cells, the same for all %s T cells", lineage, lineage )
+        chosen$reason[[ axis ]] <- if ( on.memory ) "mixture on the memory CD4 T cells, the same for all T cells" else
+            sprintf( "robust tail of the naive %s T cells, the same for all %s T cells", lineage, lineage )
     }
     g$gate.param <- gp
     if ( two ) g$algorithm <- gp$algorithm.x %||% g$algorithm
