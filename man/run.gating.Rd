@@ -17,7 +17,9 @@ run.gating(
   borrow.below = 0L,
   tissue = NULL,
   tail.fraction = NULL,
-  sample = NULL
+  sample = NULL,
+  corrections = NULL,
+  moved = NULL
 )
 }
 \arguments{
@@ -66,6 +68,12 @@ calculated on each sample and combined (\code{\link{edge.over.samples}});
 \code{NULL} calculates them on all events together.
 The gate of transitional B cells is calculated on the samples that hold
 memory B cells (\code{\link{add.transitional.outline}}).}
+
+\item{corrections}{Boundary corrections of the model
+(\code{\link{set.boundary.correction}}), applied once every gate is done.}
+
+\item{moved}{List of cells that change sides at a gate, each with gate, leave, enter and
+rows (\code{\link{corrected.cells}}).}
 }
 \value{
 Gating result (see the file header of \code{gate_application.R}).

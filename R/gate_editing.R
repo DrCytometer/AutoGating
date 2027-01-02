@@ -432,6 +432,7 @@ put.gate <- function( model, gate.def, old.name = NULL, mode = NULL ) {
     defs[[ i ]] <- gate.def
     ordered.gate.defs( defs )
     model$gate.definitions <- defs
+    model$boundary.corrections <- NULL
     renamed.combinations( model, rename.key )
 }
 
@@ -459,6 +460,7 @@ drop.gate <- function( model, name ) {
     }
     keep <- !vapply( defs, function( g ) g$gate.name %in% removed, logical( 1 ) )
     model$gate.definitions <- defs[ keep ]
+    model$boundary.corrections <- NULL
     model$trained.boundaries <- model$trained.boundaries[ setdiff( names( model$trained.boundaries ), removed ) ]
     model$application$mode.per.gate <-
         model$application$mode.per.gate[ setdiff( names( model$application$mode.per.gate ), removed ) ]

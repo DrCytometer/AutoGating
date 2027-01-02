@@ -148,7 +148,8 @@ run.autogating <- function( fcs.setup, model, ap, keep.results = FALSE ) {
         res <- run.gating( gate.defs, d, reference = m$trained.boundaries,
                            modes = app$mode.per.gate, default.mode = app$default.mode,
                            drift.limit = app$drift.limit, drift.action = app$drift.action,
-                           transforms = transforms, tissue = tissue[[ s ]], tail.fraction = app$tail.fraction )
+                           transforms = transforms, tissue = tissue[[ s ]], tail.fraction = app$tail.fraction,
+                           corrections = m$boundary.corrections )
         pt <- population.table( gate.defs, res, nrow( d ) )
         if ( nrow( pt ) )
             pt <- cbind( sample = s, pt, stringsAsFactors = FALSE )

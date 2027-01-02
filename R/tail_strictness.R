@@ -129,6 +129,7 @@ set.tail.fraction <- function( model, tail.fraction ) {
     if ( f == model$application$tail.fraction %||% ag.defaults$tail.fraction ) return( model )
     model$application$tail.fraction <- f
     model$trained.boundaries <- list()
+    model$boundary.corrections <- NULL
     model
 }
 

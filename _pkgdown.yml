@@ -96,6 +96,8 @@ reference:
   - thresholds.from.controls
   - set.tail.fraction
   - gate.tail.fractions
+  - set.boundary.correction
+  - boundary.correction.table
   - training.set
   - train.boundaries
   - backgate

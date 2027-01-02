@@ -154,3 +154,30 @@ model <- define.gates( fcs.setup, ap, model, retrain = TRUE )
 ```
 
 In the app, select the gate on the Hierarchy page, change its settings or click the figure where the threshold should be, and press **Apply**. **Undo** takes it back. Gates set by hand are kept when you train again.
+
+## B cells among the dendritic cells, T cells among the ILC
+
+B cells and dendritic cells both carry HLA-DR (MHC class II in mouse), and B cells are far more frequent. If CD19 separates poorly, the B cells with the least CD19 fall below the threshold and into the dendritic cell gate. Signs of it are IgD, CD20 or CD21 on the dendritic cells. A lower CD19 threshold removes them, but takes dendritic cells with them.
+
+The boundary correction uses the other lineage markers instead:
+
+```{r}
+model <- set.boundary.correction( model )
+model <- define.gates( fcs.setup, ap, model )
+
+boundary.correction.table( model )    # markers compared, cells moved
+```
+
+In the app, tick **Correct cells near the CD19 and CD3 thresholds** on the Train page.
+
+Each cell of the dendritic cell gates near the CD19 threshold is compared with clear B cells, clear dendritic cells and the other gated cell types. This is a linear discriminant analysis on the lineage markers without CD19. The cell moves to the B cells if they fit at least ten times better than any other type. Cells that look like a doublet of two types stay where they are. No threshold changes.
+
+T cells with dim CD3 are taken out of the innate lymphoid cells (ILC) in the same way, with the clear CD4, CD8 and gamma delta T cells as examples.
+
+Things to know:
+
+- It is off by default, and is meant for lineage markers that should have two clear groups. Activation markers are never corrected.
+- The panel needs markers that tell the two cell types apart, such as CD20, CD21, IgD, CD11c, CD1c or CD123 for the dendritic cells, and CD4, CD8, CD28 or a T cell receptor for the ILC.
+- Cells far below the threshold are not examined, nor are B cells that lack most B cell markers, such as plasma cells.
+- It is calculated on the training samples, or for each batch with `define.gates.by.batch()`, and applied unchanged to every sample. The number of moved cells of each sample is in `gating$status`.
+- Honeychrome does not apply it.

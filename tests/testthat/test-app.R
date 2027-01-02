@@ -167,3 +167,23 @@ test_that( "second cuts are made for the samples approved in the review", {
     p <- env$run.parameters( ap, list( panel.filename = "p.csv", experiment.filename = "e.csv" ), list( time.qc = TRUE ) )
     expect_equal( p$args$time.qc.second.cut, "b" )
 } )
+
+test_that( "the boundary correction is switched on the Train page", {
+    env <- app.functions()
+    calls <- logical( 0 )
+    engine <- list( rv = reactiveValues( model = new.agmodel( list() ), ts = list( samples = character( 0 ) ), ap = list( events.per.sample = 10L ) ),
+                    run.step = function( source, expr ) expr )
+    engine$change.correction <- function( correct ) {
+        calls <<- c( calls, correct )
+        engine$rv$model <- set.boundary.correction( engine$rv$model, correct )
+    }
+    for ( card in c( "batch.card.server", "control.card.server", "combination.card.server", "gate.list.server" ) ) env[[ card ]] <- function( ... ) NULL
+    testServer( env$train.page.server, args = list( engine = engine ), {
+        session$setInputs( correct = FALSE )
+        session$setInputs( correct = TRUE )
+        expect_true( engine$rv$model$application$boundary.correction )
+        session$setInputs( correct = FALSE )
+        expect_null( engine$rv$model$application$boundary.correction )
+    } )
+    expect_identical( calls, c( TRUE, FALSE ) )
+} )

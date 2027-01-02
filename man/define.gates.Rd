@@ -55,6 +55,9 @@ them, is checked with the populations it finds, and gates that cut into
 them are moved (\code{\link{backgate}}).  Gates that depend on a
 flagged gate are flagged \code{"upstream"}.  Thresholds set to come from a
 control file (\code{\link{thresholds.from.controls}}) are taken from it again.
+With \code{\link{set.boundary.correction}} switched on, the B cells near the CD19
+threshold are taken out of the dendritic cells, and the T cells near the CD3
+threshold out of the innate lymphoid cells.
 With \code{ap$figure.training}, each gate is drawn on the pooled training
 events in \code{ap$figure.dir/training} (\code{\link{write.gate.figures}}).  Save
 the model for Honeychrome with \code{\link{write.agmodel}}, or edit it in

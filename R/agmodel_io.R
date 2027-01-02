@@ -25,7 +25,10 @@
 #   af, qc              as stored (JSON key names)
 #   application         mode.per.gate (gate -> "fixed" or "recalculate"),
 #                       default.mode, drift.limit, drift.action, and
-#                       tail.fraction when it was set (see tail_strictness.R)
+#                       tail.fraction and boundary.correction when they were
+#                       set (see tail_strictness.R and boundary_correction.R)
+#   boundary.corrections  name -> correction of the cells near a threshold (see
+#                       boundary_correction.R), when there are any
 #
 # Key names are snake_case in the file and use dots in R.  Names that are
 # data (gate, population, channel and sample names) and all string values
@@ -190,6 +193,7 @@ model.channels <- function( model ) {
     ch <- c( unlist( lapply( model$gate.definitions, function( g )
                  c( referenced.channels( g ), shapes( g[[ "template.original" ]] ) ) ) ),
              unlist( lapply( model$trained.boundaries, shapes ) ),
+             unlist( lapply( model$boundary.corrections, `[`, c( "channel", "channels" ) ) ),
              names( model$transforms ), names( model$channel.map ) )
     unique( ch[ vapply( ch, has.value, logical( 1 ) ) ] )
 }
@@ -229,6 +233,11 @@ rename.model.channels <- function( model, to ) {
         g
     } )
     model$trained.boundaries <- lapply( model$trained.boundaries, rn.entries )
+    if ( length( model$boundary.corrections ) )
+        model$boundary.corrections <- lapply( model$boundary.corrections, function( b ) {
+            b[ c( "channel", "channels" ) ] <- lapply( b[ c( "channel", "channels" ) ], rn )
+            b
+        } )
     if ( length( model$transforms ) )
         names( model$transforms ) <- rn( names( model$transforms ) )
     if ( length( model$channel.map ) )
@@ -547,8 +556,11 @@ read.agmodel <- function( path, panel = NULL ) {
                                    default.mode  = app$default_mode,
                                    drift.limit   = app$drift_limit,
                                    drift.action  = app$drift_action,
-                                   tail.fraction = app$tail_fraction )
+                                   tail.fraction = app$tail_fraction,
+                                   boundary.correction = app$boundary_correction )
     )
+    if ( length( m$boundary_corrections ) )
+        model$boundary.corrections <- corrections.from.json( m$boundary_corrections )
     res <- normalize.agmodel( model, version )
     model <- res$model
     messages <- res$messages
@@ -632,8 +644,11 @@ write.agmodel <- function( model, path, panel = NULL ) {
                                       default_mode  = app$default.mode %||% "fixed",
                                       drift_limit   = app$drift.limit %||% ag.defaults$drift.limit,
                                       drift_action  = app$drift.action %||% "flag" ),
-                                if ( !is.null( app$tail.fraction ) ) list( tail_fraction = app$tail.fraction ) )
+                                if ( !is.null( app$tail.fraction ) ) list( tail_fraction = app$tail.fraction ),
+                                if ( isTRUE( app$boundary.correction ) ) list( boundary_correction = TRUE ) )
     )
+    if ( length( model$boundary.corrections ) )
+        out$boundary_corrections <- corrections.to.json( model$boundary.corrections )
     txt <- jsonlite::toJSON( out, auto_unbox = TRUE, null = "null", na = "null",
                              digits = I( 17 ), pretty = TRUE )
     tmp <- paste0( path, ".tmp" )

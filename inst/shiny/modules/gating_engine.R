@@ -68,6 +68,7 @@ gating.engine <- function( note, saved = list() ) {
         check <- isTRUE( model$metadata$backgating ) && length( model$trained.boundaries ) == 0L
         untrained <- setdiff( names( gates.by.name( model$gate.definitions ) ), names( model$trained.boundaries ) )
         model$gate.definitions <- without.control.thresholds( model$gate.definitions, untrained )
+        model$boundary.corrections <- NULL
         result <- withProgress( message = if ( check ) "Calculating and checking gates" else "Calculating gates", value = 0.5, {
             if ( check ) {
                 checked <- backgate( model, rv$ts$data, borrow.below = rv$ap$borrow.below %||% 0L,
@@ -80,8 +81,9 @@ gating.engine <- function( note, saved = list() ) {
                                      tail.fraction = model$application$tail.fraction, sample = rv$ts$sample )
         } )
         set <- apply.control.thresholds( model, result, untrained, rv$fcs.setup, rv$ap, rv$ts )
-        model <- set$model
-        result <- set$result
+        corrected <- record.boundary.corrections( set$model, set$result, rv$ts )
+        model <- corrected$model
+        result <- corrected$result
         model <- suppressMessages( flag.dependents( flag.one.sided( record.training( model, result, rv$ts ), result, rv$ts$data ) ) )
         if ( history && !is.null( rv$model ) )
             rv$history <- c( utils::tail( rv$history, 19L ), list( rv$model ) )
@@ -102,9 +104,10 @@ gating.engine <- function( note, saved = list() ) {
         rv$proposals <- NULL
     }
 
-    # New gates in place of all those there keep the strictness that was set.
+    # New gates in place of all those there keep the strictness and the boundary
+    # correction that were set.
     replace.gates <- function( model ) {
-        model$application$tail.fraction <- rv$model$application$tail.fraction
+        for ( key in c( "tail.fraction", "boundary.correction" ) ) model$application[[ key ]] <- rv$model$application[[ key ]]
         set.model( model )
     }
 
@@ -118,6 +121,12 @@ gating.engine <- function( note, saved = list() ) {
         own <- unique( shown$gate[ shown$used & shown$source == "gate" ] )
         message( sprintf( "Tail fraction set to %s and every gate calculated again.", percent.text( model$application$tail.fraction ) ) )
         if ( length( own ) ) message( sprintf( "%d gate(s) keep a value of their own: %s.", length( own ), paste( own, collapse = ", " ) ) )
+    }
+
+    # Switches the correction of the cells near a lineage threshold; the thresholds stay.
+    change.correction <- function( correct ) {
+        recompute( set.boundary.correction( rv$model, correct ) )
+        message( if ( correct ) "Boundary correction switched on." else "Boundary correction switched off." )
     }
 
     sample.training <- function() {
@@ -352,6 +361,7 @@ gating.engine <- function( note, saved = list() ) {
     self <- list( rv = rv, note = note, run.step = run.step, need.experiment = need.experiment, defs = defs, by.name = by.name,
                   data.transforms = data.transforms, with.flags = with.flags, recompute = recompute, set.model = set.model,
                   channel.map = channel.map, use.separator = use.separator, replace.gates = replace.gates, change.strictness = change.strictness,
+                  change.correction = change.correction,
                   sample.training = sample.training, install.data = install.data, use.second.cuts = use.second.cuts, undo = undo, change.transform = change.transform, take.scales = take.scales, fit.scales = fit.scales,
                   propose = propose, accept = accept, without.calculated = without.calculated, population.rows = population.rows,
                   channels = channels, gated.channels = gated.channels, axes = axes, figure = figure, figure.as.drawn = figure.as.drawn )

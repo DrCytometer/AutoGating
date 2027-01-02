@@ -102,7 +102,8 @@ clean.sample.events <- function( fcs.setup, sample, ap ) {
 #' @keywords internal
 stored.gating <- function( model, data, tissue = NULL )
     run.gating( model$gate.definitions, data, reference = model$trained.boundaries, default.mode = "fixed",
-                transforms = model$transforms, tissue = tissue, tail.fraction = model$application$tail.fraction )
+                transforms = model$transforms, tissue = tissue, tail.fraction = model$application$tail.fraction,
+                corrections = model$boundary.corrections )
 
 
 #' Thresholds of a model on given channels
@@ -317,6 +318,7 @@ mark.controlled.gates <- function( model, fcs.setup, gates, fraction ) {
     }
     model$trained.boundaries <- model$trained.boundaries[ setdiff( names( model$trained.boundaries ),
                                                                    c( gates, gates.below( model, gates ) ) ) ]
+    model$boundary.corrections <- NULL
     model
 }
 

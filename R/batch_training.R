@@ -155,6 +155,7 @@ define.gates.by.batch <- function( fcs.setup, ap, model = NULL, batches = NULL, 
         kept <- if ( is.list( keep ) ) keep[[ b ]] else keep
         own <- model
         own$trained.boundaries <- model$trained.boundaries[ intersect( gates, kept ) ]
+        own$boundary.corrections <- NULL
         own$metadata$batch <- b
         ap$training.folder <- file.path( "training", gsub( "[^A-Za-z0-9._+-]+", "_", b ) )
         define.gates( setups[[ b ]], ap, own )

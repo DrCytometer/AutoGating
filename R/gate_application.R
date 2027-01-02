@@ -790,6 +790,10 @@ boundary.drift <- function( gate.def, boundary, reference ) {
 #'   \code{NULL} calculates them on all events together.
 #'   The gate of transitional B cells is calculated on the samples that hold
 #'   memory B cells (\code{\link{add.transitional.outline}}).
+#' @param corrections Boundary corrections of the model
+#'   (\code{\link{set.boundary.correction}}), applied once every gate is done.
+#' @param moved List of cells that change sides at a gate, each with gate, leave, enter and
+#'   rows (\code{\link{corrected.cells}}).
 #'
 #' @return Gating result (see the file header of \code{gate_application.R}).
 #'
@@ -797,7 +801,13 @@ boundary.drift <- function( gate.def, boundary, reference ) {
 run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
                         default.mode = "fixed", drift.limit = ag.defaults$drift.limit,
                         drift.action = "flag", axis.limits = NULL, transforms = NULL,
-                        borrow.below = 0L, tissue = NULL, tail.fraction = NULL, sample = NULL ) {
+                        borrow.below = 0L, tissue = NULL, tail.fraction = NULL, sample = NULL,
+                        corrections = NULL, moved = NULL ) {
+    if ( length( corrections ) ) {
+        result <- run.gating( gate.defs, data, reference, modes, default.mode, drift.limit, drift.action, axis.limits,
+                              transforms, borrow.below, tissue, tail.fraction, sample )
+        return( corrected.result( corrections, gate.defs, result, data, tissue, axis.limits, transforms ) )
+    }
     n <- nrow( data )
     by.name <- gates.by.name( gate.defs )
     if ( is.null( axis.limits ) && length( transforms ) )
@@ -939,6 +949,11 @@ run.gating <- function( gate.defs, data, reference = NULL, modes = list(),
             if ( !nzchar( status$message ) ) status$message <- "gate channels not in the data"
             result$status[[ name ]] <- status
             next
+        }
+        for ( m in Filter( function( m ) identical( m$gate, name ), moved ) ) {
+            change <- parent.idx %in% m$rows
+            masks[[ m$leave ]] <- masks[[ m$leave ]] & !change
+            masks[[ m$enter ]] <- masks[[ m$enter ]] | change
         }
         n.parent <- length( parent.idx )
         events <- list()

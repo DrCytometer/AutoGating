@@ -43,6 +43,14 @@
   straight thresholds, with a note. The shape is that of openCyto.
 * CD103 and CD11b subsets of gut dendritic cells, and a preset with them: gut macrophages and
   dendritic cells.
+* `set.boundary.correction()` takes B cells with dim CD19 out of the dendritic cells, in human and mouse.
+  Each cell near the CD19 threshold is compared with clear B cells and clear dendritic cells on the
+  other lineage markers (linear discriminant analysis), and is moved if it looks like a B cell.
+  Doublets stay, and no threshold changes. T cells with dim CD3 are taken out of the innate lymphoid
+  cells in the same way. It is off by default. In the app, tick "Correct cells near the CD19
+  and CD3 thresholds" on the Train page. `boundary.correction.table()` lists the markers that were
+  compared and how many cells moved. The correction is saved in the model file. Honeychrome does not
+  apply it.
 
 ## Changed
 

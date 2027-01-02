@@ -370,6 +370,8 @@ remap.model <- function( model, dst.params ) {
     src <- model$transforms
     if ( length( src ) == 0L )
         return( list( model = model, messages = character( 0 ) ) )
+    matching <- matching.corrections( model, dst.params )
+    model <- matching$model
     gate.defs <- model$gate.definitions
     res <- remap.boundaries( gate.defs, model$trained.boundaries, src, dst.params )
     report <- res$report
@@ -401,7 +403,8 @@ remap.model <- function( model, dst.params ) {
                     ". Boundaries on these channels are used as stored." ),
         if ( length( no.target ) )
             paste0( "The data have no transform for: ", paste( no.target, collapse = ", " ),
-                    ". Boundaries on these channels are used as stored." ) )
+                    ". Boundaries on these channels are used as stored." ),
+        matching$messages )
     list( model = model, messages = messages )
 }
 

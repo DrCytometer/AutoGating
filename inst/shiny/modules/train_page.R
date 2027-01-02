@@ -1,7 +1,8 @@
 # train_page.R
 #
 # Train page: the training samples and events the gates are calculated on,
-# recalculation of every gate, the strictness of the tail thresholds, the test of how far each gate depends on the
+# recalculation of every gate, the strictness of the tail thresholds, the correction of the
+# cells near a lineage threshold, the test of how far each gate depends on the
 # donors, the gates of each batch, the check with the control files, the marker
 # combinations to count, and a figure of every gate.
 
@@ -20,12 +21,15 @@ train.page.ui <- function( id ) {
               section.label( "Tail strictness" ),
               selectInput( ns( "strictness" ), "Negative cells allowed above a threshold", strictness.choices ),
               actionButton( ns( "set_strictness" ), "Apply to the model", class = "btn-tool btn-sidebar-tool" ),
+              section.label( "Boundary correction" ),
+              checkboxInput( ns( "correct" ), "Correct cells near the CD19 and CD3 thresholds", FALSE ),
               section.label( "Donors" ),
               numericInput( ns( "splits" ), "Splits of the donors into halves", 10L, min = 1, max = 50, step = 1 ),
               actionButton( ns( "stability" ), "Test the gates between donors", class = "btn-tool btn-sidebar-tool" ),
               page.instructions(
                   "Gates are calculated on the pooled events of the training samples as soon as they are made or changed. Calculate every gate replaces all stored boundaries, for example those of a loaded model.",
                   "Tail strictness is the fraction of the negative population that tail, blend and sloped thresholds leave above them. A larger one keeps more dim cells. Applying it calculates every gate again. Gates with a tail fraction of their own keep it, marked \"own\" in the list; change it on the Hierarchy page.",
+                  "Boundary correction takes B cells with dim CD19 out of the dendritic cells. Each cell near the threshold is compared with clear B cells and clear dendritic cells on the other lineage markers, and moved if it looks like a B cell. Doublets stay, and the threshold does not change. T cells with dim CD3 are taken out of the ILC in the same way. The Notes and the gate list say how many cells moved.",
                   "Gates applied as drawn, and thresholds set by hand, stay where they are.",
                   "The donor test trains each gate on halves of the donors and compares the cells they select. An overlap of 1 is the same cells; gates below 0.5 in any split are flagged unstable, and gates below a flagged one are flagged too." ) ),
          div( class = "ag-main",
@@ -109,6 +113,11 @@ train.page.server <- function( id, engine ) {
             engine$need.experiment()
             engine$change.strictness( as.numeric( input$strictness ) )
         } ) )
+
+        # ---- Boundary correction ----
+        observe( updateCheckboxInput( session, "correct", value = isTRUE( rv$model$application$boundary.correction ) ) )
+        observeEvent( input$correct, if ( !is.null( rv$model ) && !is.null( rv$ts ) && input$correct != isTRUE( rv$model$application$boundary.correction ) )
+            engine$run.step( "Boundary correction", engine$change.correction( input$correct ) ), ignoreInit = TRUE )
 
         # ---- Donors ----
         observeEvent( input$stability, engine$run.step( "Donor test", {

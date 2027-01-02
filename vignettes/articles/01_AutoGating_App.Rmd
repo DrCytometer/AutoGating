@@ -100,6 +100,8 @@ Gates are calculated as soon as they are made. Press **Calculate every gate** af
 
 **Tail strictness** sets how many negative cells the tail thresholds of all gates allow: 0.01% (the default), 0.1%, 1% or 5%. The gate list shows the value each gate uses, marked "own" where a gate has its own. See [Threshold Algorithms](06_Threshold_algorithms.html).
 
+**Boundary correction** takes B cells with dim CD19 out of the dendritic cells, and T cells with dim CD3 out of the innate lymphoid cells. It is off until you tick it. See [Checking the Gates](08_Checking_the_gates.html).
+
 **Test the gates between donors** shows which gates depend on who was in the training. **Draw every gate** shows all figures together. See [Checking the Gates](08_Checking_the_gates.html).
 
 Three cards below the list of gates are optional:
