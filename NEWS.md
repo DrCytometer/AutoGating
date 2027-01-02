@@ -120,6 +120,9 @@
   effector memory CD4 T cells. CD8 T cells took it from naive CD8 T cells before. Many of these carry
   CD38, and in some donors the threshold lay above nearly all T cells. This needs the memory CD4 T
   cells among the populations of the model. Build and train such models again.
+* HLA-DR on T cells is cut at the 99.5th percentile of the naive T cells at most. Where the
+  background was wide, the robust tail of the naive cells could lie above all T cells. Build and
+  train such models again.
 * The viability gate no longer runs past a small population of dead cells. In samples with a few
   percent of dead cells the threshold could fall beyond them, and dead cells counted among the
   populations below could move it further up. It now stops at the low point between the living and

@@ -185,3 +185,23 @@ test_that( "CD38 of human T cells has one threshold, from the memory CD4 T cells
     m <- model.of( c( "CD8 Tconv", "Na\u00efve CD8 Tconv", "CD8 Tconv EM" ), c( "CD45RA", "CCR7", "CD38" ), "CD8 Tconv EM", "CD38", "human" )
     for ( g in m$gate.definitions ) expect_null( g$gate.param$replicate.x$otherwise )
 } )
+
+test_that( "the threshold of HLA-DR has an upper limit", {
+    m <- human.states( "HLA-DR" )
+    src <- Find( function( g ) identical( g$gate.marker.x, "HLA-DR" ) && g$parent.popul == "CD8 Tconv EM", m$gate.definitions )$gate.param$replicate.x
+    expect_equal( src$at.least.above, 0.005 )
+    expect_match( src$population, "/Na\u00efve CD8 Tconv$" )
+    expect_null( source.of( mouse.model(), "PD-1+ (CD8 Tconv)" )$at.least.above )
+    wide <- cells()
+    below <- which( wide[ , "cells" ] == 0 & wide[ , "PD-1" ] < 0.3 )
+    wide[ below, "PD-1" ] <- 0.3 - 4 * ( 0.3 - wide[ below, "PD-1" ] )
+    naive <- wide[ wide[ , "cells" ] == 0, "PD-1" ]
+    limit <- function( share ) {
+        g <- defs[[ 4L ]]
+        g$gate.param$replicate.x[ c( "beside", "at.least.above" ) ] <- list( NULL, share )
+        r <- run.gating( c( defs[ 1:3 ], list( g ) ), wide, mode = "calculate", axis.limits = list( cells = c( -0.1, 3.1 ), `PD-1` = c( 0, 1 ) ) )
+        mean( naive > at( r, "a" ) )
+    }
+    expect_lt( limit( NULL ), 0.001 )
+    expect_equal( limit( 0.005 ), 0.005, tolerance = 0.2 )
+} )

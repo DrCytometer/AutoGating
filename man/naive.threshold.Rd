@@ -52,6 +52,9 @@ calculated as it would be without this rule (\code{\link{without.naive.cells}}).
 Human naive T cells often carry CD38 (\code{ag.expression$on.memory}).  Its threshold
 is a mixture on the central and effector memory CD4 T cells together, the same for
 CD4 and CD8 T cells.  Without a gate of these cells CD38 is left as it is.
+
+The threshold of HLA-DR leaves at least 0.5\% of the naive cells above it
+(\code{ag.expression$limited}).
 }
 \details{
 Take the thresholds of activation markers from naive T cells

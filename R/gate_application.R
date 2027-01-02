@@ -363,7 +363,9 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
             calc <- crop.to.region( values, params$axis.lo, params$axis.hi )
             if ( length( calc ) < ag.defaults$min.events ) calc <- values
             edges <- if ( algo == "upper_edge" ) edges.by.sample( data[ idx, channel ], ctx$sample[ idx ], q, params )
-            t <- if ( length( edges ) ) edge.over.samples( edges ) else compute.threshold( calc, algo, params )
+            limited <- function( t, cells ) if ( !has.value( src$at.least.above ) ) t else
+                min( t, stats::quantile( cells, 1 - src$at.least.above, names = FALSE ) )
+            t <- if ( length( edges ) ) edge.over.samples( edges ) else limited( compute.threshold( calc, algo, params ), values )
             if ( length( edges ) && stats::IQR( edges ) > ag.edge$carried )
                 ctx$notes <- c( ctx$notes, sprintf( "%s: the background of %s differs between samples (upper edge %.2f to %.2f); train per batch if the samples were stained or measured in batches",
                                                     channel, key[ 2L ], min( edges ), max( edges ) ) )
@@ -376,7 +378,7 @@ resolve.replicates <- function( gate.def, data, result, by.name, ctx ) {
                     edges.other <- if ( length( edges ) ) edges.by.sample( data[ rows, channel ], ctx$sample[ rows ], q, params )
                     both <- intersect( names( edges ), names( edges.other ) )
                     t.other <- if ( length( edges.other ) ) edge.over.samples( edges.other ) else
-                        compute.threshold( crop.to.region( other, params$axis.lo, params$axis.hi ), algo, params )
+                        limited( compute.threshold( crop.to.region( other, params$axis.lo, params$axis.hi ), algo, params ), other )
                     higher <- if ( length( both ) ) stats::median( edges[ both ] - edges.other[ both ] ) else t - t.other
                     if ( higher > ag.edge$carried && t.other < t ) {
                         ctx$notes <- c( ctx$notes, sprintf( "%s: %s carry it; threshold of %s", channel, key[ 2L ], k[ 2L ] ) )

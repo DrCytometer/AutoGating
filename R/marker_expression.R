@@ -69,7 +69,9 @@
 #      the table) and markers with a rule of their own are left to 1 to 5.
 #      Human naive T cells often carry CD38, so its threshold is the mixture on the
 #      central and effector memory CD4 T cells (ag.expression$on.memory), one for all
-#      T cells.
+#      T cells.  For HLA-DR the tail of the naive cells has an upper limit
+#      (ag.expression$limited): where their background is wide, the tail can lie above
+#      all cells.
 # A marker without an entry gets the blend algorithm.
 #
 # A threshold calculated on the parent itself, or by rule 5 on a steadier
@@ -89,7 +91,8 @@ ag.expression <- list(
     on.naive      = c( "CD2", "CD3", "TCRab", "TCRbeta", "CD5", "CD6", "CD7", "CD27", "CD28", "CD31", "CD45", "CD45RA",
                        "CD45RB", "CD62L", "CD90", "CD90.2", "CD127", "CCR7", "Bcl-2", "LEF1", "TCF1" ),
     on.memory     = list( human = "CD38" ),
-    memory        = c( "CD4 Tconv CM", "CD4 Tconv EM" )
+    memory        = c( "CD4 Tconv CM", "CD4 Tconv EM" ),
+    limited       = c( `HLA-DR` = 0.005 )
 )
 
 
@@ -1013,6 +1016,9 @@ shared.naive.tail <- function( gate.def ) {
 #' is a mixture on the central and effector memory CD4 T cells together, the same for
 #' CD4 and CD8 T cells.  Without a gate of these cells CD38 is left as it is.
 #'
+#' The threshold of HLA-DR leaves at least 0.5% of the naive cells above it
+#' (\code{ag.expression$limited}).
+#'
 #' @inheritParams threshold.from.steadier
 #' @param species Species of the cell types.
 #'
@@ -1058,9 +1064,11 @@ naive.threshold <- function( chosen, gate.defs, channel.map, types, table, speci
             algorithm = axis.algorithm( g, axis ), replicate = ours( "replicate." ), expected = ours( "expected." ),
             borrowed = ours( "borrowed." ), components = gp[[ paste0( "mixture.components", s ) ]], cut = cut ) )
         gp[ c( paste0( c( "expected.", "borrowed." ), axis ), paste0( c( "mixture.components", "mixture.cut" ), s ) ) ] <- NULL
+        above <- ag.expression$limited[ plain.marker( names( ag.expression$limited ) ) %in% markers ]
         gp[[ paste0( "replicate.", axis ) ]] <- c(
             if ( on.memory ) list( population = memory[ 1L ], algorithm = "mixture", with = list( population = memory[ 2L ] ) )
             else list( population = own, algorithm = "robust_tail" ),
+            if ( length( above ) ) list( at.least.above = above[[ 1L ]] ),
             if ( !on.memory && !is.na( beside ) ) list( beside = list( population = beside ) ),
             list( otherwise = otherwise ) )
         if ( two ) {
